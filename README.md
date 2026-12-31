@@ -1,5 +1,7 @@
 # Mockeca
 
+[![CI](https://github.com/mrcsxsiq/Mockeca/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mrcsxsiq/Mockeca/actions/workflows/ci.yml)
+
 A native macOS app that shows the HTTP traffic of your mobile app and mocks it, in the same window.
 
 > **Status: early development.** There is nothing to download yet. The images below are prototypes with invented data.
