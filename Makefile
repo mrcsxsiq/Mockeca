@@ -24,6 +24,7 @@ lint:
 	cargo clippy --workspace --all-targets -- -D warnings
 	swiftformat --lint --quiet .
 	swiftlint lint --strict --quiet
+	cargo deny --log-level error check
 
 format:
 	cargo fmt --all
