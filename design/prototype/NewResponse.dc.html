@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New response</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;--bt:#0a55b5;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--bt:#9cc3ff;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bpm{display:block;width:15px;height:10px;background:var(--blue);clip-path:polygon(0 0,70% 0,100% 50%,70% 100%,0 100%)}
+.bpm.r{clip-path:polygon(100% 0,30% 0,0 50%,30% 100%,100% 100%)}
+.bpm.b{clip-path:polygon(22% 0,78% 0,100% 50%,78% 100%,22% 100%,0 50%)}
+.bpm.off{background:var(--ctlb)}
+.bpm.none{opacity:0}
+.log tr:hover .bpb .bpm.none{opacity:.35}
+.log th .rz{position:absolute;top:5px;right:0;width:9px;height:16px;cursor:col-resize;touch-action:none;z-index:1;background:linear-gradient(var(--line),var(--line)) right/1px 100% no-repeat}
+.log th .rz:hover{background:linear-gradient(var(--blue),var(--blue)) right/2px 100% no-repeat}
+.log th button:hover{color:var(--text)!important}
+.log th{position:sticky;z-index:1;overflow:visible!important;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 600px; height: 620px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; padding: 20px 24px 14px"><h1 style="margin: 0; font-size: 17px; font-weight: 600">New response</h1><p style="margin: 2px 0 0; color: var(--mut)">For GET /v1/orders</p></header>
+<div style="flex: none; padding: 0 24px 16px; display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; align-items: center">
+<label for="name" style="text-align: right; color: var(--mut)">Name</label><input id="name" value="{{name}}" onChange="{{setName}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl)">
+<span id="kind" style="text-align: right; color: var(--mut)">Type</span><div role="group" aria-labelledby="kind" style="display: flex; padding: 2px; border-radius: 8px; background: var(--line); justify-self: start"><sc-for list="{{kinds}}" as="t" hint-placeholder-count="3"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: {{t.bg}}; font-weight: {{t.w}}; white-space: nowrap">{{t.n}}</button></sc-for></div>
+<sc-if value="{{http}}" hint-placeholder-val="{{ true }}"><label for="st" style="text-align: right; color: var(--mut)">Status</label><div style="display: flex; align-items: center; gap: 6px"><input id="st" inputmode="numeric" maxlength="3" value="{{status}}" onChange="{{setStatus}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 56px; font-weight: 600"><sc-for list="{{presets}}" as="p" hint-placeholder-count="8"><button onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: {{p.bg}}; color: {{p.fg}}; font-variant-numeric: tabular-nums">{{p.n}}</button></sc-for></div></sc-if>
+<label for="delay" style="text-align: right; color: var(--mut)">Delay</label><div style="display: flex; align-items: center; gap: 12px"><input id="delay" type="range" min="0" max="10" step="0.5" value="{{delay}}" onInput="{{setDelay}}" onChange="{{setDelay}}" style="width: 220px; accent-color: var(--blue)"><span style="font-variant-numeric: tabular-nums">{{delayText}}</span></div>
+</div>
+<sc-if value="{{http}}" hint-placeholder-val="{{ true }}">
+<div style="flex: none; height: 40px; padding: 0 14px 0 16px; display: flex; align-items: center; gap: 2px; border-top: 1px solid var(--line); background: var(--bar)"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: {{t.bg}}; font-weight: {{t.w}}; white-space: nowrap">{{t.n}}</button></sc-for></div>
+<div style="position: relative; flex: 1; min-height: 0; background: var(--bar); --px: 24px"><sc-if value="{{showCode}}" hint-placeholder-val="{{ true }}"><dc-import name="JsonEditor" label="Body" vars="{{ true }}" value="{{body}}" on-change="{{setBody}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{showHead}}" hint-placeholder-val="{{ false }}"><dc-import name="HeadersEditor" label="Headers" items="{{heads}}" on-change="{{setHeads}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{showFile}}" hint-placeholder-val="{{ false }}"><div style="padding: 16px var(--px, 16px)"><div style="padding: 16px; display: flex; align-items: center; gap: 14px; border: 1px dashed var(--ctlb); border-radius: 10px; background: var(--win)"><svg aria-hidden="true" width="30" height="36" viewBox="0 0 30 36" fill="none" stroke="var(--mut)" stroke-width="1.600" stroke-linejoin="round"><path d="M3 4a2 2 0 0 1 2-2h13l9 9v21a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M18 2v9h9"></path></svg><div style="flex: 1; min-width: 0"><b style="display: block; font-weight: 600; overflow-wrap: anywhere">{{file}}</b><span style="font-size: 12px; color: var(--mut)">{{fileD}}</span></div><label style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; position: relative; overflow: hidden">Replace<input type="file" aria-label="Replace file" onChange="{{pickFile}}" style="position: absolute; inset: 0; opacity: 0; font-size: 60px"></label></div><p style="margin: 10px 0 0; font-size: 12px; color: var(--mut)">The file is copied into the project folder. Its type goes in the Content-Type header.</p></div></sc-if></div>
+</sc-if>
+<sc-if value="{{net}}" hint-placeholder-val="{{ false }}"><div style="flex: 1; padding: 20px 24px 20px 98px; border-top: 1px solid var(--line); background: var(--bar); color: var(--mut)">{{netText}}</div></sc-if>
+<footer style="flex: none; padding: 14px 24px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line)"><a href="Endpoints.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Cancel</a><a href="Endpoints.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Save and use</a></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":600,"height":620}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { name: 'Order canceled', kind: 'json', status: '200', delay: 0.5, tab: 'body', heads: [['Content-Type', 'application/json; charset=utf-8'], ['Cache-Control', 'no-store']], file: '', fileD: '', body: JSON.stringify({ total: 1, orders: [{ id: 1042, status: 'canceled', canceled_at: '{{now}}' }] }, null, 2) }; }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o), http = s.kind === 'json' || s.kind === 'file';
+    return {
+      theme: this.props.theme ?? 'light', name: s.name, setName: (e) => set({ name: e.target.value }), http, net: !http,
+      kinds: [['json', 'JSON'], ['file', 'File'], ['drop', 'No connection'], ['timeout', 'Timeout']].map(([id, n]) => ({ n, on: s.kind === id ? 'true' : 'false', bg: s.kind === id ? 'var(--ctl)' : 'transparent', w: s.kind === id ? 600 : 400, pick: () => set({ kind: id }) })),
+      status: s.status, setStatus: (e) => set({ status: e.target.value.replace(/\D/g, '') }), presets: ['200', '204', '400', '401', '404', '429', '500', '503'].map((n) => ({ n, on: n === s.status ? 'true' : 'false', bg: n === s.status ? 'var(--text)' : 'var(--bar)', fg: n === s.status ? 'var(--win)' : 'var(--text)', pick: () => set({ status: n }) })),
+      delay: s.delay, setDelay: (e) => set({ delay: Number(e.target.value) }), delayText: s.delay ? s.delay.toFixed(1) + ' s' : 'None',
+      tabs: [['body', 'Body'], ['headers', 'Headers']].map(([id, n]) => ({ n, on: s.tab === id ? 'true' : 'false', bg: s.tab === id ? 'var(--line)' : 'transparent', w: s.tab === id ? 600 : 400, pick: () => set({ tab: id }) })),
+      showCode: s.tab === 'body' && s.kind === 'json', showFile: s.tab === 'body' && s.kind === 'file', showHead: s.tab === 'headers', body: s.body, setBody: (e) => set({ body: e.target.value }), heads: s.heads, setHeads: (h) => set({ heads: h }),
+      file: s.file || 'Choose a file', fileD: s.fileD || 'Image, PDF, video or any other type', pickFile: (e) => { const f = e.target.files && e.target.files[0]; if (f) set({ file: f.name, fileD: Math.max(1, Math.round(f.size / 1000)) + ' KB, ' + (f.type || 'application/octet-stream'), heads: [['Content-Type', f.type || 'application/octet-stream']] }); },
+      netText: s.kind === 'drop' ? 'The proxy drops the connection after the delay. The app gets a network error, with no status or body.' : 'The proxy holds the connection and never answers. The app waits until it hits its own time limit.'
+    };
+  }
+}
+</script>
+</body>
+</html>

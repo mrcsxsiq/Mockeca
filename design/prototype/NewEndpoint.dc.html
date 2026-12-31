@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New endpoint</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;--bt:#0a55b5;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--bt:#9cc3ff;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bpm{display:block;width:15px;height:10px;background:var(--blue);clip-path:polygon(0 0,70% 0,100% 50%,70% 100%,0 100%)}
+.bpm.r{clip-path:polygon(100% 0,30% 0,0 50%,30% 100%,100% 100%)}
+.bpm.b{clip-path:polygon(22% 0,78% 0,100% 50%,78% 100%,22% 100%,0 50%)}
+.bpm.off{background:var(--ctlb)}
+.bpm.none{opacity:0}
+.log tr:hover .bpb .bpm.none{opacity:.35}
+.log th .rz{position:absolute;top:5px;right:0;width:9px;height:16px;cursor:col-resize;touch-action:none;z-index:1;background:linear-gradient(var(--line),var(--line)) right/1px 100% no-repeat}
+.log th .rz:hover{background:linear-gradient(var(--blue),var(--blue)) right/2px 100% no-repeat}
+.log th button:hover{color:var(--text)!important}
+.log th{position:sticky;z-index:1;overflow:visible!important;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 720px; height: 620px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; padding: 20px 24px 14px"><h1 style="margin: 0; font-size: 17px; font-weight: 600">New endpoint</h1><p style="margin: 2px 0 0; color: var(--mut)">It does not need to exist on the server. When the app calls it, Mockeca answers.</p></header>
+<div style="flex: none; padding: 0 24px 16px; display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 11px 12px; align-items: center">
+<label for="path" style="text-align: right; color: var(--mut)">Path</label><div style="display: flex; gap: 6px"><select aria-label="Method" value="{{m}}" onChange="{{setM}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); padding: 0 4px"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select><input id="path" value="{{path}}" onChange="{{setPath}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); flex: 1; min-width: 0; font: 12px ui-monospace, 'SF Mono', Menlo, monospace"></div>
+<label for="test" style="text-align: right; color: var(--mut)">Test with</label><div style="display: flex; align-items: center; gap: 12px"><input id="test" value="{{test}}" onChange="{{setTest}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 290px; font: 12px ui-monospace, 'SF Mono', Menlo, monospace"><span role="status" style="flex: 1; min-width: 0; font-weight: 500; color: {{resC}}">{{res}}</span></div>
+<span></span><p style="margin: -3px 0 2px; font-size: 12px; color: var(--mut)">Use :name for a segment that changes and * for anything.</p>
+<label for="resp" style="text-align: right; color: var(--mut)">Response</label><div style="display: flex; align-items: center; gap: 8px"><input id="resp" value="{{name}}" onChange="{{setName}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); flex: 1; min-width: 0"><label style="display: flex; align-items: center; gap: 6px; color: var(--mut)">Status<input inputmode="numeric" maxlength="3" value="{{st}}" onChange="{{setSt}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 50px; color: var(--text); font-weight: 600"></label></div>
+</div>
+<div style="flex: none; height: 40px; padding: 0 14px 0 16px; display: flex; align-items: center; gap: 2px; border-top: 1px solid var(--line); background: var(--bar)"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: {{t.bg}}; font-weight: {{t.w}}; white-space: nowrap">{{t.n}}</button></sc-for></div>
+<div style="position: relative; flex: 1; min-height: 0; background: var(--bar); --px: 24px"><sc-if value="{{isBody}}" hint-placeholder-val="{{ true }}"><dc-import name="JsonEditor" label="Response body" vars="{{ true }}" value="{{body}}" on-change="{{setBody}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{isHead}}" hint-placeholder-val="{{ false }}"><dc-import name="HeadersEditor" label="Response headers" items="{{heads}}" on-change="{{setHeads}}" hint-size="100%,100%"></dc-import></sc-if></div>
+<footer style="flex: none; padding: 14px 24px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line)"><a href="Endpoints.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Cancel</a><a href="Endpoints.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Create endpoint</a></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":720,"height":620}}'>
+const J = (o) => JSON.stringify(o, null, 2);
+// :name becomes a group, * matches anything. Whatever follows ? is not compared.
+function matchPath(p, url) {
+  const names = [], re = p.split('?')[0].replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/:([a-z_][a-z0-9_]*)/gi, (_, n) => { names.push(n); return '([^/]+)'; });
+  const m = new RegExp('^' + re + '/?$').exec(url.split('?')[0]); return m ? names.map((n, i) => [n, decodeURIComponent(m[i + 1])]) : null;
+}
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { m: 'GET', path: '/v1/stores/:id/reviews', test: '/v1/stores/3/reviews?page=1', name: 'With reviews', st: '200', tab: 'body', heads: [['Content-Type', 'application/json; charset=utf-8']], body: J({ store: '{{path.id}}', page: '{{query.page}}', reviews: [{ id: '{{uuid}}', author: '{{name}}', rating: 5, date: '{{today}}' }] }) }; }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o), r = matchPath(s.path, s.test);
+    return {
+      theme: this.props.theme ?? 'light', m: s.m, setM: (e) => set({ m: e.target.value }), path: s.path, setPath: (e) => set({ path: e.target.value }), test: s.test, setTest: (e) => set({ test: e.target.value }),
+      res: r ? 'Matches' + (r.length ? ', ' + r.map((x) => x[0] + ' = ' + x[1]).join(', ') : '') : 'No match', resC: r ? 'var(--bt)' : 'var(--red)',
+      name: s.name, setName: (e) => set({ name: e.target.value }), st: s.st, setSt: (e) => set({ st: e.target.value.replace(/\D/g, '') }), body: s.body, setBody: (e) => set({ body: e.target.value }), heads: s.heads, setHeads: (h) => set({ heads: h }),
+      tabs: [['body', 'Body'], ['headers', 'Headers']].map(([id, n]) => ({ n, on: s.tab === id ? 'true' : 'false', bg: s.tab === id ? 'var(--line)' : 'transparent', w: s.tab === id ? 600 : 400, pick: () => set({ tab: id }) })), isBody: s.tab === 'body', isHead: s.tab === 'headers'
+    };
+  }
+}
+</script>
+</body>
+</html>

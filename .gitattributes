@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+
+# Design material does not count as source code in language statistics
+design/** linguist-documentation

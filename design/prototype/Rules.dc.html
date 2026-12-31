@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rules</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;--bt:#0a55b5;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--bt:#9cc3ff;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bpm{display:block;width:15px;height:10px;background:var(--blue);clip-path:polygon(0 0,70% 0,100% 50%,70% 100%,0 100%)}
+.bpm.r{clip-path:polygon(100% 0,30% 0,0 50%,30% 100%,100% 100%)}
+.bpm.b{clip-path:polygon(22% 0,78% 0,100% 50%,78% 100%,22% 100%,0 50%)}
+.bpm.off{background:var(--ctlb)}
+.bpm.none{opacity:0}
+.log tr:hover .bpb .bpm.none{opacity:.35}
+.log th .rz{position:absolute;top:5px;right:0;width:9px;height:16px;cursor:col-resize;touch-action:none;z-index:1;background:linear-gradient(var(--line),var(--line)) right/1px 100% no-repeat}
+.log th .rz:hover{background:linear-gradient(var(--blue),var(--blue)) right/2px 100% no-repeat}
+.log th button:hover{color:var(--text)!important}
+.log th{position:sticky;z-index:1;overflow:visible!important;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 100%; height: 100vh; min-width: 1160px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; height: 52px; box-sizing: border-box; padding: 0 16px 0 20px; display: flex; align-items: center; gap: 8px; background: var(--bar); border-bottom: 1px solid var(--line)">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 14px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div>
+<div style="margin-right: auto"><h1 style="margin: 0; font-size: 13px; font-weight: 600">Rules</h1><div style="font-size: 11px; color: var(--mut)">Corner Market project, saved automatically</div></div>
+<label style="display: flex; align-items: center; gap: 7px; white-space: nowrap"><input type="checkbox" checked="{{master}}" onChange="{{toggleMaster}}" style="width: 14px; height: 14px; margin: 0; accent-color: var(--dot)">Mocks active</label><button onClick="{{add}}" style="height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; margin-left: 10px">New rule</button>
+</header>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="position: relative; flex: none; width: 208px"><dc-import name="Sidebar" active="rules" hint-size="208px,100%"></dc-import></div>
+<div style="flex: none; width: 340px; box-sizing: border-box; display: flex; flex-direction: column; border-right: 1px solid var(--line)">
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 10px">
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
+<div class="opt" style="display: flex; gap: 10px; padding: 9px 10px; border-radius: 8px; background: {{r.bg}}">
+<input type="checkbox" aria-label="Enable {{r.name}}" checked="{{r.on}}" onChange="{{r.toggle}}" style="flex: none; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--dot)">
+<button aria-pressed="{{r.sel}}" onClick="{{r.pick}}" style="flex: 1; min-width: 0; padding: 0; border: 0; background: none; text-align: left; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{r.name}}</span><span style="font-size: 12px; color: var(--mut); overflow-wrap: anywhere">{{r.target}}</span><span style="font-size: 12px; color: {{r.color}}">{{r.sum}}</span></button>
+</div>
+</sc-for>
+</div>
+<div style="padding: 12px 20px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mut)">The first matching rule wins. It acts on the response chosen for the endpoint, real or mock.</div>
+</div>
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 16px 24px; display: flex; flex-direction: column; gap: 8px">
+<input aria-label="Rule name" value="{{name}}" onChange="{{setName}}" style="flex: none; height: 32px; box-sizing: border-box; margin: 0 0 8px -8px; padding: 0 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; font-size: 17px; font-weight: 600">
+<div style="display: flex; align-items: center; gap: 8px"><span style="flex: none; width: 58px; font-weight: 600">When</span><select aria-label="Method" value="{{m}}" onChange="{{setM}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); padding: 0 4px"><option>Any</option><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select><input aria-label="Path, asterisks allowed" value="{{path}}" onChange="{{setPath}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); flex: 1; max-width: 360px; font: 12px ui-monospace, 'SF Mono', Menlo, monospace"></div>
+<sc-for list="{{conds}}" as="c" hint-placeholder-count="1">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="flex: none; width: 58px; font-weight: 600"><sc-if value="{{c.first}}" hint-placeholder-val="{{ true }}">and</sc-if><sc-if value="{{c.more}}" hint-placeholder-val="{{ false }}"><select aria-label="Join with the previous one" value="{{c.j}}" onChange="{{c.setJ}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); width: 54px; padding: 0 3px; font-weight: 600"><option value="and">and</option><option value="or">or</option></select></sc-if></span><select aria-label="What to compare" value="{{c.f}}" onChange="{{c.setF}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); padding: 0 4px"><option>Response status</option><option>Response body</option><option>Request body</option><option>Request header</option><option>URL parameter</option><option>Path parameter</option><option>Cookie</option><option>Call number</option></select><sc-if value="{{c.keyed}}" hint-placeholder-val="{{ false }}"><input aria-label="Name" placeholder="name" value="{{c.k}}" onChange="{{c.setK}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); width: 116px; font: 12px ui-monospace, 'SF Mono', Menlo, monospace"></sc-if><select aria-label="Comparison" value="{{c.op}}" onChange="{{c.setOp}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); padding: 0 4px"><option>is</option><option>is not</option><option>contains</option><option>greater than</option><option>less than</option><option>exists</option><option>does not exist</option><option>matches regex</option></select><sc-if value="{{c.valued}}" hint-placeholder-val="{{ true }}"><input aria-label="Value" value="{{c.v}}" onChange="{{c.setV}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); width: 104px"></sc-if><button aria-label="Remove condition" onClick="{{c.del}}" style="width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--mut); display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"></path></svg></button></div>
+</sc-for>
+<div style="padding-left: 66px"><button onClick="{{addCond}}" style="height: 26px; padding: 0 11px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); white-space: nowrap; border-color: transparent; background: var(--bar)">Add condition</button></div>
+<sc-for list="{{acts}}" as="a" hint-placeholder-count="2">
+<div style="display: flex; align-items: flex-start; gap: 8px; margin-top: {{a.mt}}"><span style="flex: none; width: 58px; font-weight: 600; line-height: 26px; color: var(--ora)">{{a.key}}</span><select aria-label="What to do" value="{{a.t}}" onChange="{{a.setT}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); padding: 0 4px"><option>Set status to</option><option>Replace body with</option><option>Change JSON field</option><option>Wait seconds</option><option>Drop connection</option><option>Stop at breakpoint</option></select>
+<sc-if value="{{a.isField}}" hint-placeholder-val="{{ false }}"><input aria-label="Field" value="{{a.k}}" onChange="{{a.setK}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); width: 150px; font: 12px ui-monospace, 'SF Mono', Menlo, monospace"><span style="line-height: 26px">to</span></sc-if>
+<sc-if value="{{a.isShort}}" hint-placeholder-val="{{ true }}"><input aria-label="New value" value="{{a.v}}" onChange="{{a.setV}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); width: 100px; font-weight: 600"></sc-if>
+<sc-if value="{{a.isBody}}" hint-placeholder-val="{{ false }}"><div style="position: relative; flex: 1; min-width: 0; max-width: 520px; height: 156px; overflow: hidden; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); --px: 10px"><dc-import name="JsonEditor" label="New body" value="{{a.v}}" on-change="{{a.setV}}" hint-size="100%,100%"></dc-import></div></sc-if>
+<button aria-label="Remove action" onClick="{{a.del}}" style="width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--mut); display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"></path></svg></button></div>
+</sc-for>
+<div style="padding-left: 66px"><button onClick="{{addAct}}" style="height: 26px; padding: 0 11px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); white-space: nowrap; border-color: transparent; background: var(--bar)">Add action</button></div>
+</div>
+<section aria-label="Rule test" style="flex: none; height: 312px; box-sizing: border-box; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--bar)">
+<div style="padding: 10px 24px; display: flex; align-items: center; gap: 10px"><label style="display: flex; align-items: center; gap: 8px; font-weight: 600">Test with<select value="{{sample}}" onChange="{{setSample}}" style="height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); padding: 0 4px; font-weight: 400"><sc-for list="{{samples}}" as="x" hint-placeholder-count="2"><option value="{{x.i}}">{{x.n}}</option></sc-for></select></label><span role="status" style="color: {{verdictColor}}; font-weight: 500">{{verdict}}</span></div>
+<div style="flex: 1; min-height: 0; padding: 0 24px 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<div style="min-height: 0; display: flex; flex-direction: column; border-radius: 9px; background: var(--win); border: 1px solid var(--line)"><div style="padding: 9px 14px; display: flex; justify-content: space-between"><span style="color: var(--mut)">Original response</span><b>{{before.st}}</b></div><div style="position: relative; flex: 1; min-height: 0; --pt: 0px; --px: 14px"><dc-import name="JsonEditor" label="Original body" bare="{{ true }}" read-only="{{ true }}" value="{{before.body}}" hint-size="100%,100%"></dc-import></div></div>
+<div style="min-height: 0; display: flex; flex-direction: column; border-radius: 9px; background: {{outBg}}; border: 1px solid var(--line)"><div style="padding: 9px 14px; display: flex; justify-content: space-between"><span style="color: {{outColor}}">The app receives</span><b>{{after.st}}</b></div><div style="position: relative; flex: 1; min-height: 0; --pt: 0px; --px: 14px"><dc-import name="JsonEditor" label="Body the app receives" bare="{{ true }}" read-only="{{ true }}" value="{{after.body}}" hint-size="100%,100%"></dc-import></div></div>
+</div>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":800}}'>
+const J = (o) => JSON.stringify(o, null, 2);
+const S = [
+  { n: 'GET /v1/orders/1042, app 3.1.0', m: 'GET', path: '/v1/orders/1042', st: 200, call: 1, req: '', h: { 'x-app-version': '3.1.0', authorization: 'Bearer' }, q: {}, c: { session: 'a81f' }, body: J({ id: 1042, status: 'preparing' }) },
+  { n: 'GET /v1/products, 200', m: 'GET', path: '/v1/products', st: 200, call: 1, h: { 'x-app-version': '3.2.0' }, req: '', q: { page: '1' }, body: J({ page: 1, items: [{ id: 7, name: 'Roma tomato', price: 8.9 }, { id: 12, name: 'Cheese bread', price: 14 }] }) },
+  { n: 'GET /v1/products, 404', m: 'GET', path: '/v1/products', st: 404, call: 2, h: { 'x-app-version': '3.2.0' }, req: '', body: J({ error: 'not_found' }) },
+  { n: 'POST /v1/auth/refresh, 3rd call', m: 'POST', path: '/v1/auth/refresh', st: 200, call: 3, h: { 'x-app-version': '3.2.0' }, req: '', body: J({ expires_in: 3600 }) },
+  { n: 'POST /v1/payments, 200', m: 'POST', path: '/v1/payments', st: 200, call: 1, h: { 'x-app-version': '3.2.0' }, req: J({ order: 1042, method: 'card' }), body: J({ id: 'pay_881', status: 'approved' }) }
+];
+const ST = 'Response status';
+const RULES = [
+  { id: 6, on: true, name: 'Force app update', m: 'Any', path: '/v1/*', s: 0, conds: [{ f: 'Request header', k: 'X-App-Version', op: 'is', v: '3.1.0' }, { j: 'or', f: 'Request header', k: 'X-App-Version', op: 'does not exist', v: '' }], acts: [{ t: 'Set status to', v: '426' }, { t: 'Replace body with', v: J({ error: 'outdated_version', message: 'Update the app to continue.' }) }] },
+  { id: 1, on: true, name: 'Catalog down', m: 'GET', path: '/v1/products*', s: 1, conds: [{ f: ST, op: 'is', v: '200' }], acts: [{ t: 'Set status to', v: '500' }, { t: 'Replace body with', v: J({ error: 'internal', message: 'Try again in a moment.' }) }] },
+  { id: 2, on: true, name: 'Token expires on 3rd call', m: 'POST', path: '/v1/auth/refresh', s: 3, conds: [{ f: 'Call number', op: 'is', v: '3' }], acts: [{ t: 'Set status to', v: '401' }, { t: 'Replace body with', v: J({ error: 'token_expired' }) }] },
+  { id: 3, on: false, name: 'Product without price', m: 'GET', path: '/v1/products*', s: 1, conds: [{ f: ST, op: 'is', v: '200' }], acts: [{ t: 'Change JSON field', k: 'items.0.price', v: 'null' }] },
+  { id: 4, on: false, name: 'Slow card payment', m: 'POST', path: '/v1/payments', s: 4, conds: [{ f: 'Request body', op: 'contains', v: 'card' }], acts: [{ t: 'Wait seconds', v: '8' }] },
+  { id: 5, on: false, name: 'API under maintenance', m: 'Any', path: '/v1/*', s: 4, conds: [], acts: [{ t: 'Set status to', v: '503' }] }
+];
+const KEYED = { 'Request header': 'h', 'URL parameter': 'q', 'Path parameter': 'p', Cookie: 'c' };
+const NOUN = { h: 'header', q: 'parameter', p: 'parameter', c: 'cookie' };
+// :name captures a path segment, * matches anything
+function glob(p, x) {
+  const names = [], re = p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/:([a-z_][a-z0-9_]*)/gi, (_, n) => { names.push(n); return '([^/]+)'; }), m = new RegExp('^' + re + '$').exec(x);
+  return m ? Object.fromEntries(names.map((n, i) => [n.toLowerCase(), m[i + 1]])) : null;
+}
+function test(c, x, params) {
+  const kind = KEYED[c.f], bag = kind === 'p' ? params : x[kind] || {}, raw = kind ? bag[(c.k || '').toLowerCase()] : { [ST]: x.st, 'Response body': x.body, 'Request body': x.req, 'Call number': x.call }[c.f], a = raw === undefined ? '' : String(raw);
+  let re = false; if (c.op === 'matches regex') try { re = new RegExp(c.v).test(a); } catch (e) {}
+  return { is: a === c.v && raw !== undefined, 'is not': a !== c.v, contains: a.includes(c.v), 'greater than': Number(a) > Number(c.v), 'less than': raw !== undefined && Number(a) < Number(c.v), exists: raw !== undefined && raw !== '', 'does not exist': raw === undefined || raw === '', 'matches regex': re }[c.op];
+}
+function match(r, x) {
+  if (r.m !== 'Any' && r.m !== x.m) return 'the method is ' + x.m;
+  const params = glob(r.path, x.path); if (!params) return 'the path is ' + x.path;
+  // "and" joins the previous one, "or" starts a new group
+  const groups = [[]]; r.conds.forEach((c, i) => { if (i && c.j === 'or') groups.push([]); groups[groups.length - 1].push(c); });
+  if (groups.some((g) => g.every((c) => test(c, x, params)))) return '';
+  const c = r.conds.find((y) => !test(y, x, params));
+  return c.f === ST ? 'the status is ' + x.st : c.f === 'Call number' ? 'this is call ' + x.call : KEYED[c.f] ? 'the ' + NOUN[KEYED[c.f]] + ' ' + (c.k || '') + ' does not match' : 'the body does not match';
+}
+function run(r, x) {
+  let st = x.st, body = x.body, wait = '', drop = false, ask = false;
+  for (const a of r.acts) {
+    if (a.t === 'Set status to') st = a.v;
+    if (a.t === 'Replace body with') body = a.v;
+    if (a.t === 'Wait seconds') wait = ' after ' + a.v + ' s';
+    if (a.t === 'Drop connection') drop = true;
+    if (a.t === 'Stop at breakpoint') ask = true;
+    if (a.t === 'Change JSON field') { try { const o = JSON.parse(body), ks = (a.k || '').split('.'), last = ks.pop(), t = ks.reduce((n, k) => n[k], o); let v = a.v; try { v = JSON.parse(a.v); } catch (e) {} if (last) t[last] = v; body = J(o); } catch (e) {} }
+  }
+  if (ask) return { st: 'Stopped', body: 'Opens the breakpoint popup.\nThe app waits until you continue.' };
+  return drop ? { st: 'Failed' + wait, body: 'Network error, no status or body.' } : { st: st + wait, body };
+}
+const sum = (r) => {
+  const c = r.conds.map((x, i) => (i ? (x.j === 'or' ? ' or ' : ' and ') : '') + (x.f === ST ? 'status ' + (x.op === 'is' ? '' : x.op + ' ') + x.v : x.f === 'Call number' ? 'call ' + (x.op === 'is' ? '' : x.op + ' ') + x.v : KEYED[x.f] ? (x.k || 'field') + ' ' + x.op + (x.op.includes('exist') ? '' : ' ' + x.v) : x.f.toLowerCase() + ' ' + x.op + ' ' + x.v)).join('');
+  const a = r.acts.map((x) => ({ 'Set status to': 'returns ' + x.v, 'Replace body with': 'replaces the body', 'Change JSON field': 'changes ' + (x.k || 'a field'), 'Wait seconds': 'waits ' + x.v + ' s', 'Drop connection': 'drops the connection', 'Stop at breakpoint': 'stops at the breakpoint' }[x.t])).join(', ');
+  return (c ? 'If ' + c + ', ' + a : 'Always ' + a);
+};
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { rules: RULES, id: 6, sample: 0, auto: false, master: true, policy: 'pass', errSt: '501' }; }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o), r = s.rules.find((x) => x.id === s.id);
+    const up = (o, id = r.id) => set({ rules: s.rules.map((x) => (x.id === id ? { ...x, ...o } : x)) });
+    const list = (key, i, o) => up({ [key]: o ? r[key].map((x, j) => (j === i ? { ...x, ...o } : x)) : r[key].filter((x, j) => j !== i) });
+    const x = S[s.sample], why = match(r, x), hit = !why;
+    return {
+      theme: this.props.theme ?? 'light', policy: s.policy, setPolicy: (e) => set({ policy: e.target.value }), isErr: s.policy === 'err', errSt: s.errSt, setErrSt: (e) => set({ errSt: e.target.value.replace(/\D/g, '') }),
+      policyText: { pass: 'Goes to the real server, unchanged.', err: 'Nothing reaches the server. The app gets the error.', drop: 'The app gets a network error.', ask: 'Opens the popup and waits for you to choose.' }[s.policy],
+       auto: s.auto, toggleAuto: () => set({ auto: !s.auto }), autoText: s.auto ? 'New requests go to the project' : 'Only what you save', master: s.master, toggleMaster: () => set({ master: !s.master }),
+      rules: s.rules.map((q) => ({ name: q.name, target: (q.m === 'Any' ? 'Any method' : q.m) + ' ' + q.path, sum: sum(q), on: q.on, color: q.on ? 'var(--ora)' : 'var(--mut)', sel: q === r ? 'true' : 'false', bg: q === r ? 'var(--sel)' : 'transparent', toggle: () => up({ on: !q.on }, q.id), pick: () => set({ id: q.id, sample: q.s }) })),
+      add: () => { const id = Math.max(...s.rules.map((q) => q.id)) + 1; set({ rules: [...s.rules, { id, on: true, name: 'New rule', m: 'GET', path: '/v1/products*', s: 1, conds: [{ f: ST, op: 'is', v: '200' }], acts: [{ t: 'Set status to', v: '500' }] }], id, sample: 1 }); },
+      name: r.name, setName: (e) => up({ name: e.target.value }), m: r.m, setM: (e) => up({ m: e.target.value }), path: r.path, setPath: (e) => up({ path: e.target.value }),
+      conds: r.conds.map((c, i) => ({ ...c, k: c.k || '', j: c.j || 'and', first: i === 0, more: i > 0, keyed: !!KEYED[c.f], valued: !c.op.includes('exist'), setJ: (e) => list('conds', i, { j: e.target.value }), setK: (e) => list('conds', i, { k: e.target.value }), setF: (e) => list('conds', i, { f: e.target.value }), setOp: (e) => list('conds', i, { op: e.target.value }), setV: (e) => list('conds', i, { v: e.target.value }), del: () => list('conds', i) })),
+      addCond: () => up({ conds: [...r.conds, { j: 'and', f: 'Request header', k: 'X-App-Version', op: 'exists', v: '' }] }),
+      acts: r.acts.map((a, i) => ({ t: a.t, k: a.k || '', v: a.v || '', key: i ? 'and' : 'Then', mt: i ? '0px' : '12px', isField: a.t === 'Change JSON field', isBody: a.t === 'Replace body with', isShort: a.t !== 'Replace body with' && a.t !== 'Drop connection' && a.t !== 'Stop at breakpoint', setT: (e) => list('acts', i, { t: e.target.value, v: { 'Set status to': '500', 'Replace body with': '{}', 'Change JSON field': 'null', 'Wait seconds': '3' }[e.target.value] || '' }), setK: (e) => list('acts', i, { k: e.target.value }), setV: (e) => list('acts', i, { v: e.target.value }), del: () => list('acts', i) })),
+      addAct: () => up({ acts: [...r.acts, { t: 'Wait seconds', v: '2' }] }),
+      sample: String(s.sample), setSample: (e) => set({ sample: Number(e.target.value) }), samples: S.map((q, i) => ({ i: String(i), n: q.n })),
+      verdict: hit ? (r.on ? 'Rule matches' : 'Rule matches, but it is off') : 'No match: ' + why, verdictColor: hit ? 'var(--ora)' : 'var(--mut)',
+      before: { st: x.st, body: x.body }, after: hit ? run(r, x) : { st: x.st, body: x.body }, outBg: hit ? 'var(--orab)' : 'var(--win)', outColor: hit ? 'var(--ora)' : 'var(--mut)'
+    };
+  }
+}
+</script>
+</body>
+</html>

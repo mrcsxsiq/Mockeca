@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Welcome</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log th{position:sticky;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 640px; height: 500px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<main style="flex: 1; min-height: 0; padding: 40px 48px 0; display: flex; flex-direction: column">
+<div role="img" aria-label="Mockeca" style="display: flex; align-items: center; gap: 12px; margin-left: -2px"><div style="flex: none; width: 60px; height: 60px"><dc-import name="Brand" variant="app" hint-size="100%,100%"></dc-import></div><div style="flex: none; width: 154px; height: 28px"><dc-import name="Brand" variant="wordmark" hint-size="100%,100%"></dc-import></div></div>
+<h1 style="margin: 18px 0 0; font-size: 24px; line-height: 1.2; font-weight: 600">Set up this Mac</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: var(--mut)">Three permissions, just once. macOS will ask for your password for the first one.</p>
+<ol style="margin: 26px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 22px">
+<sc-for list="{{steps}}" as="x" hint-placeholder-count="3"><li style="display: flex; align-items: flex-start; gap: 14px"><span aria-hidden="true" style="flex: none; width: 26px; height: 26px; border-radius: 50%; background: {{x.bg}}; color: {{x.fg}}; font-weight: 600; display: grid; place-items: center">{{x.i}}</span><div style="flex: 1; min-width: 0; padding-top: 3px"><b style="display: block; font-size: 14px; font-weight: 600">{{x.t}}</b><span style="color: var(--mut)">{{x.d}}</span></div><sc-if value="{{x.todo}}" hint-placeholder-val="{{ true }}"><button onClick="{{x.go}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">{{x.b}}</button></sc-if><sc-if value="{{x.ok}}" hint-placeholder-val="{{ false }}"><span style="padding-top: 5px; font-weight: 500; color: var(--blue)">Done</span></sc-if></li></sc-for>
+</ol>
+</main>
+<footer style="flex: none; padding: 18px 48px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px"><span role="status" style="color: var(--mut)">{{left}}</span><a href="Projects.dc.html" style="{{goS}}">{{goL}}</a></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":640,"height":500}}'>
+const S = [['Install the certificate', 'Lets Mockeca read HTTPS on this Mac and in the simulator. The key stays in the Keychain.', 'Install'], ['Accept devices on the local network', 'Lets your phone reach Mockeca over Wi-Fi.', 'Allow'], ['Get notifications', 'Tells you when a request stops at a breakpoint while you are in another app.', 'Allow']];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { done: [true, false, false] }; }
+  renderVals() {
+    const s = this.state, n = s.done.filter((x) => !x).length, all = !n;
+    return {
+      theme: this.props.theme ?? 'light',
+      steps: S.map((x, i) => ({ i: s.done[i] ? '✓' : String(i + 1), t: x[0], d: x[1], b: x[2], ok: s.done[i], todo: !s.done[i], bg: s.done[i] ? 'var(--sel)' : 'var(--bar)', fg: s.done[i] ? 'var(--blue)' : 'var(--text)', go: () => this.setState({ done: s.done.map((y, j) => y || j === i) }) })),
+      left: all ? 'All set on this Mac' : n === 1 ? '1 permission left' : n + ' permissions left', goL: all ? 'Create project' : 'Do it later',
+      goS: 'height: 32px; box-sizing: border-box; padding: 0 18px; border-radius: 8px; font-weight: 600; text-decoration: none; display: flex; align-items: center; ' + (all ? 'background: var(--blue); color: #fff' : 'border: 1px solid var(--ctlb); background: var(--ctl); color: var(--text)')
+    };
+  }
+}
+</script>
+</body>
+</html>

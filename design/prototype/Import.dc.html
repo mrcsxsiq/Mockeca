@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import and export</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log th{position:sticky;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 720px; height: 600px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; padding: 20px 24px 14px; display: flex; align-items: center; justify-content: space-between"><h1 style="margin: 0; font-size: 17px; font-weight: 600">{{title}}</h1>
+<div role="group" aria-label="Direction" style="display: flex; padding: 2px; border-radius: 8px; background: var(--line)"><sc-for list="{{dirs}}" as="t" hint-placeholder-count="2"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 26px; padding: 0 15px; border: 0; border-radius: 6px; background: {{t.bg}}; font-weight: {{t.w}}">{{t.n}}</button></sc-for></div></header>
+<sc-if value="{{imp}}" hint-placeholder-val="{{ true }}">
+<div style="flex: none; padding: 0 24px 14px; display: flex; gap: 8px"><sc-for list="{{srcs}}" as="t" hint-placeholder-count="4"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="flex: 1; padding: 10px 12px; border: 1px solid {{t.line}}; border-radius: 9px; background: {{t.bg}}; text-align: left"><b style="display: block; font-weight: 600">{{t.n}}</b><span style="font-size: 12px; color: var(--mut)">{{t.d}}</span></button></sc-for></div>
+<sc-if value="{{isCurl}}" hint-placeholder-val="{{ false }}"><div style="flex: none; padding: 0 24px 14px"><textarea aria-label="cURL command" spellcheck="false" value="{{curl}}" onChange="{{setCurl}}" style="width: 100%; height: 150px; box-sizing: border-box; padding: 11px 13px; border: 1px solid var(--ctlb); border-radius: 9px; background: var(--ctl); resize: none; font: 12px/1.6 ui-monospace, 'SF Mono', Menlo, monospace"></textarea></div></sc-if>
+<sc-if value="{{isFile}}" hint-placeholder-val="{{ true }}"><div style="flex: none; margin: 0 24px 14px; padding: 11px 14px; display: flex; align-items: center; gap: 12px; border: 1px dashed var(--ctlb); border-radius: 9px"><span style="flex: 1; min-width: 0"><b style="font-weight: 600">{{file}}</b><span style="color: var(--mut)">, {{fileD}}</span></span><button onClick="{{noop}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Replace file</button></div></sc-if>
+<div style="flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); padding: 6px 14px">
+<sc-for list="{{items}}" as="i" hint-placeholder-count="6"><div style="min-height: 38px; padding: 0 10px; display: flex; align-items: center; gap: 11px"><input type="checkbox" aria-label="Import {{i.n}}" checked="{{i.on}}" onChange="{{i.t}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)"><span style="width: 58px; font: 500 11.5px ui-monospace, 'SF Mono', Menlo, monospace">{{i.m}}</span><span style="flex: 1; min-width: 0; overflow-wrap: anywhere">{{i.n}}</span><span style="color: var(--mut)">{{i.r}}</span><sc-if value="{{i.dup}}" hint-placeholder-val="{{ false }}"><select aria-label="{{i.n}} already exists" value="{{i.act}}" onChange="{{i.setAct}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); padding: 0 5px; border-color: transparent; background: var(--orab); color: var(--ora)"><option>Merge responses</option><option>Replace</option><option>Create another</option></select></sc-if></div></sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 60px 0; text-align: center; color: var(--mut)">{{emptyT}}</p></sc-if>
+</div>
+<footer style="flex: none; padding: 14px 24px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line)"><span style="flex: 1; font-size: 12px; color: var(--mut)">{{note}}</span><a href="Endpoints.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Cancel</a><a href="Endpoints.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">{{go}}</a></footer>
+</sc-if>
+<sc-if value="{{exp}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; padding: 8px 24px"><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 14px 18px; align-items: start">
+<span style="text-align: right; color: var(--mut); padding-top: 1px">Format</span><div role="radiogroup" aria-label="Format" style="display: flex; flex-direction: column; gap: 12px"><sc-for list="{{fmts}}" as="x" hint-placeholder-count="3"><label style="display: flex; gap: 9px"><input type="radio" name="fmt" checked="{{x.on}}" onChange="{{x.pick}}" style="flex: none; width: 14px; height: 14px; margin: 2px 0 0; accent-color: var(--blue)"><span><b style="font-weight: 600">{{x.n}}</b><span style="display: block; color: var(--mut)">{{x.d}}</span></span></label></sc-for></div>
+<span style="text-align: right; color: var(--mut)">Include</span><div style="display: flex; flex-direction: column; gap: 9px"><sc-for list="{{incs}}" as="x" hint-placeholder-count="4"><label style="display: flex; align-items: center; gap: 8px; opacity: {{x.op}}"><input type="checkbox" checked="{{x.on}}" disabled="{{x.dis}}" onChange="{{x.t}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">{{x.n}}</label></sc-for></div>
+</div></div>
+<footer style="flex: none; padding: 14px 24px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line)"><span style="flex: 1; font-size: 12px; color: var(--mut)">Tokens and hidden fields are exported as “(hidden)”</span><a href="Projects.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Cancel</a><button onClick="{{noop}}" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Export</button></footer>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"source":{"editor":"enum","options":["har","postman","openapi","curl"],"default":"har"},"$preview":{"width":720,"height":600}}'>
+const SRC = {
+  har: ['HAR', 'Recorded HTTP sessions', 'checkout-session.har', '48 requests, 6 endpoints', [['GET', '/v1/orders', '9 responses', 1], ['POST', '/v1/payments', '3 responses', 1], ['GET', '/v1/products', '14 responses', 1], ['GET', '/v1/addresses', '6 responses'], ['PUT', '/v1/addresses/42', '2 responses'], ['GET', '/v1/reviews', '14 responses']], '3 tokens and 2 cookies will be hidden'],
+  postman: ['Postman', 'Collection v2.1', 'CornerMarket.postman_collection.json', '5 requests', [['GET', '/v1/orders', '2 examples', 1], ['POST', '/v1/orders', '1 example'], ['GET', '/v1/stores/3', '1 example'], ['POST', '/v1/reviews', '2 examples'], ['DELETE', '/v1/addresses/42', 'No example']], 'Collection variables become project variables'],
+  openapi: ['OpenAPI', 'YAML or JSON', 'corner-market-api.yaml', '6 operations', [['GET', '/v1/orders', '200, 401, 500', 1], ['POST', '/v1/payments', '200, 402, 422', 1], ['GET', '/v1/products', '200, 404', 1], ['GET', '/v1/stores/{id}', '200, 404'], ['POST', '/v1/reviews', '201, 422'], ['GET', '/v1/deliveries/{id}', '200, 404']], 'Each status becomes a mock, with the examples from the file'],
+  curl: ['cURL', 'Paste the command']
+};
+const CURL = "curl -X POST 'https://api.cornermarket.example/v1/reviews' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Authorization: Bearer abc123' \\\n  -d '{\"order\":1042,\"rating\":5}'";
+function parse(t) {
+  const url = (/https?:\/\/[^\s'"\\]+/.exec(t) || [])[0]; if (!/^\s*curl\b/.test(t) || !url) return null;
+  const data = /\s(?:-d|--data(?:-raw|-binary)?)\s/.test(t), m = /-X\s+'?"?([A-Z]+)|--request\s+'?"?([A-Z]+)/.exec(t);
+  return { m: m ? m[1] || m[2] : data ? 'POST' : 'GET', n: url.replace(/^https?:\/\/[^/]+/, '') || '/', heads: (t.match(/\s(?:-H|--header)\s/g) || []).length, data, secret: /authorization|cookie|api-key/i.test(t) };
+}
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { dir: 'imp', src: '', curl: CURL, off: {}, act: {}, fmt: 'mockeca', inc: { rec: true, mock: true, rules: true, scenarios: true } }; }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o), src = s.src || this.props.source || 'har', d = SRC[src], isCurl = src === 'curl', c = isCurl ? parse(s.curl) : null;
+    const raw = isCurl ? (c ? [[c.m, c.n, c.heads + (c.heads === 1 ? ' header' : ' headers') + (c.data ? ', with body' : '')]] : []) : d[4];
+    const items = raw.map((x, i) => { const key = src + i; return { m: x[0], n: x[1], r: x[2], dup: !!x[3], on: !s.off[key], t: () => set({ off: { ...s.off, [key]: !s.off[key] } }), act: s.act[key] || 'Merge responses', setAct: (e) => set({ act: { ...s.act, [key]: e.target.value } }) }; });
+    const n = items.filter((x) => x.on).length, F = [['mockeca', 'Mockeca folder', 'The whole project, for your team to open or version in Git'], ['har', 'HAR', 'Only recorded requests and responses, to open in other tools'], ['openapi', 'OpenAPI', 'Endpoints and response examples, to document the API']];
+    const can = { mockeca: ['rec', 'mock', 'rules', 'scenarios'], har: ['rec'], openapi: ['rec', 'mock'] }[s.fmt];
+    const seg = (on) => ({ on: on ? 'true' : 'false', bg: on ? 'var(--ctl)' : 'transparent', w: on ? 600 : 400 });
+    return {
+      theme: this.props.theme ?? 'light', imp: s.dir === 'imp', exp: s.dir === 'exp', title: s.dir === 'imp' ? 'Import into Corner Market' : 'Export Corner Market', noop: () => {},
+      dirs: [['imp', 'Import'], ['exp', 'Export']].map(([k, n]) => ({ n, ...seg(k === s.dir), pick: () => set({ dir: k }) })),
+      srcs: Object.keys(SRC).map((k) => ({ n: SRC[k][0], d: SRC[k][1], on: k === src ? 'true' : 'false', bg: k === src ? 'var(--sel)' : 'var(--win)', line: k === src ? 'var(--blue)' : 'var(--line)', pick: () => set({ src: k }) })),
+      isCurl, isFile: !isCurl, curl: s.curl, setCurl: (e) => set({ curl: e.target.value }), file: d[2] || '', fileD: d[3] || '', items, empty: !items.length, emptyT: s.curl.trim() ? 'No cURL command with a URL found here.' : 'Paste a cURL command to see the endpoint.',
+      note: isCurl ? (c && c.secret ? 'The token will be hidden when saved' : '') : d[5], go: n === 1 ? 'Import 1 endpoint' : 'Import ' + n + ' endpoints',
+      fmts: F.map(([k, n, x]) => ({ n, d: x, on: k === s.fmt, pick: () => set({ fmt: k }) })),
+      incs: [['rec', 'Recorded responses'], ['mock', 'Mocks'], ['rules', 'Rules'], ['scenarios', 'Scenarios']].map(([k, n]) => { const ok = can.includes(k); return { n, dis: !ok, on: ok && s.inc[k], op: ok ? 1 : 0.5, t: () => set({ inc: { ...s.inc, [k]: !s.inc[k] } }) }; })
+    };
+  }
+}
+</script>
+</body>
+</html>

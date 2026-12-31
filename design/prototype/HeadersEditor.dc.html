@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Headers editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+:root{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--bt:#0a55b5;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b}
+.eh button,.eh input{font:inherit;color:inherit}
+.eh .x:hover{background:rgba(125,125,135,.16)}
+.eh :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+</style>
+</helmet>
+<div class="eh" role="group" aria-label="{{label}}" style="position: absolute; inset: 0; box-sizing: border-box; overflow: auto; padding: var(--pt, 8px) var(--px, 16px) 14px; color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<sc-if value="{{view}}" hint-placeholder-val="{{ false }}"><dl style="margin: 0"><sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><div style="display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line)"><dt style="overflow-wrap: anywhere; color: var(--mut)">{{r.k}}</dt><dd style="margin: 0; overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, 'SF Mono', Menlo, monospace">{{r.v}}</dd></div></sc-for></dl></sc-if>
+<sc-if value="{{edit}}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; gap: 6px"><sc-for list="{{rows}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 6px"><input aria-label="Name" placeholder="Name" value="{{r.k}}" onChange="{{r.setK}}" style="flex: 2 1 0; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 9px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl)"><input aria-label="Value of {{r.k}}" placeholder="Value" value="{{r.v}}" onChange="{{r.setV}}" style="flex: 3 1 0; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 9px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); font: 12px ui-monospace, 'SF Mono', Menlo, monospace"><button class="x" aria-label="Remove {{r.k}}" onClick="{{r.del}}" style="flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--mut); display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"></path></svg></button></div></sc-for>
+<button class="x" onClick="{{add}}" style="align-self: flex-start; height: 26px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--bt); font-weight: 500">Add header</button></div></sc-if>
+<sc-if value="{{none}}" hint-placeholder-val="{{ false }}"><p style="margin: 6px 0; color: var(--mut)">{{noneText}}</p></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"items":{"editor":null},"label":{"editor":null},"readOnly":{"editor":null},"noneText":{"editor":null},"onChange":{"editor":null},"$preview":{"width":560,"height":300}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { own: [['Content-Type', 'application/json; charset=utf-8'], ['Cache-Control', 'no-store'], ['X-RateLimit-Remaining', '0']] }; }
+  renderVals() {
+    const p = this.props, l = p.items || this.state.own, ro = !!p.readOnly, put = (x) => (p.onChange ? p.onChange(x) : this.setState({ own: x }));
+    return {
+      label: p.label || 'Headers', view: ro && l.length > 0, edit: !ro, none: ro && !l.length, noneText: p.noneText || 'No headers.',
+      rows: l.map((x, i) => ({ k: x[0], v: x[1], setK: (e) => put(l.map((y, j) => (j === i ? [e.target.value, y[1]] : y))), setV: (e) => put(l.map((y, j) => (j === i ? [y[0], e.target.value] : y))), del: () => put(l.filter((y, j) => j !== i)) })),
+      add: () => put([...l, ['', '']])
+    };
+  }
+}
+</script>
+</body>
+</html>

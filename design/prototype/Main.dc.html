@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Main window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;--bt:#0a55b5;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--bt:#9cc3ff;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bpm{display:block;width:15px;height:10px;background:var(--blue);clip-path:polygon(0 0,70% 0,100% 50%,70% 100%,0 100%)}
+.bpm.r{clip-path:polygon(100% 0,30% 0,0 50%,30% 100%,100% 100%)}
+.bpm.b{clip-path:polygon(22% 0,78% 0,100% 50%,78% 100%,22% 100%,0 50%)}
+.bpm.off{background:var(--ctlb)}
+.bpm.none{opacity:0}
+.log tr:hover .bpb .bpm.none{opacity:.35}
+.log th .rz{position:absolute;top:5px;right:0;width:9px;height:16px;cursor:col-resize;touch-action:none;z-index:1;background:linear-gradient(var(--line),var(--line)) right/1px 100% no-repeat}
+.log th .rz:hover{background:linear-gradient(var(--blue),var(--blue)) right/2px 100% no-repeat}
+.log th button:hover{color:var(--text)!important}
+.log th{position:sticky;z-index:1;overflow:visible!important;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 100%; height: 100vh; position: relative; min-width: 1160px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+
+<header style="flex: none; height: 52px; box-sizing: border-box; padding: 0 12px 0 20px; display: flex; align-items: center; gap: 8px; background: var(--bar); border-bottom: 1px solid var(--line)">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 14px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div>
+<div style="margin-right: auto; min-width: 0">
+<h1 style="margin: 0; font-size: 13px; font-weight: 600">Traffic</h1>
+<div style="font-size: 11px; color: var(--mut); white-space: nowrap">{{subtitle}}</div>
+</div>
+<button onClick="{{toggleRec}}" aria-label="{{recLabel}}" title="{{recLabel}}" style="width: 32px; height: 28px; border: 0; border-radius: 7px; background: transparent; display: grid; place-items: center">
+<sc-if value="{{rec}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="3" height="10" rx="1"></rect><rect x="9" y="3" width="3" height="10" rx="1"></rect></svg></sc-if>
+<sc-if value="{{paused}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="var(--red)"><circle cx="8" cy="8" r="5.5"></circle></svg></sc-if>
+</button>
+<button onClick="{{clear}}" aria-label="Clear list" title="Clear list" style="width: 32px; height: 28px; border: 0; border-radius: 7px; background: transparent; display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button>
+<div style="position: relative"><button onClick="{{toggleBps}}" aria-label="Breakpoints" title="Breakpoints" aria-expanded="{{bpsOpen}}" style="min-width: 32px; height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: {{bpsBg}}; display: flex; align-items: center; justify-content: center; gap: 6px"><i aria-hidden="true" class="bpm {{bpsCls}}"></i><span style="font-size: 12px; font-weight: 600; color: var(--mut)">{{bpsN}}</span></button>
+<sc-if value="{{bps}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Breakpoints" style="position: absolute; z-index: 4; top: 36px; left: 0; width: 392px; box-sizing: border-box; padding: 12px 8px 8px; border-radius: 11px; background: var(--ctl); box-shadow: 0 0 0 1px rgba(0,0,0,.14), 0 12px 34px rgba(0,0,0,.24)">
+<div style="padding: 0 8px 10px; display: flex; align-items: center"><b style="flex: 1; font-weight: 600">Breakpoints</b><label style="display: flex; align-items: center; gap: 7px"><input type="checkbox" checked="{{bpOn}}" onChange="{{toggleBpOn}}" style="width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Enabled</label></div>
+<sc-for list="{{bpList}}" as="b" hint-placeholder-count="2"><div style="min-height: 36px; padding: 0 4px 0 8px; display: flex; align-items: center; gap: 8px"><i aria-hidden="true" class="bpm {{b.cls}}" style="flex: none"></i><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{b.n}}</span><button aria-pressed="{{b.q.on}}" onClick="{{b.q.t}}" style="height: 24px; padding: 0 9px; border: 1px solid {{b.q.bc}}; border-radius: 6px; background: {{b.q.bg}}; color: {{b.q.fg}}; font-size: 12px; font-weight: 500">Request</button><button aria-pressed="{{b.r.on}}" onClick="{{b.r.t}}" style="height: 24px; padding: 0 9px; border: 1px solid {{b.r.bc}}; border-radius: 6px; background: {{b.r.bg}}; color: {{b.r.fg}}; font-size: 12px; font-weight: 500">Response</button><button class="opt" aria-label="Remove breakpoint from {{b.n}}" onClick="{{b.del}}" style="flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--mut); display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"></path></svg></button></div></sc-for>
+<sc-if value="{{bpNone}}" hint-placeholder-val="{{ false }}"><p style="margin: 4px 8px 10px; color: var(--mut)">Click the left margin of a request to stop at it.</p></sc-if>
+<div style="margin: 7px 8px 0; padding-top: 8px; border-top: 1px solid var(--line)"><a href="Rules.dc.html" style="display: flex; align-items: center; height: 26px; color: var(--bt); font-weight: 500; text-decoration: none">Conditional breakpoint</a></div>
+</div></sc-if></div>
+<div style="position: relative"><button onClick="{{togglePanel}}" aria-label="Columns" title="Choose columns" aria-expanded="{{panelOpen}}" style="width: 32px; height: 28px; border: 0; border-radius: 7px; background: {{panelBg}}; display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linejoin="round"><rect x="2" y="2.500" width="12" height="11" rx="2"></rect><path d="M6 2.500v11M10 2.500v11"></path></svg></button>
+<sc-if value="{{panel}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Traffic columns" style="position: absolute; z-index: 4; top: 36px; left: 0; width: 272px; box-sizing: border-box; padding: 12px 8px 8px; border-radius: 11px; background: var(--ctl); box-shadow: 0 0 0 1px rgba(0,0,0,.14), 0 12px 34px rgba(0,0,0,.24)">
+<div style="padding: 0 8px 8px"><b style="font-weight: 600">Columns</b><span style="display: block; font-size: 12px; color: var(--mut)">Check what to show and drag to reorder</span></div>
+<sc-for list="{{colList}}" as="k" hint-placeholder-count="10"><div class="opt" draggable="true" onPointerDown="{{k.free}}" onDragStart="{{k.drag}}" onDragOver="{{k.over}}" onDrop="{{k.drop}}" onDragEnd="{{k.end}}" style="height: 30px; padding: 0 4px 0 6px; display: flex; align-items: center; gap: 8px; border-radius: 6px; box-shadow: {{k.mark}}"><svg aria-hidden="true" width="8" height="12" viewBox="0 0 8 12" fill="var(--mut)" style="flex: none; cursor: grab"><circle cx="2" cy="2" r="1"></circle><circle cx="6" cy="2" r="1"></circle><circle cx="2" cy="6" r="1"></circle><circle cx="6" cy="6" r="1"></circle><circle cx="2" cy="10" r="1"></circle><circle cx="6" cy="10" r="1"></circle></svg><label style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{k.on}}" disabled="{{k.fixed}}" onChange="{{k.toggle}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">{{k.n}}</label><button aria-label="Move {{k.n}} up" onClick="{{k.up}}" style="flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; display: grid; place-items: center; opacity: {{k.upO}}"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.500l3-3 3 3"></path></svg></button><button aria-label="Move {{k.n}} down" onClick="{{k.down}}" style="flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; display: grid; place-items: center; opacity: {{k.downO}}"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.500l3 3 3-3"></path></svg></button></div></sc-for>
+<div style="margin: 7px 8px 0; padding-top: 8px; border-top: 1px solid var(--line)"><button onClick="{{resetCols}}" style="height: 26px; padding: 0; border: 0; background: none; color: var(--blue); font-weight: 500">Restore default</button></div>
+</div></sc-if></div>
+<a href="Connect.dc.html" aria-label="Connect device" title="Connect device" style="width: 32px; height: 28px; color: inherit; display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="4" y="1.5" width="8" height="13" rx="2"></rect><path d="M7 12.3h2"></path></svg></a>
+<select aria-label="Device" value="{{dev}}" onChange="{{setDev}}" style="height: 28px; max-width: 158px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl)"><option value="">All devices</option><option>iPhone 15</option><option>Pixel 8</option><option>iOS Simulator</option></select>
+<select aria-label="Scenario" value="{{scn}}" onChange="{{setScn}}" style="height: 28px; max-width: 158px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); border-color: {{scnLine}}; background: {{scnBg}}; color: {{scnFg}}"><option value="">No scenario</option><option value="newuser">New user</option><option value="declined">Payment declined</option><option value="expired">Session expired</option><option value="down">Everything down</option></select>
+<label style="display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 6px; white-space: nowrap"><input type="checkbox" checked="{{master}}" onChange="{{toggleMaster}}" style="width: 14px; height: 14px; margin: 0; accent-color: var(--dot)">Mocks active</label>
+<input type="search" aria-label="Filter by path, method or status" placeholder="Filter" value="{{q}}" onChange="{{setQ}}" style="width: 150px; height: 28px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl)">
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="position: relative; flex: none; width: 208px"><dc-import name="Sidebar" active="traffic" empty="{{isBlank}}" saved="{{savedCount}}" policy="{{policy}}" err-st="{{errSt}}" auto="{{auto}}" on-policy="{{setPolicy}}" on-err-st="{{setErrSt}}" on-auto="{{toggleAuto}}" hint-size="208px,100%"></dc-import></div>
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: 1; min-height: 0; overflow: auto">
+<sc-if value="{{hasRows}}" hint-placeholder-val="{{ true }}">
+<table class="log" aria-label="Captured requests" style="width: 100%; min-width: {{tableMin}}; table-layout: fixed">
+<thead><tr>
+<th scope="col" style="width: 42px; box-sizing: border-box; padding: 0"><br></th>
+<sc-for list="{{heads}}" as="h" hint-placeholder-count="6"><th scope="col" draggable="true" onPointerDown="{{h.free}}" aria-sort="{{h.aria}}" onDragStart="{{h.drag}}" onDragOver="{{h.over}}" onDrop="{{h.drop}}" onDragEnd="{{h.end}}" onContextMenu="{{h.menu}}" style="width: {{h.w}}; box-sizing: border-box; padding: 0; box-shadow: {{h.mark}}"><button onClick="{{h.sort}}" title="Click to sort, drag to move" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 8px; border: 0; background: none; display: flex; align-items: center; gap: 4px; text-align: left; font-weight: {{h.fw}}; color: {{h.c}}"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis">{{h.n}}</span><sc-if value="{{h.up}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M1.500 5.500L4 2.500l2.500 3"></path></svg></sc-if><sc-if value="{{h.down}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M1.500 2.500L4 5.500l2.500-3"></path></svg></sc-if></button><sc-if value="{{h.grip}}" hint-placeholder-val="{{ true }}"><i aria-hidden="true" class="rz" onPointerDown="{{h.rzDown}}" onPointerMove="{{h.rzMove}}" onPointerUp="{{h.rzUp}}" onLostPointerCapture="{{h.rzUp}}" onDoubleClick="{{h.rzReset}}"></i></sc-if></th></sc-for>
+</tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="16">
+<tr aria-selected="{{r.sel}}" onClick="{{r.pick}}" onContextMenu="{{r.menu}}">
+<td style="padding: 0"><div style="display: flex; align-items: center; height: 30px"><button class="bpb" aria-label="{{r.bpL}}" title="{{r.bpL}}" aria-pressed="{{r.bpOn}}" onClick="{{r.bpT}}" style="flex: none; width: 27px; height: 30px; padding: 0 0 0 8px; border: 0; background: none; display: flex; align-items: center"><i aria-hidden="true" class="bpm {{r.bpC}}"></i></button><sc-if value="{{r.saved}}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="Saved to project" width="9" height="11" viewBox="0 0 10 12" fill="var(--mut)" style="display: block"><path d="M1 1h8v10L5 8.200 1 11z"></path></svg></sc-if></div></td>
+<sc-for list="{{r.cells}}" as="c" hint-placeholder-count="6"><td style="color: {{c.c}}; font: {{c.f}}; font-variant-numeric: tabular-nums"><sc-if value="{{c.path}}" hint-placeholder-val="{{ false }}"><button aria-expanded="{{r.sel}}" style="display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.t}}</button></sc-if><sc-if value="{{c.mock}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 5px; max-width: 100%; box-sizing: border-box; height: 20px; padding: 0 8px 0 6px; border-radius: 5px; background: {{c.cb}}; color: {{c.cf}}; font-size: 12px; font-weight: 500"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 9.5h2c3 0 2-6 5-6h2M8.500 1.500l2 2-2 2"></path></svg><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis">{{c.t}}</span></span></sc-if><sc-if value="{{c.plain}}" hint-placeholder-val="{{ true }}"><span>{{c.t}}</span></sc-if></td></sc-for>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}"><p style="margin: 120px auto 0; text-align: center; color: var(--mut)">No request matches “{{q}}”.</p></sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+<div style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center">
+<div style="flex: none; width: 68px; height: 68px; color: var(--mut)"><dc-import name="Brand" variant="outline" hint-size="100%,100%"></dc-import></div>
+<h2 style="margin: 10px 0 0; font-size: 17px; font-weight: 600">Waiting for the first request</h2>
+<p style="margin: 0; max-width: 340px; color: var(--mut)">Open the app in the simulator or point your phone to the proxy at 192.168.0.14, port 9090.</p>
+<a href="Connect.dc.html" style="margin-top: 14px; height: 28px; padding: 0 14px; border-radius: 7px; background: var(--blue); color: #fff; text-decoration: none; display: flex; align-items: center; font-weight: 500">Connect device</a>
+</div>
+</sc-if>
+</div>
+<footer style="flex: none; height: 28px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); background: var(--bar); font-size: 11px; color: var(--mut)"><span>{{count}}</span><span>{{armed}}</span></footer>
+</main>
+
+<sc-if value="{{showDetail}}" hint-placeholder-val="{{ true }}">
+<aside aria-label="Request details" style="position: relative; flex: none; width: {{asideW}}; box-sizing: border-box; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0">
+<i aria-hidden="true" onPointerDown="{{awDown}}" onPointerMove="{{awMove}}" onPointerUp="{{awUp}}" onLostPointerCapture="{{awUp}}" onDoubleClick="{{awReset}}" style="position: absolute; z-index: 2; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none"></i>
+<div style="flex: none; padding: 14px 16px 12px; display: flex; align-items: flex-start; gap: 10px">
+<div style="flex: 1; min-width: 0">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere">{{cur.m}} {{curLabel}}</h2>
+<div style="font-size: 12px; color: var(--mut); margin-top: 1px">api.cornermarket.example, {{curDev}}, {{curTime}}</div>
+</div>
+<button class="opt" aria-label="Hide details" title="Hide details" onClick="{{hideDetail}}" style="flex: none; width: 26px; height: 26px; margin: -3px -5px 0 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--mut); display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round"><path d="M2.500 2.500l7 7M9.500 2.500l-7 7"></path></svg></button>
+</div>
+<div style="flex: none; padding: 0 16px 12px; display: flex; gap: 8px">
+<sc-if value="{{isWs}}" hint-placeholder-val="{{ false }}"><a href="LiveMessages.dc.html" style="height: 26px; padding: 0 11px; box-sizing: border-box; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); white-space: nowrap; color: var(--text); text-decoration: none; display: flex; align-items: center">View messages</a></sc-if><sc-if value="{{notWs}}" hint-placeholder-val="{{ true }}"><button onClick="{{replay}}" style="height: 26px; padding: 0 11px; box-sizing: border-box; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); white-space: nowrap; color: var(--text); text-decoration: none; display: flex; align-items: center">Repeat</button></sc-if>
+<sc-if value="{{notSaved}}" hint-placeholder-val="{{ true }}"><button onClick="{{save}}" style="height: 26px; padding: 0 11px; box-sizing: border-box; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); white-space: nowrap; color: var(--text); text-decoration: none; display: flex; align-items: center">Save to project</button></sc-if><sc-if value="{{isSaved}}" hint-placeholder-val="{{ false }}"><a href="Endpoints.dc.html" style="height: 26px; padding: 0 11px; box-sizing: border-box; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); white-space: nowrap; color: var(--text); text-decoration: none; display: flex; align-items: center">View in project</a></sc-if>
+<a href="Rules.dc.html" style="height: 26px; padding: 0 11px; box-sizing: border-box; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); white-space: nowrap; color: var(--text); text-decoration: none; display: flex; align-items: center">Create rule</a>
+</div>
+<section aria-label="Next call" style="flex: none; margin: 0 16px 12px; padding: 10px 12px; border-radius: 10px; background: {{nextBg}}; display: flex; flex-direction: column; gap: 9px">
+<div style="display: flex; align-items: center; gap: 8px"><label for="prox" style="flex: none; font-weight: 600; color: {{nextFg}}">Next time</label><select id="prox" value="{{act}}" onChange="{{setAct}}" style="flex: 1; min-width: 0; height: 26px; box-sizing: border-box; padding: 0 5px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); font-weight: 500"><sc-for list="{{opts}}" as="o" hint-placeholder-count="6"><option value="{{o.id}}">{{o.n}}</option></sc-for></select><button onClick="{{mockThis}}" style="flex: none; height: 26px; padding: 0 11px; border: 0; border-radius: 6px; background: {{mockBg}}; color: {{mockFg}}; font-weight: 500">{{mockL}}</button></div>
+<div style="display: flex; align-items: center; gap: 6px"><span style="flex: none; margin-right: 2px">Stop at</span><button aria-pressed="{{bq.on}}" onClick="{{bq.t}}" style="height: 24px; padding: 0 9px; border: 1px solid {{bq.bc}}; border-radius: 6px; background: {{bq.bg}}; color: {{bq.fg}}; font-size: 12px; font-weight: 500">Request</button><button aria-pressed="{{br.on}}" onClick="{{br.t}}" style="height: 24px; padding: 0 9px; border: 1px solid {{br.bc}}; border-radius: 6px; background: {{br.bg}}; color: {{br.fg}}; font-size: 12px; font-weight: 500">Response</button><select aria-label="Delay" value="{{delay}}" onChange="{{setDelay}}" style="margin-left: auto; height: 24px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); color: var(--text); padding: 0 4px"><option value="0">No delay</option><option value="500">500 ms</option><option value="2000">2 s</option><option value="10000">10 s</option></select></div>
+<sc-if value="{{hasRule}}" hint-placeholder-val="{{ false }}"><a href="Rules.dc.html" style="color: var(--ora); font-weight: 500">Active rule: {{ruleName}}</a></sc-if>
+</section>
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--bar)">
+<div role="group" aria-label="Inspect" style="flex: none; height: 36px; padding: 0 12px; display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--line)"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="padding: 0 9px; border: 0; background: none; box-shadow: {{t.line}}; color: {{t.c}}; font-weight: {{t.w}}; display: flex; align-items: center; gap: 6px">{{t.n}}<sc-if value="{{t.dot}}" hint-placeholder-val="{{ false }}"><i aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: var(--dot)"></i></sc-if></button></sc-for></div>
+<sc-if value="{{hasSub}}" hint-placeholder-val="{{ true }}"><div style="flex: none; height: 36px; padding: 0 10px 0 8px; display: flex; align-items: center; gap: 2px"><sc-for list="{{subs}}" as="t" hint-placeholder-count="2"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: {{t.bg}}; font-size: 12px; font-weight: {{t.w}}; white-space: nowrap">{{t.n}}</button></sc-for><span style="flex: 1; min-width: 6px"></span>
+<sc-if value="{{sumOn}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: var(--mut); white-space: nowrap; font-variant-numeric: tabular-nums"><b style="font-weight: 600; color: {{sumC}}">{{sumSt}}</b> {{sum}}</span></sc-if>
+<sc-if value="{{hasOrig}}" hint-placeholder-val="{{ false }}"><select aria-label="Which response to view" value="{{side}}" onChange="{{setSide}}" style="font-size: 12px; height: 24px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); color: var(--text); padding: 0 4px"><option value="app">What the app received</option><option value="srv">What the server sent</option></select></sc-if>
+<sc-if value="{{isMockTab}}" hint-placeholder-val="{{ false }}"><label style="font-size: 12px; color: var(--mut); display: flex; align-items: center; gap: 5px">Status<input inputmode="numeric" maxlength="3" value="{{mst}}" onChange="{{setMst}}" style="width: 42px; height: 24px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); color: var(--text); font-weight: 600"></label><select aria-label="How long it applies" value="{{once}}" onChange="{{setOnce}}" style="margin-left: 6px; font-size: 12px; height: 24px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); color: var(--text); padding: 0 4px"><option value="n">Always</option><option value="s">Only once</option></select></sc-if>
+<sc-if value="{{isCurl}}" hint-placeholder-val="{{ false }}"><button onClick="{{copyCurl}}" style="height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; font-weight: 500">{{copyLabel}}</button></sc-if></div></sc-if>
+<div style="position: relative; flex: 1; min-height: 0">
+<sc-if value="{{showCode}}" hint-placeholder-val="{{ true }}"><dc-import name="JsonEditor" label="{{codeLabel}}" kind="{{codeKind}}" vars="{{isMockTab}}" read-only="{{locked}}" value="{{code}}" on-change="{{editCode}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{showKv}}" hint-placeholder-val="{{ false }}"><dc-import name="HeadersEditor" label="{{codeLabel}}" items="{{kv}}" read-only="{{locked}}" none-text="{{kvNone}}" on-change="{{editKv}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{showNote}}" hint-placeholder-val="{{ false }}"><div style="padding: 18px 16px"><p style="margin: 0 0 12px; color: var(--mut)">{{note}}</p><sc-if value="{{noteMock}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 8px"><button onClick="{{mockThis}}" style="height: 28px; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500">Mock this response</button><a href="NewResponse.dc.html" style="height: 26px; padding: 0 11px; box-sizing: border-box; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl); white-space: nowrap; color: var(--text); text-decoration: none; display: flex; align-items: center; height: 28px; border-radius: 7px">New response</a></div></sc-if></div></sc-if>
+<sc-if value="{{showTime}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; inset: 0; overflow: auto; padding: 12px 16px"><sc-for list="{{phases}}" as="f" hint-placeholder-count="6"><div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 62px; gap: 10px; align-items: center; height: 26px"><span>{{f.n}}</span><span style="position: relative; height: 10px"><i aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: {{f.x}}; width: {{f.w}}; min-width: 2px; border-radius: 3px; background: {{f.c}}"></i></span><span style="text-align: right; color: var(--mut); font-variant-numeric: tabular-nums">{{f.ms}}</span></div></sc-for>
+<dl style="margin: 12px 0 0; border-top: 1px solid var(--line)"><sc-for list="{{facts}}" as="f" hint-placeholder-count="6"><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line)"><dt style="color: var(--mut)">{{f.k}}</dt><dd style="margin: 0; overflow-wrap: anywhere">{{f.v}}</dd></div></sc-for></dl></div></sc-if>
+</div>
+</div>
+</aside>
+</sc-if>
+</div>
+<sc-if value="{{bps}}" hint-placeholder-val="{{ false }}"><button aria-label="Close breakpoints" onClick="{{toggleBps}}" style="position: absolute; z-index: 3; inset: 0; border: 0; padding: 0; background: transparent"></button></sc-if>
+<sc-if value="{{panel}}" hint-placeholder-val="{{ false }}"><button aria-label="Close columns" onClick="{{togglePanel}}" style="position: absolute; z-index: 3; inset: 0; border: 0; padding: 0; background: transparent"></button></sc-if>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+<button aria-label="Close menu" onClick="{{closeMenu}}" onContextMenu="{{closeMenu}}" style="position: absolute; z-index: 3; inset: 0; border: 0; padding: 0; background: transparent"></button>
+<div aria-label="Request actions" role="group" style="position: absolute; z-index: 4; left: {{menuX}}; top: {{menuY}}; width: 264px; box-sizing: border-box; padding: 5px; border-radius: 9px; background: var(--ctl); box-shadow: 0 0 0 1px rgba(0,0,0,.14), 0 10px 30px rgba(0,0,0,.24)">
+<button onClick="{{mSave}}" class="mi" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 16px">{{mSaveLabel}}<span style="color: var(--mut)">⌘S</span></button>
+<a href="Endpoints.dc.html" onClick="{{mSave}}" class="mi" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 16px">{{mEditLabel}}<span style="color: var(--mut)">⌘E</span></a>
+<div aria-hidden="true" style="height: 1px; margin: 5px 10px; background: var(--line)"></div>
+<button onClick="{{mMock}}" class="mi" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 16px">Mock this response<span style="color: var(--mut)">⌘M</span></button>
+<button onClick="{{bq.t}}" class="mi" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 16px">{{mBq}}<span style="color: var(--mut)">⌘B</span></button>
+<button onClick="{{br.t}}" class="mi" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 16px">{{mBr}}</button>
+<a href="Rules.dc.html" class="mi" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 16px">Create rule from this one</a>
+<button onClick="{{mReplay}}" class="mi" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 16px">Repeat request<span style="color: var(--mut)">⌘R</span></button>
+<div aria-hidden="true" style="height: 1px; margin: 5px 10px; background: var(--line)"></div>
+<button onClick="{{mCurl}}" class="mi" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 16px">Copy as cURL</button>
+<button onClick="{{mDel}}" class="mi" style="width: 100%; height: 26px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 16px">Remove from list<span style="color: var(--mut)">⌫</span></button>
+</div>
+</sc-if>
+<sc-if value="{{asking}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; z-index: 5; top: max(16px, calc(50vh - 290px)); left: 50%; margin-left: -370px; width: 740px; height: min(580px, calc(100vh - 32px)); border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.16), 0 26px 70px rgba(0,0,0,.38)"><dc-import name="Paused" theme="{{theme}}" mode="{{ask.stage}}" req-id="{{ask.id}}" heading="{{ask.title}}" dev="{{ask.dev}}" at="{{ask.at}}" queue="{{ask.queue}}" body="{{ask.body}}" res-st="{{ask.st}}" res-body="{{ask.res}}" next="{{ask.next}}" next-mock="{{ask.nextMock}}" stop-res="{{ask.stopRes}}" options="{{ask.options}}" on-act="{{onAct}}" hint-size="740px,580px"></dc-import></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"empty":{"editor":"boolean","default":false},"ask":{"editor":"boolean","default":false},"menu":{"editor":"boolean","default":false},"view":{"editor":"enum","options":["normal","columns","breakpoints","mock","timing"],"default":"normal"},"noMock":{"editor":"enum","options":["pass","err","drop","ask"],"default":"pass"},"$preview":{"width":1440,"height":800}}'>
+const J = (o) => JSON.stringify(o, null, 2);
+const ERR = { id: 'e500', name: 'Server error', st: 500, body: J({ error: 'internal', message: 'Try again in a moment.' }) };
+const DROP = { id: 'drop', name: 'No connection', st: 'Failed', body: '' };
+const R = {
+  orders: { m: 'GET', path: '/v1/orders?status=open', real: J({ total: 2, orders: [{ id: 1042, store: 'Greenfield Grocery', amount: 58.9, status: 'preparing' }, { id: 1039, store: 'Aurora Bakery', amount: 21.5, status: 'on_the_way' }] }),
+    mocks: [{ id: 'empty', name: 'Empty list', st: 200, body: J({ total: 0, orders: [] }) }, { id: 'e401', name: 'Session expired', st: 401, body: J({ error: 'token_expired' }) }] },
+  pay: { m: 'POST', path: '/v1/payments', req: J({ order: 1042, method: 'card' }), real: J({ id: 'pay_881', status: 'approved' }),
+    mocks: [{ id: 'declined', name: 'Card declined', st: 402, body: J({ id: 'pay_881', status: 'declined', reason: 'insufficient_funds' }) }] },
+  profile: { m: 'GET', path: '/v1/profile', real: J({ id: 7, name: 'Jane Cooper', city: 'Springfield' }), mocks: [{ id: 'incomplete', name: 'Incomplete profile', st: 200, body: J({ id: 7, name: null, city: null }) }] },
+  products: { m: 'GET', path: '/v1/products?page=1', real: J({ page: 1, items: [{ id: 7, name: 'Roma tomato', price: 8.9 }, { id: 12, name: 'Cheese bread', price: 14 }] }), mocks: [{ id: 'empty', name: 'Empty page', st: 200, body: J({ page: 1, items: [] }) }] },
+  coupons: { m: 'GET', path: '/v1/coupons', real: J({ coupons: [{ code: 'MARKET10', discount: 10 }] }), mocks: [{ id: 'notfound', name: 'Not found', st: 404, body: J({ error: 'not_found' }) }] },
+  token: { m: 'POST', path: '/v1/auth/refresh', req: J({ refresh_token: '…' }), real: J({ expires_in: 3600 }), mocks: [{ id: 'e401', name: 'Invalid token', st: 401, body: J({ error: 'invalid_token' }) }] },
+  stores: { m: 'POST', path: '/graphql', op: 'SearchStores', req: J({ operationName: 'SearchStores', variables: { city: 'Springfield' }, query: 'query SearchStores($city: String!) { stores(city: $city) { id name open } }' }), real: J({ data: { stores: [{ id: 3, name: 'Aurora Bakery', open: true }, { id: 8, name: 'Greenfield Grocery', open: false }] } }),
+    mocks: [{ id: 'empty', name: 'No stores', st: 200, body: J({ data: { stores: [] } }) }, { id: 'gqlerr', name: 'GraphQL error with 200', st: 200, body: J({ data: null, errors: [{ message: 'Failed to search stores', path: ['stores'] }] }) }] },
+  ws: { m: 'WS', path: '/v1/deliveries/live', rs: 101, real: 'Connection open. Messages are in Live messages.', mocks: [] },
+  cart: { m: 'DELETE', path: '/v1/cart/items/7', real: '', rs: 204, mocks: [] },
+  address: { m: 'PUT', path: '/v1/addresses/42', req: J({ street: 'Acacia Street', number: 120 }), real: J({ id: 42, updated: true }), mocks: [{ id: 'e422', name: 'Invalid ZIP code', st: 422, body: J({ field: 'zip', error: 'invalid' }) }] }
+};
+const RULES = { products: 'Catalog down', token: 'Token expires on 3rd call' };
+const DEV = ['iPhone 15', 'iPhone 15', 'iOS Simulator', 'iPhone 15', 'Pixel 8'];
+const SCN = { newuser: { orders: 'empty', profile: 'incomplete', coupons: 'notfound' }, declined: { pay: 'declined' }, expired: { orders: 'e401', token: 'e401' }, down: { orders: 'e500', pay: 'e500', profile: 'e500', products: 'drop', coupons: 'e500', token: 'e500', stores: 'drop' } };
+const COLS = { time: ['Time', 78], method: ['Method', 62], path: ['Path', 0], status: ['Status', 54], duration: ['Duration', 66], by: ['Answered by', 168], device: ['Device', 112], host: ['Host', 172], size: ['Size', 78], type: ['Type', 84] };
+const pickCols = (on, off) => [...on.map((id) => ({ id, on: true })), ...off.map((id) => ({ id, on: false }))];
+const COL0 = pickCols(['time', 'method', 'path', 'status', 'duration', 'by'], ['device', 'host', 'size', 'type']);
+const LB = { mock: ['var(--orab)', 'var(--ora)'], bp: ['var(--sel)', 'var(--bt)'] };
+const HRES = [['Content-Type', 'application/json; charset=utf-8'], ['Cache-Control', 'no-store']];
+const size = (t) => { const n = new Blob([t || '']).size; return !n ? '' : n < 1000 ? n + ' B' : (n / 1000).toFixed(1) + ' KB'; };
+const time = (ms) => (ms >= 1000 ? (ms / 1000).toFixed(1) + ' s' : ms + ' ms');
+const label = (x) => (x.op ? x.op + ' on ' : '') + x.path;
+const LOG = [['15:12:48', 'orders', 'empty', 3], ['15:12:47', 'profile', 'real', 96], ['15:12:40', 'stores', 'real', 131], ['15:12:33', 'ws', 'real', 0], ['15:12:31', 'pay', 'declined', 2004], ['15:12:30', 'address', 'real', 143], ['15:12:22', 'cart', 'real', 88], ['15:12:09', 'products', 'real', 212, 1], ['15:12:08', 'coupons', 'e500', 2], ['15:12:08', 'orders', 'real', 184], ['15:11:54', 'token', 'real', 121], ['15:11:53', 'profile', 'real', 104], ['15:11:40', 'products', 'real', 198], ['15:11:22', 'pay', 'real', 640], ['15:11:05', 'coupons', 'real', 77], ['15:11:04', 'orders', 'real', 176], ['15:11:02', 'token', 'real', 118]].map((a, i) => {
+  const x = R[a[1]], real = { st: x.rs || 200, body: x.real }, m = a[2] === 'real' ? null : a[2] === 'e500' ? ERR : x.mocks.find((y) => y.id === a[2]);
+  const e = { id: i, t: a[0], k: a[1], ms: a[3], kind: 'real', by: 'Server', ...real };
+  return a[4] ? { ...e, kind: 'mock', by: 'Rule: catalog down', st: ERR.st, body: ERR.body, orig: real } : m ? { ...e, kind: 'mock', by: m.name, st: m.st, body: m.body } : e;
+});
+
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { log: LOG, sel: 0, active: { orders: 'empty', pay: 'declined', coupons: 'e500' }, extra: {}, body: {}, heads: {}, stat: {}, delay: { pay: '2000' }, once: {}, bp: { pay: { q: true } }, bpOn: true, bps: false, tab: 'response', sub: {}, side: 'app', aw: 0, q: '', rec: true, master: true, cleared: false, auto: false, menu: null, open: true, panel: false, cols: COL0, colW: {}, sort: null, over: '', policy: '', errSt: '501', dev: '', scn: '', saved: { 4: true, 11: true }, known: ['stores', 'orders', 'order', 'receipt', 'pay', 'products', 'coupons', 'profile', 'token'] };
+  }
+  componentDidMount() {
+    const p = this.props, s = this.state, now = Date.now();
+    if (p.view === 'columns') this.setState({ open: false, panel: true, cols: pickCols(['time', 'device', 'method', 'path', 'status', 'duration', 'size', 'by'], ['host', 'type']) });
+    if (p.view === 'breakpoints') this.setState({ bps: true, bp: { pay: { q: true }, token: { r: true }, products: { q: true, r: true } } });
+    if (p.view === 'mock') this.setState({ sel: 9, tab: 'mock', extra: { orders: [{ id: 'new1', name: 'Copy of 15:12:08', st: 200, body: J({ total: 2, orders: [{ id: 1042, store: 'Greenfield Grocery', amount: 58.9, status: 'delayed', eta: '{{now}}' }, { id: 1039, store: 'Aurora Bakery', amount: 21.5, status: 'on_the_way' }] }) }] }, active: { ...s.active, orders: 'new1' } });
+    if (p.view === 'timing') this.setState({ sel: 9, tab: 'timing' });
+    if (p.menu) this.setState({ sel: 9, menu: { id: 9, x: 330, y: 372 } });
+    if (p.noMock === 'err') { const o = this.noMock(); this.setState({ sel: 103, log: [{ id: 103, t: '15:12:58', k: 'address', ms: 1, kind: 'mock', by: o.name, st: o.st, body: o.body }, ...s.log] }); }
+    if (p.ask) this.setState({ sel: 101, bp: { pay: { q: true }, coupons: { q: true } }, log: [{ id: 102, t: '15:12:56', k: 'coupons', kind: 'wait', stage: 'request', at: now - 3000 }, { id: 101, t: '15:12:55', k: 'pay', kind: 'wait', stage: 'request', at: now - 4000 }, ...s.log] });
+  }
+  pol() { return this.state.policy || this.props.noMock || 'pass'; }
+  noMock() { return { id: 'nomock', name: 'No mock', st: Number(this.state.errSt) || 501, body: J({ error: 'no_mock', message: 'No mock for this endpoint.' }) }; }
+  mocks(k) { const s = this.state; return [...R[k].mocks, ...(s.extra[k] || []), ERR].map((m) => { const id = k + '/' + m.id; return { ...m, st: s.stat[id] ?? m.st, body: s.body[id] ?? m.body }; }).concat(DROP); }
+  // who answers the next call, with the rule already applied
+  resolve(k) {
+    const s = this.state, x = R[k], a = s.active[k] || 'default', pol = this.pol(), real = { kind: 'real', by: 'Server', st: x.rs || 200, body: x.real };
+    const as = (m) => ({ kind: 'mock', by: m.name, st: m.st, body: m.body });
+    if (!s.master) return real;
+    const out = a === 'real' ? real : a === 'default' ? (pol === 'err' ? as(this.noMock()) : pol === 'drop' ? as(DROP) : real) : as(this.mocks(k).find((m) => m.id === a) || ERR);
+    return k === 'products' && out.st === 200 ? { kind: 'mock', by: 'Rule: catalog down', st: ERR.st, body: ERR.body, orig: { st: out.st, body: out.body } } : out;
+  }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o);
+    const empty = s.cleared || (this.props.empty ?? false) === true;
+    const tone = (st) => (st >= 400 || st === 'Failed' ? 'var(--red)' : 'inherit');
+    const q = s.q.trim().toLowerCase();
+    const devOf = (e) => DEV[e.id % DEV.length];
+    const all = empty ? [] : s.log.filter((e) => !s.dev || devOf(e) === s.dev);
+    const inUse = s.cols.filter((c) => c.on), isW = (e) => e.kind === 'wait', byOf = (e) => (isW(e) ? (e.stage === 'response' ? 'Stopped at response' : 'Stopped at request') : e.by);
+    const kindOf = (e) => (e.k === 'ws' ? 'WebSocket' : R[e.k].op ? 'GraphQL' : e.body ? 'JSON' : 'Empty'), nb = (e) => (isW(e) || e.k === 'ws' ? 0 : new Blob([e.body || '']).size);
+    const val = { time: (e) => e.t, method: (e) => R[e.k].m, path: (e) => label(R[e.k]), status: (e) => Number(e.st) || 0, duration: (e) => e.ms || 0, by: byOf, device: devOf, host: () => 'api.cornermarket.example', size: nb, type: kindOf };
+    const cmp = (a, b) => { const f = val[s.sort.id], x = f(a), y = f(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'en')) * s.sort.dir; };
+    const move = (id, to) => { const l = [...s.cols], i = l.findIndex((c) => c.id === id); if (i < 0 || to < 0 || to >= l.length) return; const [c] = l.splice(i, 1); l.splice(to, 0, c); set({ cols: l, over: '' }); };
+    const dnd = (id) => ({ mark: s.over === id && this.dragCol !== id ? 'inset 0 0 0 2px var(--blue)' : 'none',
+      drag: (v) => { if (this.rz) { v.preventDefault(); return; } this.dragCol = id; if (v.dataTransfer) { v.dataTransfer.effectAllowed = 'move'; v.dataTransfer.setData('text/plain', id); } },
+      over: (v) => { if (!this.dragCol) return; v.preventDefault(); if (s.over !== id) set({ over: id }); },
+      drop: (v) => { v.preventDefault(); const from = this.dragCol; this.dragCol = null; if (from && from !== id) move(from, s.cols.findIndex((c) => c.id === id)); else set({ over: '' }); },
+      free: () => { this.rz = null; },
+      end: () => { this.dragCol = null; if (this.state.over) this.setState({ over: '' }); } });
+    const wOf = (id) => s.colW[id] || COLS[id][1];
+    const colHeads = inUse.map(({ id }) => { const so = s.sort && s.sort.id === id ? s.sort.dir : 0, flex = id === 'path' && !s.colW[id]; return { n: COLS[id][0], ...dnd(id), w: flex ? 'auto' : wOf(id) + 'px', grip: id !== 'path', up: so === 1, down: so === -1, aria: so === 1 ? 'ascending' : so === -1 ? 'descending' : 'none', fw: so ? 600 : 500, c: so ? 'var(--text)' : 'var(--mut)',
+      sort: () => set({ sort: so === 0 ? { id, dir: 1 } : so === 1 ? { id, dir: -1 } : null }), menu: (v) => { v.preventDefault(); set({ panel: true }); },
+      rzDown: (v) => { v.preventDefault(); v.stopPropagation(); const th = v.currentTarget.parentElement, z = th.getBoundingClientRect().width / th.offsetWidth || 1; this.rz = { id, x: v.clientX, w: wOf(id), z }; v.currentTarget.setPointerCapture(v.pointerId); },
+      rzMove: (v) => { const r = this.rz; if (r && !v.buttons) this.rz = null; else if (r && r.id === id) set({ colW: { ...s.colW, [id]: Math.max(44, Math.min(420, Math.round(r.w + (v.clientX - r.x) / r.z))) } }); },
+      rzUp: () => { this.rz = null; }, rzReset: () => { const w = { ...s.colW }; delete w[id]; set({ colW: w }); } }; });
+    const colList = s.cols.map((c, i) => ({ n: COLS[c.id][0], on: c.on, fixed: c.id === 'path', ...dnd(c.id), toggle: () => set({ cols: s.cols.map((x) => (x === c ? { ...x, on: !x.on } : x)), sort: s.sort && s.sort.id === c.id ? null : s.sort }), up: () => move(c.id, i - 1), down: () => move(c.id, i + 1), upO: i ? 1 : 0.3, downO: i < s.cols.length - 1 ? 1 : 0.3 }));
+    const bpOf = (k) => s.bp[k] || {}, setBp = (k, o) => { const n = { ...bpOf(k), ...o }, l = { ...s.bp }; if (n.q || n.r) l[k] = n; else delete l[k]; set({ bp: l, menu: null }); };
+    const bpCls = (k) => { const b = bpOf(k), c = b.q && b.r ? 'b' : b.r ? 'r' : b.q ? 'q' : 'none'; return c + (s.bpOn || c === 'none' ? '' : ' off'); };
+    const flag = (k, f) => { const on = !!bpOf(k)[f]; return { on: on ? 'true' : 'false', bg: on ? 'var(--blue)' : 'var(--ctl)', fg: on ? '#fff' : 'var(--text)', bc: on ? 'var(--blue)' : 'var(--ctlb)', t: () => setBp(k, { [f]: !on }) }; };
+    const list0 = all.filter((e) => { const x = R[e.k]; return !q || (x.m + ' ' + label(x) + ' ' + (e.st || '') + ' ' + byOf(e)).toLowerCase().includes(q); });
+    const rows = (s.sort ? [...list0].sort(cmp) : list0).map((e) => {
+      const x = R[e.k], w = isW(e), chip = e.kind !== 'real', col = LB[w || e.kind === 'bp' ? 'bp' : 'mock'], on = e.id === s.sel && (s.open || !!s.menu), b = bpOf(e.k), has = !!(b.q || b.r);
+      const T = { time: e.t, method: x.m, path: label(x), status: w ? '…' : e.st, duration: w ? '…' : e.k === 'ws' ? 'open' : time(e.ms), by: byOf(e), device: devOf(e), host: 'api.cornermarket.example', size: w || e.k === 'ws' ? '' : size(e.body), type: kindOf(e) };
+      const cells = inUse.map(({ id }) => ({ t: T[id], path: id === 'path', mock: id === 'by' && chip, plain: id !== 'path' && !(id === 'by' && chip), cb: col[0], cf: col[1], c: id === 'status' ? tone(e.st) : id === 'method' || id === 'path' ? 'inherit' : 'var(--mut)', f: id === 'method' ? "500 11.5px ui-monospace, 'SF Mono', Menlo, monospace" : id === 'status' ? '500 13px/1.35 -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif' : 'inherit' }));
+      return { cells, path: label(x), m: x.m, status: T.status, by: T.by, sel: on ? 'true' : 'false', saved: !!(s.saved[e.id] || s.auto),
+        bpC: bpCls(e.k), bpOn: has ? 'true' : 'false', bpL: (has ? 'Remove breakpoint from ' : 'Stop at ') + label(x), bpT: (v) => { v.stopPropagation(); setBp(e.k, has ? { q: false, r: false } : { q: true }); },
+        menu: (v) => { v.preventDefault(); const el = v.currentTarget.closest('.dv'), r = el.getBoundingClientRect(), z = r.width / el.offsetWidth || 1; set({ sel: e.id, menu: { id: e.id, x: Math.min((v.clientX - r.left) / z, el.offsetWidth - 276), y: Math.min((v.clientY - r.top) / z, el.offsetHeight - 292) } }); }, pick: () => set(s.open && e.id === s.sel ? { open: false } : { sel: e.id, open: true }) };
+    });
+    const ev = s.log.find((e) => e.id === s.sel) || s.log[0], k = ev.k, cur = R[k], w = isW(ev), act = s.active[k] || 'default', policy = this.pol(), mocks = this.mocks(k), mock = mocks.find((m) => m.id === act), mk = k + '/' + act;
+    const POLT = { pass: 'pass through', err: 'error ' + this.noMock().st, drop: 'no connection', ask: 'breakpoint' };
+    const opts = [{ id: 'default', n: 'No mock (' + POLT[policy] + ')' }, { id: 'real', n: 'Real server' }, ...mocks.map((m) => ({ id: m.id, n: m.name + (m.id === 'drop' ? '' : ', ' + m.st) }))];
+    // new calls
+    const now = () => new Date().toLocaleTimeString('en-GB');
+    const spent = (key) => (s.once[key] === 's' && s.master ? { ...s.active, [key]: 'default' } : s.active);
+    const done = (e) => { const o = this.resolve(e.k), d = Number(s.delay[e.k] || 0); return { ...e, ...o, stage: '', ms: (o.kind === 'real' ? 180 : 3) + d + (e.at ? Date.now() - e.at : 0) }; };
+    const fire = () => { const id = Math.max(...s.log.map((e) => e.id)) + 1, b = s.bpOn ? bpOf(k) : {}, ask = act === 'default' && policy === 'ask' && s.master, e = { id, t: now(), k };
+      const n = b.q || ask ? { ...e, kind: 'wait', stage: 'request', at: Date.now() } : b.r ? { ...e, kind: 'wait', stage: 'response', at: Date.now() } : done(e); set({ log: [n, ...s.log], sel: id, menu: null, tab: 'response', active: n.kind === 'wait' ? s.active : spent(k) }); };
+    const waits = s.log.filter(isW), wait = waits[waits.length - 1];
+    const onAct = (a, p) => {
+      if (!wait) return;
+      const swap = (f) => s.log.map((e) => (e === wait ? f(e) : e)), next = waits[waits.length - 2], bp = { ...s.bp }; if (p.off) delete bp[wait.k];
+      let log = s.log, more = {}, hold = false;
+      if (a === 'all') log = s.log.map((e) => (isW(e) ? done(e) : e));
+      if (a === 'abort') log = swap((e) => ({ ...e, kind: 'bp', by: 'Aborted', st: 'Failed', body: '', ms: Date.now() - e.at }));
+      if (a === 'continue' && p.stage === 'request' && p.stopRes) { hold = true; log = swap((e) => ({ ...e, stage: 'response', at: Date.now(), edited: p.dirty, reqBody: p.dirty ? p.body : e.reqBody })); }
+      else if (a === 'continue' && p.stage === 'request') log = swap((e) => { const o = done(e); return p.dirty ? { ...o, reqBody: p.body, by: o.kind === 'real' ? 'Edited request' : o.by, kind: o.kind === 'real' ? 'bp' : o.kind } : o; });
+      else if (a === 'continue') log = swap((e) => { const o = done(e); return p.dirty ? { ...o, kind: 'bp', by: 'Edited response', st: p.st, body: p.body, orig: { st: o.st, body: o.body } } : o; });
+      if (a === 'answer') { const m = this.mocks(wait.k).find((x) => x.id === p.rid) || { name: 'Typed JSON', st: 200, body: '' }, r = p.edit || m;
+        log = swap((e) => ({ ...e, kind: 'mock', by: p.edit && p.rid !== 'custom' ? m.name + ' (edited)' : m.name, st: r.st, body: r.body, ms: Date.now() - e.at }));
+        if (p.save) { const mine = s.extra[wait.k] || [], id = 'new' + (mine.length + 1); more = { extra: { ...s.extra, [wait.k]: [...mine, { id, name: 'Typed JSON ' + (mine.length + 1), st: r.st, body: r.body }] }, active: { ...s.active, [wait.k]: id } }; } }
+      set({ log, bp, sel: hold || !next || a === 'all' ? wait.id : next.id, ...more });
+    };
+    const wo = wait ? this.resolve(wait.k) : null;
+    // inspection
+    const side = ev.orig && s.side === 'srv' ? ev.orig : ev, qs = (cur.path.split('?')[1] || '').split('&').filter(Boolean).map((x) => x.split('=').map(decodeURIComponent));
+    const tab = s.tab, sub = s.sub[tab] || (tab === 'request' && !cur.req ? 'headers' : 'body'), reqB = ev.reqBody ?? cur.req ?? '';
+    const reqH = [['Host', 'api.cornermarket.example'], ['Authorization', 'Bearer (hidden)'], ['Accept', 'application/json'], ['User-Agent', 'CornerMarket/3.2 (' + devOf(ev) + ')'], ['X-App-Version', '3.2.0'], ...(cur.req ? [['Content-Type', 'application/json']] : [])];
+    const resH = ev.kind === 'real' || side !== ev ? [...HRES, ['Server', 'nginx'], ['X-Request-Id', '7f3a91c2']] : [...(s.heads[k + '/' + act] || HRES), ['X-Mockeca', ev.by]];
+    const curl = "curl -X " + cur.m + " 'https://api.cornermarket.example" + cur.path + "' \\\n  -H 'Accept: application/json' \\\n  -H \"Authorization: Bearer $TOKEN\"" + (reqB ? " \\\n  -H 'Content-Type: application/json' \\\n  -d '" + reqB + "'" : '');
+    const copyCurl = () => { try { navigator.clipboard.writeText(curl).catch(() => {}); } catch (err) {} set({ copied: ev.id, menu: null }); };
+    const editMock = !!mock && act !== 'drop', noBody = tab === 'response' && sub === 'body' && !w && !side.body, note = tab === 'response' && w ? 'No response yet. The request is stopped at the breakpoint.' : noBody ? (side.st === 'Failed' ? 'The connection dropped. The app got no response.' : 'The response came back with no body.') : tab === 'request' && sub === 'body' && !reqB ? 'This request has no body.' : tab === 'mock' && act === 'drop' ? 'The proxy drops the connection. There is no status or body to edit.' : tab === 'mock' && !mock ? 'This endpoint has no mock in use. Turn the response you are viewing into an editable mock.' : '';
+    const kvOn = !note && ((tab !== 'mock' && sub !== 'body') || (tab === 'mock' && sub === 'headers')) && (tab === 'request' || tab === 'response' || tab === 'mock');
+    const mockThis = () => { if (editMock && !s.menu) return set({ tab: 'mock' }); if (w || typeof ev.st !== 'number') return set({ tab: 'mock', menu: null }); const mine = s.extra[k] || [], id = 'new' + (mine.length + 1); set({ extra: { ...s.extra, [k]: [...mine, { id, name: 'Copy of ' + ev.t, st: side.st, body: side.body }] }, active: { ...s.active, [k]: id }, scn: '', tab: 'mock', open: true, menu: null }); };
+    const T1 = ev.kind === 'real' || ev.orig ? [['DNS', 2], ['Connect', 9], ['TLS', 14], ['Send', 1], ['Wait', Math.max(1, (ev.ms || 0) - 29)], ['Download', 3]] : [['Mockeca', 3], ...((ev.ms || 0) > 3 ? [['Delay', ev.ms - 3]] : [])], tot = T1.reduce((t, x) => t + x[1], 0);
+    let acc = 0; const phases = w || k === 'ws' ? [] : T1.map(([n, ms]) => { const x = acc; acc += ms; return { n, ms: time(ms), x: (x / tot) * 100 + '%', w: (ms / tot) * 100 + '%', c: n === 'Delay' || n === 'Mockeca' ? 'var(--dot)' : n === 'Wait' ? 'var(--blue)' : 'var(--mut)' }; });
+    const facts = [['Total', w ? 'Stopped at breakpoint' : k === 'ws' ? 'Connection open' : time(ev.ms)], ['Answered by', byOf(ev)], ['Protocol', 'HTTP/2, TLS 1.3'], ['Server IP', ev.kind === 'mock' && !ev.orig ? 'The server was not called' : '203.0.113.20'], ['Sent', size(reqB) || 'No body'], ['Received', w ? '' : size(ev.body) || 'No body']].map(([a, b]) => ({ k: a, v: b }));
+    const seg = (on) => ({ on: on ? 'true' : 'false', bg: on ? 'var(--line)' : 'transparent', w: on ? 600 : 400 });
+    const subs = { request: [['body', 'Body'], ['headers', 'Headers'], ['query', 'Query']], response: [['body', 'Body'], ['headers', 'Headers']], mock: editMock ? [['body', 'Body'], ['headers', 'Headers']] : [], curl: [] }[tab];
+    const savePatch = { saved: { ...s.saved, [ev.id]: true }, known: s.known.includes(k) ? s.known : [...s.known, k] }, isSaved = !!(s.saved[ev.id] || s.auto);
+    const n = Object.values(s.active).filter((v) => v !== 'real' && v !== 'default').length, bpK = Object.keys(s.bp);
+    return {
+      theme: this.props.theme ?? 'light',
+      subtitle: s.rec ? (empty ? 'Listening on 192.168.0.14:9090' : 'Listening on 192.168.0.14:9090, 3 devices') : 'Capture paused, traffic passes through',
+      policy, setPolicy: (e) => set({ policy: e.target.value }), errSt: s.errSt, setErrSt: (e) => set({ errSt: e.target.value.replace(/\D/g, '') }),
+      isBlank: empty, isWs: k === 'ws', notWs: k !== 'ws', curLabel: label(cur), curDev: devOf(ev), curTime: ev.t, cur,
+      dev: s.dev, setDev: (e) => { const d = e.target.value, f = s.log.find((x) => !d || devOf(x) === d); set({ dev: d, sel: f ? f.id : s.sel, q: '' }); },
+      scn: s.scn, setScn: (e) => { const v = e.target.value; set({ scn: v, active: { ...(SCN[v] || {}) } }); }, scnBg: s.scn ? 'var(--orab)' : 'var(--ctl)', scnFg: s.scn ? 'var(--ora)' : 'var(--text)', scnLine: s.scn ? 'var(--dot)' : 'var(--ctlb)',
+      rec: s.rec, paused: !s.rec, recLabel: s.rec ? 'Pause capture' : 'Resume capture', toggleRec: () => set({ rec: !s.rec }),
+      clear: () => set({ cleared: true, q: '' }), master: s.master, toggleMaster: () => set({ master: !s.master }), q: s.q, setQ: (e) => set({ q: e.target.value }),
+      heads: colHeads, colList, tableMin: 42 + 108 + inUse.reduce((t, c) => t + (c.id === 'path' ? 0 : wOf(c.id)), 0) + 'px',
+      panel: s.panel, panelOpen: s.panel ? 'true' : 'false', panelBg: s.panel ? 'var(--line)' : 'transparent', togglePanel: () => set({ panel: !s.panel }), resetCols: () => set({ cols: COL0, colW: {}, sort: null }),
+      bps: s.bps, bpsOpen: s.bps ? 'true' : 'false', bpsBg: s.bps ? 'var(--line)' : 'transparent', bpsCls: s.bpOn && bpK.length ? 'q' : 'q off', bpsN: bpK.length || '', toggleBps: () => set({ bps: !s.bps }), bpOn: s.bpOn, toggleBpOn: () => set({ bpOn: !s.bpOn }), bpNone: !bpK.length,
+      bpList: bpK.map((x) => ({ n: R[x].m + ' ' + label(R[x]), cls: bpCls(x), q: flag(x, 'q'), r: flag(x, 'r'), del: () => setBp(x, { q: false, r: false }) })), bq: flag(k, 'q'), br: flag(k, 'r'), mBq: bpOf(k).q ? 'Remove request breakpoint' : 'Stop at request', mBr: bpOf(k).r ? 'Remove response breakpoint' : 'Stop at response',
+      asideW: s.aw ? s.aw + 'px' : 'clamp(396px, 33vw, 480px)', awReset: () => set({ aw: 0 }), awUp: () => { this.aw = null; },
+      awDown: (v) => { v.preventDefault(); const el = v.currentTarget.parentElement, z = el.getBoundingClientRect().width / el.offsetWidth || 1; this.aw = { x: v.clientX, w: el.offsetWidth, z, max: el.parentElement.offsetWidth - 208 - 320 }; v.currentTarget.setPointerCapture(v.pointerId); },
+      awMove: (v) => { const a = this.aw; if (a && !v.buttons) this.aw = null; else if (a) set({ aw: Math.round(Math.max(380, Math.min(a.max, a.w - (v.clientX - a.x) / a.z))) }); },
+      showDetail: s.open && all.length > 0 && rows.length > 0, hideDetail: () => set({ open: false }),
+      rows, hasRows: all.length > 0 && rows.length > 0, noMatch: all.length > 0 && !rows.length, isEmpty: !all.length,
+      count: all.length ? (rows.length === 1 ? '1 request' : rows.length + ' requests') : 'No requests', armed: empty ? '' : waits.length ? (waits.length === 1 ? '1 request stopped' : waits.length + ' requests stopped') : s.scn && s.master ? 'Scenario active, ' + n + (n === 1 ? ' mocked endpoint' : ' mocked endpoints') : !s.master ? 'Mocks off, everything goes to the server' : n === 1 ? '1 mocked endpoint' : n + ' mocked endpoints',
+      act, opts, setAct: (e) => set({ active: { ...s.active, [k]: e.target.value }, scn: '' }), nextBg: mock ? 'var(--orab)' : 'var(--bar)', nextFg: mock ? 'var(--ora)' : 'var(--text)', mockThis, mMock: mockThis, mockL: editMock ? 'Edit' : 'Mock', mockBg: editMock ? 'var(--ctl)' : 'var(--blue)', mockFg: editMock ? 'var(--text)' : '#fff',
+      delay: s.delay[k] || '0', setDelay: (e) => set({ delay: { ...s.delay, [k]: e.target.value } }), once: s.once[k] || 'n', setOnce: (e) => set({ once: { ...s.once, [k]: e.target.value } }), hasRule: s.master && !!RULES[k], ruleName: RULES[k] || '',
+      tabs: [['request', 'Request'], ['response', 'Response'], ['timing', 'Timing'], ['curl', 'cURL'], ['mock', 'Mock']].map(([id, n1]) => ({ n: n1, on: tab === id ? 'true' : 'false', w: tab === id ? 600 : 400, c: tab === id ? 'var(--text)' : 'var(--mut)', line: tab === id ? 'inset 0 -2px 0 ' + (id === 'mock' ? 'var(--dot)' : 'var(--blue)') : 'none', dot: id === 'mock' && !!mock, pick: () => set({ tab: id }) })),
+      hasSub: tab !== 'timing' && (tab === 'curl' || subs.length > 0), subs: (subs || []).map(([id, n1]) => ({ n: n1, ...seg(sub === id), pick: () => set({ sub: { ...s.sub, [tab]: id } }) })),
+      sumOn: tab === 'response' && !w, sumSt: side.st, sumC: tone(side.st) === 'inherit' ? 'var(--text)' : tone(side.st), sum: ev.orig ? '' : [k === 'ws' ? '' : time(ev.ms), size(side.body)].filter(Boolean).join(', '), hasOrig: tab === 'response' && !!ev.orig, side: s.side, setSide: (e) => set({ side: e.target.value }),
+      isMockTab: tab === 'mock' && editMock, mst: String(mock ? mock.st : ''), setMst: (e) => set({ stat: { ...s.stat, [mk]: Number(e.target.value.replace(/\D/g, '')) || 0 } }), isCurl: tab === 'curl', copyCurl, copyLabel: s.copied === ev.id ? 'Copied' : 'Copy',
+      showNote: !!note, note, noteMock: tab === 'mock' && !mock && !w, showTime: tab === 'timing', phases, facts, showKv: kvOn, showCode: !note && !kvOn && tab !== 'timing',
+      kv: tab === 'request' ? (sub === 'query' ? qs : reqH) : tab === 'mock' ? s.heads[mk] || HRES : resH, kvNone: 'No URL parameters.', editKv: (l) => set({ heads: { ...s.heads, [mk]: l } }),
+      code: tab === 'request' ? reqB : tab === 'curl' ? curl : tab === 'mock' ? (mock ? mock.body : '') : side.body || '', codeKind: tab === 'curl' ? 'text' : 'json', codeLabel: tab === 'request' ? 'Received request' : tab === 'curl' ? 'cURL command' : tab === 'mock' ? 'Mock body' : 'Response', locked: tab !== 'mock', editCode: (e) => set({ body: { ...s.body, [mk]: e.target.value } }),
+      auto: s.auto, toggleAuto: () => set({ auto: !s.auto }), savedCount: this.props.empty ? 0 : s.known.length, isSaved, notSaved: !isSaved, save: () => set(savePatch), replay: fire,
+      menuOpen: !!s.menu && !empty, menuX: (s.menu ? s.menu.x : 0) + 'px', menuY: (s.menu ? s.menu.y : 0) + 'px', closeMenu: (v) => { if (v && v.preventDefault) v.preventDefault(); set({ menu: null }); },
+      mSave: () => set({ ...savePatch, menu: null }), mSaveLabel: isSaved ? 'Already saved to project' : 'Save request and response', mEditLabel: isSaved ? 'Edit saved response' : 'Save and edit', mReplay: fire, mCurl: copyCurl,
+      mDel: () => (s.log.length > 1 ? set({ log: s.log.filter((e) => e !== ev), menu: null }) : set({ cleared: true, menu: null })),
+      asking: !empty && !!wait, onAct,
+      ask: wait ? { id: wait.id, stage: wait.stage, at: wait.at, queue: waits.length - 1, title: R[wait.k].m + ' ' + label(R[wait.k]), dev: devOf(wait), body: wait.reqBody ?? R[wait.k].req ?? '', st: wo.st, res: wo.body, next: wo.kind === 'real' ? 'Server' : wo.by, nextMock: wo.kind !== 'real', stopRes: !!bpOf(wait.k).r, options: this.mocks(wait.k).map((m) => ({ id: m.id, name: m.name, tag: m.st, body: m.body, fixed: m.id === 'drop' })) } : {}
+    };
+  }
+}
+</script>
+</body>
+</html>

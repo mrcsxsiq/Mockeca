@@ -1,0 +1,17 @@
+name: Idea
+description: Something Mockeca should do
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This repository is public.** Do not include private host names, real data or anything confidential.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?

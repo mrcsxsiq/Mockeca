@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JSON editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.ej .box textarea,.ej .box pre{margin:0;padding:2px var(--px,16px) 14px var(--gut,16px);border:0;grid-area:1/1;box-sizing:border-box;width:100%;min-width:0;font:12px/1.6 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:0;tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+.ej .box textarea{resize:none;overflow:hidden;background:transparent;color:transparent;caret-color:var(--text,#1d1d1f)}
+.ej .box textarea::selection{background:rgba(60,130,240,.28);color:transparent}
+.ej .box textarea:focus-visible{outline:none}
+.ej .box:focus-within{box-shadow:inset 0 0 0 2px rgba(60,130,240,.6)}
+.ej .box .ln{position:relative;min-height:1.6em}
+.ej .box .no{position:absolute;right:100%;margin-right:12px;color:var(--mut,#5f5f65);opacity:.75;user-select:none;white-space:nowrap}
+.ej button{font:inherit;color:inherit}
+.ej .g:hover{background:rgba(125,125,135,.16)!important}
+</style>
+</helmet>
+<div class="ej" style="position: absolute; inset: 0; display: flex; flex-direction: column; color: var(--text, #1d1d1f); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<sc-if value="{{tools}}" hint-placeholder-val="{{ true }}">
+<div style="flex: none; height: 36px; padding: 0 8px 0 var(--px, 16px); display: flex; align-items: center; gap: 2px; font-size: 12px">
+<span role="status" style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: {{msgColor}}">{{msg}}</span>
+<sc-if value="{{canVars}}" hint-placeholder-val="{{ false }}"><button class="g" aria-expanded="{{varsOpen}}" onClick="{{toggleVars}}" style="height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; white-space: nowrap">Insert value</button></sc-if><sc-if value="{{hasVars}}" hint-placeholder-val="{{ false }}"><button class="g" aria-pressed="{{prevOn}}" onClick="{{togglePrev}}" style="height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: {{prevBg}}; white-space: nowrap">Preview</button></sc-if>
+<button class="g" onClick="{{format}}" disabled="{{invalid}}" style="height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; opacity: {{fade}}">{{action}}</button>
+<button class="g" aria-pressed="{{colorOn}}" onClick="{{toggleColor}}" style="height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center" aria-label="{{colorLabel}}" title="{{colorLabel}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 13 13" stroke-width="1.8" stroke-linecap="round"><path d="M1.500 3h5" stroke="{{c1}}"></path><path d="M9 3h2.500M1.500 6.500h2" stroke="{{c2}}"></path><path d="M6 6.500h5.500M1.500 10h6" stroke="{{c3}}"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{varsList}}" hint-placeholder-val="{{ false }}">
+<button aria-label="Close value list" onClick="{{toggleVars}}" style="position: absolute; z-index: 2; inset: 0; border: 0; padding: 0; background: transparent"></button>
+<div role="group" aria-label="Dynamic values" style="position: absolute; z-index: 3; top: 34px; right: 8px; width: 290px; max-width: calc(100% - 16px); max-height: calc(100% - 42px); box-sizing: border-box; overflow: auto; padding: 5px; border-radius: 9px; background: var(--ctl, #fff); box-shadow: 0 0 0 1px rgba(0,0,0,.14), 0 10px 30px rgba(0,0,0,.22)"><sc-for list="{{vars}}" as="v" hint-placeholder-count="9"><button class="g" onClick="{{v.put}}" style="width: 100%; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-size: 12px"><span>{{v.d}}</span><span style="font: 11.5px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--ora, #a84600)">{{v.n}}</span></button></sc-for></div>
+</sc-if>
+<div class="box" style="flex: 1; min-height: 0; overflow: auto; display: grid; align-content: stretch; padding-top: {{topPad}}; --gut: {{gut}}">
+<pre aria-hidden="true"><sc-for list="{{lines}}" as="l" hint-placeholder-count="1"><div class="ln"><span class="no">{{l.n}}</span><sc-for list="{{l.t}}" as="t" hint-placeholder-count="1"><span style="color: {{t.c}}">{{t.t}}</span></sc-for></div></sc-for></pre>
+<textarea aria-label="{{label}}" spellcheck="false" readOnly="{{readOnly}}" value="{{value}}" onChange="{{edit}}" onSelect="{{mark}}" onFocus="{{mark}}"></textarea>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"value":{"editor":null},"label":{"editor":null},"kind":{"editor":null},"readOnly":{"editor":null},"bare":{"editor":null},"vars":{"editor":null},"onChange":{"editor":null},"$preview":{"width":640,"height":420}}'>
+const C = { key: 'var(--jk, #0a55b5)', str: 'var(--js, #1c6632)', num: 'var(--jn, #7b3fb5)', lit: 'var(--jb, #a81f63)', txt: 'inherit', dyn: 'var(--ora, #a84600)' };
+// Dynamic values: text between double braces is replaced on every call.
+const VARS = [
+  ['now', 'Current date and time', () => new Date().toISOString().slice(0, 19) + 'Z'], ['today', 'Today’s date', () => new Date().toISOString().slice(0, 10)], ['uuid', 'Random ID', () => '4f1c9e2a-7b30-4d58-9a61-c02e5d8f7b14'],
+  ['number 1 100', 'Number from 1 to 100', () => 37], ['name', 'Person name', () => 'Jane Cooper'], ['path.id', 'Path parameter', () => 1042],
+  ['query.page', 'URL parameter', () => 1], ['body.order', 'Request field', () => 1042], ['count', 'Number of this call', () => 3]
+];
+const TK = /\{\{\s*([^}]+?)\s*\}\}/g;
+const evalVar = (n) => { const v = VARS.find((x) => x[0] === n) || VARS.find((x) => x[0].split(/[ .]/)[0] === n.split(/[ .]/)[0]); return v ? v[2]() : '(' + n + ')'; };
+const fill = (t) => t.replace(/"\{\{\s*([^}]+?)\s*\}\}"/g, (_, n) => JSON.stringify(evalVar(n))).replace(TK, (_, n) => String(evalVar(n)));
+const SAMPLE = '{"page":1,"total":2,"items":[{"id":7,"name":"Roma tomato","price":8.90,"organic":true,"discount":null},{"id":12,"name":"Cheese bread","price":14.00,"organic":false,"tags":["frozen","artisan"]}]}';
+// Works on the text, not the object: 8.90 and large ids stay exactly as they came.
+const lex = (s) => s.match(/"(?:\\.|[^"\\])*"|[{}\[\],:]|[^\s{}\[\],:"]+/g) || [];
+const compact = (s) => lex(s).join('');
+function pretty(s) {
+  const t = lex(s); let out = '', d = 0; const nl = () => '\n' + '  '.repeat(d);
+  for (let i = 0; i < t.length; i++) {
+    const x = t[i];
+    if (x === '{' || x === '[') { if (t[i + 1] === '}' || t[i + 1] === ']') { out += x + t[++i]; } else { d++; out += x + nl(); } }
+    else if (x === '}' || x === ']') { d--; out += nl() + x; }
+    else if (x === ',') out += ',' + nl();
+    else if (x === ':') out += ': ';
+    else out += x;
+  }
+  return out;
+}
+function paint(s) {
+  const out = [], re = /("(?:\\.|[^"\\\n])*")(?=(\s*:)?)|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|\b(true|false|null)\b/g;
+  let m, at = 0;
+  while ((m = re.exec(s))) {
+    if (m.index > at) out.push({ t: s.slice(at, m.index), c: C.txt });
+    if (m[1] && !m[2] && m[0].includes('{{')) m[0].split(/(\{\{[^}]*\}\})/).forEach((x) => x && out.push({ t: x, c: x.startsWith('{{') ? C.dyn : C.str }));
+    else out.push({ t: m[0], c: m[1] ? (m[2] ? C.key : C.str) : m[3] ? C.num : C.lit }); at = m.index + m[0].length;
+  }
+  if (at < s.length) out.push({ t: s.slice(at), c: C.txt });
+  return out;
+}
+function paintHttp(s) {
+  const cut = s.indexOf('\n\n'), head = cut < 0 ? s : s.slice(0, cut), out = [];
+  head.split('\n').forEach((l, i) => { const m = /^([\w-]+)(:.*)$/.exec(l); if (i) out.push({ t: '\n', c: C.txt }); if (m) out.push({ t: m[1], c: C.key }, { t: m[2], c: C.txt }); else out.push({ t: l, c: C.txt }); });
+  return cut < 0 ? out : [...out, ...paint(s.slice(cut))];
+}
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { color: true, own: SAMPLE, view: null, vars: false, prev: null }; }
+  renderVals() {
+    const s = this.state, p = this.props, set = (o) => this.setState(o), live = p.value !== undefined;
+    const raw = live ? String(p.value ?? '') : s.own, dyn = raw.includes('{{'), pv = dyn && s.prev !== null, src = pv ? (s.prev.src === raw ? s.prev.out : fill(raw)) : raw, ro = !!p.readOnly || pv, http = p.kind === 'http';
+    const value = ro && s.view && s.view.src === src ? s.view.out : src;
+    let err = ''; try { JSON.parse(value); } catch (e) { const m = /position (\d+)/.exec(e.message), l = /line (\d+)/.exec(e.message); err = 'Invalid JSON' + (l ? ' on line ' + l[1] : m ? ' on line ' + value.slice(0, +m[1]).split('\n').length : ''); }
+    const plain = http || p.kind === 'text' || (ro && !!err) || !value.trim();
+    const isPretty = !err && pretty(value) === value.trim();
+    const put = (v) => { if (ro) set({ view: { src, out: v } }); else if (live) p.onChange && p.onChange({ target: { value: v } }); else set({ own: v }); };
+    const toks = !s.color || (plain && !http) ? [{ t: value, c: C.txt }] : http ? paintHttp(value) : paint(value), nums = !p.bare && !plain;
+    const lines = [{ n: nums ? '1' : '', t: [] }];
+    toks.forEach((k) => k.t.split('\n').forEach((x, i) => { if (i) lines.push({ n: nums ? String(lines.length + 1) : '', t: [] }); if (x) lines[lines.length - 1].t.push({ t: x, c: k.c }); }));
+    return {
+      lines, gut: nums ? (lines.length > 99 ? '52px' : '42px') : 'var(--px, 16px)', colorOn: s.color ? 'true' : 'false', colorLabel: s.color ? 'Colors' : 'No colors',
+      c1: s.color ? C.key : 'currentColor', c2: s.color ? C.str : 'currentColor', c3: s.color ? C.num : 'currentColor',
+      value, readOnly: ro, label: p.label || 'JSON', edit: (e) => { if (!ro) put(e.target.value); },
+      tools: !p.bare && !plain, topPad: p.bare || plain ? 'var(--pt, 8px)' : '0px',
+      canVars: (p.vars || !live) && !ro, varsOpen: s.vars ? 'true' : 'false', varsList: s.vars && !ro, toggleVars: () => set({ vars: !s.vars }), hasVars: dyn, prevOn: pv ? 'true' : 'false', prevBg: pv ? 'var(--orab, #ffeedd)' : 'transparent', togglePrev: () => set({ prev: pv ? null : { src: raw, out: fill(raw) }, vars: false }),
+      mark: (e) => { this.at = [e.currentTarget.selectionStart, e.currentTarget.selectionEnd]; },
+      vars: VARS.map((v) => ({ n: '{{' + v[0] + '}}', d: v[1], put: () => { const t0 = '{{' + v[0] + '}}', tr = raw.trimEnd(); if (!this.at && tr.endsWith('}')) { const head = tr.slice(0, -1).trimEnd(); put(head + (head.endsWith('{') ? '' : ',') + '\n  "field": "' + t0 + '"\n}'); set({ vars: false }); return; } const [a, b] = this.at || [raw.length, raw.length], inStr = (raw.slice(0, a).match(/(?<!\\)"/g) || []).length % 2 === 1, t = '{{' + v[0] + '}}'; put(raw.slice(0, a) + (inStr ? t : '"' + t + '"') + raw.slice(b)); this.at = null; set({ vars: false }); } })),
+      msg: err || (pv ? 'Preview with sample values' : ro ? 'Read only' : 'Valid JSON'), msgColor: err ? 'var(--red, #c0241b)' : 'var(--mut, #5f5f65)',
+      toggleColor: () => set({ color: !s.color }), invalid: !!err, fade: err ? 0.5 : 1,
+      action: isPretty ? 'Compact' : 'Format', format: () => { if (!err) put(isPretty ? compact(value) : pretty(value)); }
+    };
+  }
+}
+</script>
+</body>
+</html>

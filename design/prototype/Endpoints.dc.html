@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Saved endpoints</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;--bt:#0a55b5;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--bt:#9cc3ff;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bpm{display:block;width:15px;height:10px;background:var(--blue);clip-path:polygon(0 0,70% 0,100% 50%,70% 100%,0 100%)}
+.bpm.r{clip-path:polygon(100% 0,30% 0,0 50%,30% 100%,100% 100%)}
+.bpm.b{clip-path:polygon(22% 0,78% 0,100% 50%,78% 100%,22% 100%,0 50%)}
+.bpm.off{background:var(--ctlb)}
+.bpm.none{opacity:0}
+.log tr:hover .bpb .bpm.none{opacity:.35}
+.log th .rz{position:absolute;top:5px;right:0;width:9px;height:16px;cursor:col-resize;touch-action:none;z-index:1;background:linear-gradient(var(--line),var(--line)) right/1px 100% no-repeat}
+.log th .rz:hover{background:linear-gradient(var(--blue),var(--blue)) right/2px 100% no-repeat}
+.log th button:hover{color:var(--text)!important}
+.log th{position:sticky;z-index:1;overflow:visible!important;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 100%; height: 100vh; min-width: 1160px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; height: 52px; box-sizing: border-box; padding: 0 16px 0 20px; display: flex; align-items: center; gap: 8px; background: var(--bar); border-bottom: 1px solid var(--line)">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 14px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div>
+<div style="margin-right: auto"><h1 style="margin: 0; font-size: 13px; font-weight: 600">Saved endpoints</h1><div style="font-size: 11px; color: var(--mut)">Corner Market project, saved automatically</div></div>
+<label style="display: flex; align-items: center; gap: 7px; white-space: nowrap; margin-right: 8px"><input type="checkbox" checked="{{master}}" onChange="{{toggleMaster}}" style="width: 14px; height: 14px; margin: 0; accent-color: var(--dot)">Mocks active</label>
+<a href="Import.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Import</a>
+<a href="NewEndpoint.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">New endpoint</a>
+</header>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="position: relative; flex: none; width: 208px"><dc-import name="Sidebar" active="endpoints" hint-size="208px,100%"></dc-import></div>
+<div style="flex: none; width: 248px; box-sizing: border-box; padding: 12px 10px; overflow: auto; border-right: 1px solid var(--line)">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4"><section style="margin-bottom: 14px"><h2 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); margin: 0 8px 4px">{{g.name}}</h2>
+<sc-for list="{{g.items}}" as="i" hint-placeholder-count="2"><button class="opt" aria-pressed="{{i.on}}" onClick="{{i.pick}}" style="width: 100%; padding: 6px 8px; border: 0; border-radius: 7px; background: {{i.bg}}; text-align: left; display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 500; overflow-wrap: anywhere">{{i.m}} {{i.path}}</span><span style="font-size: 12px; color: {{i.color}}">{{i.use}}</span></span><i aria-hidden="true" class="bpm {{i.bp}}" style="flex: none"></i></button></sc-for></section></sc-for>
+</div>
+<div style="flex: none; width: 292px; box-sizing: border-box; padding: 14px 12px; overflow: auto; border-right: 1px solid var(--line)">
+<div style="padding: 0 6px; display: flex; flex-direction: column; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--mut)">Path<input value="{{path}}" onChange="{{setPath}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 100%; color: var(--text); font: 12px ui-monospace, 'SF Mono', Menlo, monospace"></label>
+<sc-if value="{{hasParams}}" hint-placeholder-val="{{ false }}"><div style="margin-top: -4px; font-size: 12px; color: var(--mut)">{{paramsT}}</div></sc-if>
+<label style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--mut)">Match by<select value="{{matchBy}}" onChange="{{setMatch}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 100%; padding: 0 5px; color: var(--text); font-weight: 400"><option value="path">Method and path</option><option value="query">Path and URL parameters</option><option value="body">Path and body field</option><option value="op">GraphQL operation</option></select></label>
+<div style="display: flex; align-items: center; gap: 14px"><span style="font-size: 12px; font-weight: 600; color: var(--mut)">Stop at</span><label style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="{{bq}}" onChange="{{setBq}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Request</label><label style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="{{br}}" onChange="{{setBr}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Response</label></div>
+</div>
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); margin: 18px 6px 6px">How to respond</h2>
+<div role="group" aria-label="How to respond" style="margin: 0 6px 8px; display: flex; padding: 2px; border-radius: 8px; background: var(--line)"><sc-for list="{{modes}}" as="t" hint-placeholder-count="3"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="flex: 1; padding: 0; height: 26px; border: 0; border-radius: 6px; background: {{t.bg}}; font-weight: {{t.w}}; white-space: nowrap">{{t.n}}</button></sc-for></div>
+<sc-if value="{{isSeq}}" hint-placeholder-val="{{ false }}"><ol style="margin: 0 0 4px; padding: 0 2px; list-style: none"><sc-for list="{{steps}}" as="x" hint-placeholder-count="2"><li style="min-height: 34px; display: flex; align-items: center; gap: 6px"><span style="flex: none; width: 18px; text-align: right; color: var(--mut); font-variant-numeric: tabular-nums">{{x.i}}</span><select aria-label="Response for step {{x.i}}" value="{{x.v}}" onChange="{{x.set}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); flex: 1; min-width: 0; padding: 0 4px"><sc-for list="{{seqOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.n}}</option></sc-for></select><input aria-label="How many times" inputmode="numeric" maxlength="2" value="{{x.t}}" onChange="{{x.setT}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 32px; padding: 0 4px; text-align: center"><span style="flex: none; width: 34px; color: var(--mut)">{{x.u}}</span><button class="opt" aria-label="Remove step {{x.i}}" onClick="{{x.del}}" style="flex: none; width: 22px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--mut); display: grid; place-items: center"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"></path></svg></button></li></sc-for></ol>
+<div style="padding: 2px 6px 4px 26px"><button onClick="{{addStep}}" style="height: 26px; padding: 0; border: 0; background: none; color: var(--bt); font-weight: 500; white-space: nowrap">Add step</button><label style="margin-top: 4px; display: flex; align-items: center; gap: 8px">At the end<select aria-label="When it ends" value="{{end}}" onChange="{{setEnd}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); flex: 1; min-width: 0; height: 26px; padding: 0 4px; font-size: 12px"><option value="stay">Stay on the last step</option><option value="loop">Start over</option></select></label></div></sc-if>
+<sc-if value="{{isRnd}}" hint-placeholder-val="{{ false }}"><div style="padding: 0 6px"><sc-for list="{{odds}}" as="x" hint-placeholder-count="4"><label style="min-height: 34px; display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.n}}</span><input aria-label="Chance of {{x.n}}" inputmode="numeric" maxlength="3" value="{{x.v}}" onChange="{{x.set}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 46px; padding: 0 6px; text-align: right"><span style="color: var(--mut)">%</span></label></sc-for><p style="margin: 4px 0 6px; font-size: 12px; color: {{oddsC}}" role="status">{{oddsT}}</p></div></sc-if>
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); margin: 14px 6px 4px">Recorded from the server</h2>
+<sc-for list="{{recs}}" as="r" hint-placeholder-count="2"><button class="opt" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="width: 100%; min-height: 32px; padding: 0 6px; border: 0; border-radius: 7px; background: {{r.bg}}; display: flex; align-items: center; gap: 8px; text-align: left"><b style="width: 30px; font-weight: 600; color: {{r.color}}">{{r.st}}</b><span style="flex: 1">{{r.name}}</span><sc-if value="{{r.tag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600; color: var(--ora)">{{r.tag}}</span></sc-if></button></sc-for>
+<sc-if value="{{noRecs}}" hint-placeholder-val="{{ false }}"><p style="margin: 2px 6px; color: var(--mut)">None yet.</p></sc-if>
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); margin: 14px 6px 4px">Mocks</h2>
+<sc-for list="{{mocks}}" as="r" hint-placeholder-count="4"><button class="opt" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="width: 100%; min-height: 32px; padding: 0 6px; border: 0; border-radius: 7px; background: {{r.bg}}; display: flex; align-items: center; gap: 8px; text-align: left"><b style="width: 30px; font-weight: 600; color: {{r.color}}">{{r.st}}</b><span style="flex: 1">{{r.name}}</span><sc-if value="{{r.tag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600; color: var(--ora)">{{r.tag}}</span></sc-if></button></sc-for>
+<a href="NewResponse.dc.html" style="display: flex; align-items: center; height: 32px; padding: 0 6px 0 44px; color: var(--mut); text-decoration: none">New response</a>
+</div>
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; padding: 14px 20px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<sc-if value="{{isMock}}" hint-placeholder-val="{{ true }}"><input aria-label="Mock name" value="{{name}}" onChange="{{setName}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); flex: 1 1 180px; min-width: 0; font-weight: 600"><label style="display: flex; align-items: center; gap: 6px; color: var(--mut)">Status<input inputmode="numeric" maxlength="3" value="{{st}}" onChange="{{setSt}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 50px; color: var(--text); font-weight: 600"></label><label style="display: flex; align-items: center; gap: 6px; color: var(--mut)">Delay<select value="{{delay}}" onChange="{{setDelay}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); padding: 0 4px; color: var(--text)"><option>None</option><option>500 ms</option><option>2 s</option><option>10 s</option></select></label></sc-if>
+<sc-if value="{{isRec}}" hint-placeholder-val="{{ false }}"><div style="flex: 1; min-width: 0; font-size: 15px; font-weight: 600">{{st}}, recorded {{name}}</div><button onClick="{{dup}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Edit as mock</button></sc-if>
+<sc-if value="{{canUse}}" hint-placeholder-val="{{ true }}"><button onClick="{{use}}" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; background: {{useBg}}; color: {{useFg}}">{{useLabel}}</button></sc-if>
+</div>
+<div style="flex: none; height: 40px; padding: 0 12px 0 14px; display: flex; align-items: center; gap: 2px; border-top: 1px solid var(--line); background: var(--bar)"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: {{t.bg}}; font-weight: {{t.w}}; white-space: nowrap">{{t.n}}</button></sc-for><sc-if value="{{canType}}" hint-placeholder-val="{{ true }}"><select aria-label="Body type" value="{{type}}" onChange="{{setType}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); height: 26px; margin-left: auto; padding: 0 4px"><option value="json">JSON</option><option value="file">File</option></select></sc-if></div>
+<div style="position: relative; flex: 1; min-height: 0; background: var(--bar)">
+<sc-if value="{{showCode}}" hint-placeholder-val="{{ true }}"><dc-import name="JsonEditor" label="Response body" vars="{{isMock}}" read-only="{{isRec}}" value="{{bodyText}}" on-change="{{setBody}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{showHead}}" hint-placeholder-val="{{ false }}"><dc-import name="HeadersEditor" label="Response headers" items="{{heads}}" read-only="{{isRec}}" on-change="{{setHeads}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{showReq}}" hint-placeholder-val="{{ false }}"><dc-import name="JsonEditor" label="Saved request" kind="http" read-only="{{ true }}" value="{{req}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{showFile}}" hint-placeholder-val="{{ false }}"><div style="padding: 16px var(--px, 16px)"><div style="padding: 16px; display: flex; align-items: center; gap: 14px; border: 1px dashed var(--ctlb); border-radius: 10px; background: var(--win)"><svg aria-hidden="true" width="30" height="36" viewBox="0 0 30 36" fill="none" stroke="var(--mut)" stroke-width="1.600" stroke-linejoin="round"><path d="M3 4a2 2 0 0 1 2-2h13l9 9v21a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M18 2v9h9"></path></svg><div style="flex: 1; min-width: 0"><b style="display: block; font-weight: 600; overflow-wrap: anywhere">{{file}}</b><span style="font-size: 12px; color: var(--mut)">{{fileD}}</span></div><label style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; position: relative; overflow: hidden">Replace<input type="file" aria-label="Replace file" onChange="{{pickFile}}" style="position: absolute; inset: 0; opacity: 0; font-size: 60px"></label></div><p style="margin: 10px 0 0; font-size: 12px; color: var(--mut)">The file is copied into the project folder. Its type goes in the Content-Type header.</p></div></sc-if>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"view":{"editor":"enum","options":["normal","sequence","random","dynamic","file"],"default":"normal"},"$preview":{"width":1440,"height":800}}'>
+const J = (o) => JSON.stringify(o, null, 2);
+const H = '\nhost: api.cornermarket.example\nauthorization: (hidden)\naccept: application/json';
+const HR = [['Content-Type', 'application/json; charset=utf-8'], ['Cache-Control', 'no-store']];
+const E500 = () => ({ id: 'e500', name: 'Server error', st: '500', body: J({ error: 'internal', message: 'Try again in a moment.' }) });
+const D = [
+  { id: 'orders', g: 'Orders', m: 'GET', path: '/v1/orders', q: '?status=open', act: 'empty',
+    recs: [{ id: 'r1', name: 'today, 15:12', st: '200', body: J({ total: 2, orders: [{ id: 1042, store: 'Greenfield Grocery', amount: 58.9, status: 'preparing' }, { id: 1039, store: 'Aurora Bakery', amount: 21.5, status: 'on_the_way' }] }) }, { id: 'r2', name: 'yesterday, 18:40', st: '200', body: J({ total: 1, orders: [{ id: 1031, store: 'Aurora Bakery', amount: 34, status: 'delivered' }] }) }, { id: 'r3', name: 'yesterday, 18:22', st: '503', body: J({ error: 'unavailable' }) }],
+    mocks: [{ id: 'empty', name: 'Empty list', st: '200', body: J({ total: 0, orders: [] }) }, { id: 'e401', name: 'Session expired', st: '401', body: J({ error: 'token_expired' }) }, E500()], seq: [['e500', '2'], ['r1', '1']], odds: { r1: '80', e500: '15', e401: '5' } },
+  { id: 'order', g: 'Orders', m: 'GET', path: '/v1/orders/:id', act: 'onway', recs: [{ id: 'r1', name: 'today, 15:10', st: '200', body: J({ id: 1042, status: 'preparing', updated_at: '2026-12-31T18:10:02Z' }) }],
+    mocks: [{ id: 'onway', name: 'On the way', st: '200', body: J({ id: '{{path.id}}', status: 'on_the_way', updated_at: '{{now}}', code: '{{number 1000 9999}}', courier: '{{name}}' }) }, { id: 'notfound', name: 'Not found', st: '404', body: J({ error: 'not_found', order: '{{path.id}}' }) }, E500()] },
+  { id: 'receipt', g: 'Orders', m: 'GET', path: '/v1/orders/:id/receipt', act: 'pdf', recs: [], mocks: [{ id: 'pdf', name: 'PDF receipt', st: '200', type: 'file', file: 'receipt-1042.pdf', fileD: '84 KB, application/pdf', heads: [['Content-Type', 'application/pdf'], ['Content-Disposition', 'inline; filename="receipt-1042.pdf"']], body: '' }, E500()] },
+  { id: 'pay', g: 'Payments', m: 'POST', path: '/v1/payments', b: J({ order: 1042, method: 'card' }), act: 'declined', bq: true, recs: [{ id: 'r1', name: 'today, 15:11', st: '200', body: J({ id: 'pay_881', status: 'approved' }) }],
+    mocks: [{ id: 'declined', name: 'Card declined', st: '402', delay: '2 s', body: J({ id: 'pay_881', status: 'declined', reason: 'insufficient_funds' }) }, { id: 'review', name: 'Under review', st: '202', body: J({ id: 'pay_881', status: 'under_review' }) }, E500()] },
+  { id: 'products', g: 'Catalog', m: 'GET', path: '/v1/products', q: '?page=1', act: 'real', recs: [{ id: 'r1', name: 'today, 15:12', st: '200', body: J({ page: 1, items: [{ id: 7, name: 'Roma tomato', price: 8.9 }, { id: 12, name: 'Cheese bread', price: 14 }] }) }], mocks: [{ id: 'empty', name: 'Empty page', st: '200', body: J({ page: 1, items: [] }) }, E500()] },
+  { id: 'coupons', g: 'Catalog', m: 'GET', path: '/v1/coupons', act: 'e500', recs: [{ id: 'r1', name: 'today, 15:11', st: '200', body: J({ coupons: [{ code: 'MARKET10', discount: 10 }] }) }], mocks: [{ id: 'notfound', name: 'Not found', st: '404', body: J({ error: 'not_found' }) }, E500()] },
+  { id: 'stores', g: 'GraphQL', m: 'QUERY', path: 'SearchStores', raw: 'POST /graphql', match: 'op', b: J({ operationName: 'SearchStores', variables: { city: 'Springfield' }, query: 'query SearchStores($city: String!) { stores(city: $city) { id name open } }' }), act: 'real', recs: [{ id: 'r1', name: 'today, 15:12', st: '200', body: J({ data: { stores: [{ id: 3, name: 'Aurora Bakery', open: true }] } }) }],
+    mocks: [{ id: 'empty', name: 'No stores', st: '200', body: J({ data: { stores: [] } }) }, { id: 'gqlerr', name: 'GraphQL error with 200', st: '200', body: J({ data: null, errors: [{ message: 'Failed to search stores', path: ['stores'] }] }) }, E500()] },
+  { id: 'profile', g: 'Account', m: 'GET', path: '/v1/profile', act: 'real', recs: [{ id: 'r1', name: 'today, 15:12', st: '200', body: J({ id: 7, name: 'Jane Cooper', city: 'Springfield' }) }], mocks: [{ id: 'incomplete', name: 'Incomplete profile', st: '200', body: J({ id: 7, name: null, city: null }) }, E500()] },
+  { id: 'token', g: 'Account', m: 'POST', path: '/v1/auth/refresh', b: J({ refresh_token: '(hidden)' }), act: 'real', recs: [{ id: 'r1', name: 'today, 15:11', st: '200', body: J({ expires_in: 3600 }) }], mocks: [{ id: 'e401', name: 'Invalid token', st: '401', body: J({ error: 'invalid_token' }) }, E500()] }
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { d: D, ep: 'orders', rs: 'empty', tab: 'body', master: true }; }
+  componentDidMount() {
+    const v = this.props.view;
+    if (v === 'sequence') this.setState({ d: D.map((x) => (x.id === 'orders' ? { ...x, mode: 'seq' } : x)), rs: 'e500' });
+    if (v === 'random') this.setState({ d: D.map((x) => (x.id === 'orders' ? { ...x, mode: 'rnd' } : x)), rs: 'e401' });
+    if (v === 'dynamic') this.setState({ ep: 'order', rs: 'onway' });
+    if (v === 'file') this.setState({ ep: 'receipt', rs: 'pdf' });
+  }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o), e = s.d.find((x) => x.id === s.ep), all = [...e.recs, ...e.mocks], r = all.find((x) => x.id === s.rs) || all[0], isMock = e.mocks.includes(r), mode = e.mode || 'fix';
+    const upE = (o, more) => set({ d: s.d.map((x) => (x === e ? { ...x, ...o } : x)), ...more }), up = (o) => upE({ mocks: e.mocks.map((m) => (m === r ? { ...m, ...o } : m)) });
+    const seq = e.seq || [[e.mocks[0].id, '1']], odds = e.odds || { [all[0].id]: '100' }, sum = all.reduce((t, x) => t + (Number(odds[x.id]) || 0), 0);
+    const nm = (x) => (e.recs.includes(x) ? x.st + ', ' + x.name : x.name);
+    const tagOf = (x) => (mode === 'fix' ? (x.id === e.act ? 'In use' : '') : mode === 'seq' ? (seq.some((y) => y[0] === x.id) ? 'Step ' + (seq.findIndex((y) => y[0] === x.id) + 1) : '') : Number(odds[x.id]) ? odds[x.id] + '%' : '');
+    const row = (x) => ({ name: x.name, st: x.st, color: Number(x.st) >= 400 ? 'var(--red)' : 'var(--text)', on: x === r ? 'true' : 'false', bg: x === r ? 'var(--sel)' : 'transparent', tag: tagOf(x), pick: () => set({ rs: x.id }) });
+    const useOf = (x) => { const a = [...x.recs, ...x.mocks].find((y) => y.id === x.act); return x.mode === 'seq' ? ['In sequence', 1] : x.mode === 'rnd' ? ['Random', 1] : a ? ['Mocking: ' + a.name, 1] : ['Real server', 0]; };
+    const seg = (id, cur, n, pick) => ({ n, on: id === cur ? 'true' : 'false', bg: id === cur ? 'var(--ctl)' : 'transparent', w: id === cur ? 600 : 400, pick });
+    const inUse = e.act === r.id, params = (e.path.match(/:[a-z_]+/gi) || []).map((x) => x.slice(1)), type = r.type || 'json', tab = s.tab;
+    return {
+      theme: this.props.theme ?? 'light', master: s.master, toggleMaster: () => set({ master: !s.master }),
+      groups: [...new Set(s.d.map((x) => x.g))].map((g) => ({ name: g, items: s.d.filter((x) => x.g === g).map((x) => { const u = useOf(x); return { m: x.m, path: x.path, use: u[0], color: u[1] ? 'var(--ora)' : 'var(--mut)', bp: x.bq && x.br ? 'b' : x.br ? 'r' : x.bq ? 'q' : 'none', on: x === e ? 'true' : 'false', bg: x === e ? 'var(--sel)' : 'transparent', pick: () => set({ ep: x.id, rs: [...x.recs, ...x.mocks].some((y) => y.id === x.act) ? x.act : (x.recs[0] || x.mocks[0]).id }) }; }) })),
+      path: e.path, setPath: (v) => upE({ path: v.target.value }), hasParams: params.length > 0, paramsT: (params.length === 1 ? 'Parameter ' : 'Parameters ') + params.join(', ') + ', available in values and rules',
+      matchBy: e.match || 'path', setMatch: (v) => upE({ match: v.target.value }), bq: !!e.bq, setBq: () => upE({ bq: !e.bq }), br: !!e.br, setBr: () => upE({ br: !e.br }),
+      modes: [['fix', 'Fixed'], ['seq', 'Sequence'], ['rnd', 'Random']].map(([id, n]) => seg(id, mode, n, () => upE({ mode: id }))), isSeq: mode === 'seq', isRnd: mode === 'rnd',
+      seqOpts: all.map((x) => ({ v: x.id, n: nm(x) })), steps: seq.map((x, i) => ({ i: i + 1, v: x[0], t: x[1], u: x[1] === '1' ? 'time' : 'times', set: (v) => upE({ seq: seq.map((y, j) => (j === i ? [v.target.value, y[1]] : y)) }), setT: (v) => upE({ seq: seq.map((y, j) => (j === i ? [y[0], v.target.value.replace(/\D/g, '')] : y)) }), del: () => upE({ seq: seq.filter((y, j) => j !== i) }) })), addStep: () => upE({ seq: [...seq, [all[0].id, '1']] }), end: e.end || 'stay', setEnd: (v) => upE({ end: v.target.value }),
+      odds: all.map((x) => ({ n: nm(x), v: odds[x.id] || '0', set: (v) => upE({ odds: { ...odds, [x.id]: v.target.value.replace(/\D/g, '') } }) })), oddsT: sum === 100 ? 'Totals 100%' : sum < 100 ? 'Totals ' + sum + '%. The rest goes to the real server.' : 'Totals ' + sum + '%. It must be 100% or less.', oddsC: sum > 100 ? 'var(--red)' : 'var(--mut)',
+      recs: e.recs.map(row), noRecs: !e.recs.length, mocks: e.mocks.map(row), isMock, isRec: !isMock, name: r.name, setName: (v) => up({ name: v.target.value }), st: r.st, setSt: (v) => up({ st: v.target.value.replace(/\D/g, '') }), delay: r.delay || 'None', setDelay: (v) => up({ delay: v.target.value }),
+      canUse: mode === 'fix', use: () => upE({ act: inUse ? 'real' : r.id }), useLabel: inUse ? 'Back to the server' : 'Use this response', useBg: inUse ? 'var(--orab)' : 'var(--blue)', useFg: inUse ? 'var(--ora)' : '#fff',
+      dup: () => { const id = 'm' + (e.mocks.length + 1) + '_' + r.id; upE({ mocks: [...e.mocks, { id, name: 'Copy of recording', st: r.st, body: r.body }] }, { rs: id }); },
+      tabs: [['body', 'Body'], ['headers', 'Headers'], ['req', 'Saved request']].map(([id, n]) => ({ ...seg(id, tab, n, () => set({ tab: id })), bg: id === tab ? 'var(--line)' : 'transparent' })), canType: isMock && tab === 'body', type, setType: (v) => up({ type: v.target.value }),
+      showCode: tab === 'body' && type === 'json', showFile: tab === 'body' && type === 'file', showHead: tab === 'headers', showReq: tab === 'req',
+      bodyText: r.body, setBody: (v) => up({ body: v.target.value }), heads: r.heads || HR, setHeads: (l) => up({ heads: l }), file: r.file || 'No file', fileD: r.fileD || 'Image, PDF, video or any other type', pickFile: (e) => { const f = e.target.files && e.target.files[0]; if (f) up({ file: f.name, fileD: Math.max(1, Math.round(f.size / 1000)) + ' KB, ' + (f.type || 'application/octet-stream'), heads: [['Content-Type', f.type || 'application/octet-stream']] }); },
+      req: (e.raw || e.m + ' ' + e.path.replace(/:[a-z_]+/gi, '1042')) + (e.q || '') + ' HTTP/1.1' + H + (e.b ? '\ncontent-type: application/json\n\n' + e.b : '')
+    };
+  }
+}
+</script>
+</body>
+</html>

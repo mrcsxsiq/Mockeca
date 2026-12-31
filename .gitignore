@@ -1,0 +1,31 @@
+.DS_Store
+
+# Rust
+target/
+
+# Xcode and Swift
+DerivedData/
+build/
+.build/
+xcuserdata/
+*.xcframework/
+
+# Local signing settings
+*.local.xcconfig
+
+# Keys and certificates never belong here
+*.p8
+*.p12
+*.pem
+*.key
+*.cer
+*.mobileprovision
+.env
+.env.*
+
+# Release output
+dist/
+*.dmg
+
+# Per-user state of a Mockeca project
+.local/

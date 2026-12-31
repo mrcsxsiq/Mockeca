@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Breakpoint popup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.paused{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--bt:#0a55b5;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--red:#c0241b;color-scheme:light}
+.paused.dark{--win:#26272b;--bar:#2f3035;--line:#43444b;--text:#f1f1f3;--mut:#b8b9c0;--ctl:#3e3f46;--ctlb:#55565e;--blue:#2f6fe0;--bt:#9cc3ff;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--red:#ff9188;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.paused button,.paused input,.paused select{font:inherit;color:inherit}
+.paused :focus-visible{outline:3px solid #6aa2ee;outline-offset:1px}
+.paused .o:hover{background:var(--orab)}
+.paused .b:hover{background:var(--line)!important}
+</style>
+</helmet>
+<div class="paused {{theme}}" role="dialog" aria-label="Breakpoint" style="width: 740px; height: 580px; max-height: {{maxH}}; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<sc-if value="{{waiting}}" hint-placeholder-val="{{ true }}">
+<header style="flex: none; padding: 16px 20px 14px; background: var(--bar); border-bottom: 1px solid var(--line)">
+<div style="display: flex; align-items: flex-start; gap: 11px"><i aria-hidden="true" style="flex: none; width: 20px; height: 14px; margin-top: 5px; background: {{tagC}}; clip-path: {{tagP}}"></i><div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere">{{title}}</h1><div style="color: var(--mut)">{{sub}}</div></div><span style="flex: none; font-weight: 600; color: {{timeC}}; font-variant-numeric: tabular-nums">{{elapsed}}</span></div>
+<div role="group" aria-label="Where the request is" style="margin-top: 14px; display: flex; align-items: center; gap: 8px; font-size: 12px"><span style="font-weight: 500">App</span><span aria-hidden="true" style="flex: 1; min-width: 14px; height: 2px; background: {{ln.a}}"></span><button aria-pressed="{{pq.on}}" onClick="{{pq.t}}" title="{{pq.tip}}" style="flex: none; height: 26px; padding: 0 12px; border: 1px {{pq.bs}} {{pq.bc}}; border-radius: 13px; background: {{pq.bg}}; color: {{pq.fg}}; font-size: 12px; font-weight: 600; white-space: nowrap">{{pq.n}}</button><span aria-hidden="true" style="flex: 1; min-width: 14px; height: 2px; background: {{ln.b}}"></span><span style="max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: {{nextC}}">{{next}}</span><span aria-hidden="true" style="flex: 1; min-width: 14px; height: 2px; background: {{ln.c}}"></span><button aria-pressed="{{pr.on}}" onClick="{{pr.t}}" title="{{pr.tip}}" style="flex: none; height: 26px; padding: 0 12px; border: 1px {{pr.bs}} {{pr.bc}}; border-radius: 13px; background: {{pr.bg}}; color: {{pr.fg}}; font-size: 12px; font-weight: 600; white-space: nowrap">{{pr.n}}</button><span aria-hidden="true" style="flex: 1; min-width: 14px; height: 2px; background: {{ln.d}}"></span><span style="font-weight: 500">App</span></div>
+</header>
+<div style="flex: 1; min-height: 0; display: flex">
+<main style="flex: 1; min-width: 0; padding: 14px 16px 0 20px; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{isReq}}" hint-placeholder-val="{{ true }}"><div style="flex: none; display: flex; gap: 6px"><select aria-label="Method" value="{{d.m}}" onChange="{{setM}}" style="height: 28px; box-sizing: border-box; padding: 0 9px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); padding: 0 4px"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select><input aria-label="Path" value="{{d.p}}" onChange="{{setP}}" style="height: 28px; box-sizing: border-box; padding: 0 9px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); flex: 1; min-width: 0; font: 12px ui-monospace, 'SF Mono', Menlo, monospace"></div></sc-if>
+<sc-if value="{{isCmp}}" hint-placeholder-val="{{ false }}"><div style="flex: none; display: flex; align-items: center; gap: 6px; margin-left: -8px"><button class="b" aria-label="Back" title="Back" onClick="{{back}}" style="width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; display: grid; place-items: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.500L4.500 7 9 11.500"></path></svg></button><h2 style="margin: 0; font-size: 14px; font-weight: 600">{{cmpT}}</h2></div></sc-if>
+<sc-if value="{{hasSt}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Response status" style="flex: none; display: flex; gap: 6px"><sc-for list="{{codes}}" as="c" hint-placeholder-count="5"><button aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="flex: 1; height: 28px; padding: 0; border: 0; border-radius: 7px; background: {{c.bg}}; color: {{c.fg}}; font-weight: {{c.w}}; font-variant-numeric: tabular-nums">{{c.n}}</button></sc-for><input aria-label="Other status" inputmode="numeric" maxlength="3" placeholder="Other" value="{{other}}" onChange="{{setSt}}" style="height: 28px; box-sizing: border-box; padding: 0 9px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 64px; padding: 0 6px; text-align: center"></div></sc-if>
+<sc-if value="{{editable}}" hint-placeholder-val="{{ true }}"><div style="flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--bar); --px: 12px">
+<div style="flex: none; padding: 7px 8px 0; display: flex; gap: 2px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: {{t.bg}}; font-weight: {{t.w}}">{{t.n}}</button></sc-for></div>
+<div style="position: relative; flex: 1; min-height: 0"><sc-if value="{{tabBody}}" hint-placeholder-val="{{ true }}"><dc-import name="JsonEditor" label="Body" vars="{{hasSt}}" value="{{d.b}}" on-change="{{setB}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{tabHead}}" hint-placeholder-val="{{ false }}"><dc-import name="HeadersEditor" items="{{d.h}}" on-change="{{setH}}" hint-size="100%,100%"></dc-import></sc-if></div>
+</div></sc-if>
+<sc-if value="{{gone}}" hint-placeholder-val="{{ false }}"><section style="flex: 1; min-height: 0; overflow: auto"><h2 style="margin: 0; font-size: 14px; font-weight: 600">The app decides how long to wait</h2><p style="margin: 4px 0 12px; color: var(--mut)">Raise the limit in the debug build to get more time at the breakpoint.</p><h3 style="margin: 0 0 5px; font-size: 12px; font-weight: 600">iOS, URLSessionConfiguration</h3><pre tabindex="0" style="margin: 0 0 12px; padding: 10px 12px; overflow: auto; border-radius: 8px; background: var(--bar); font: 12px/1.5 ui-monospace, 'SF Mono', Menlo, monospace">timeoutIntervalForRequest = 300</pre><h3 style="margin: 0 0 5px; font-size: 12px; font-weight: 600">Android, OkHttpClient.Builder</h3><pre tabindex="0" style="margin: 0; padding: 10px 12px; overflow: auto; border-radius: 8px; background: var(--bar); font: 12px/1.5 ui-monospace, 'SF Mono', Menlo, monospace">readTimeout(5, TimeUnit.MINUTES)</pre></section></sc-if>
+</main>
+<section aria-label="Ready-made responses" style="flex: none; width: 250px; box-sizing: border-box; padding: 14px 12px 0 0; overflow: auto">
+<h2 style="margin: 0; padding: 0 8px 5px; font-size: 12px; font-weight: 600; color: var(--mut)">{{listT}}</h2>
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="5"><div class="o" style="display: flex; align-items: center; border-radius: 7px"><button onClick="{{o.send}}" style="flex: 1; min-width: 0; min-height: 34px; padding: 0 8px; border: 0; background: none; display: flex; align-items: center; gap: 8px; text-align: left"><b style="flex: none; width: 34px; font-weight: 600; color: {{o.c}}">{{o.tag}}</b><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{o.name}}</span></button><sc-if value="{{o.ed}}" hint-placeholder-val="{{ true }}"><button aria-label="Edit {{o.name}} before returning it" title="Edit before returning" onClick="{{o.edit}}" style="flex: none; width: 30px; height: 34px; padding: 0; border: 0; background: none; color: var(--mut); display: grid; place-items: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 12l.6-2.800L9.800 2l2.200 2.200-7.200 7.200z"></path></svg></button></sc-if></div></sc-for>
+<button class="o" onClick="{{custom}}" style="width: 100%; min-height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: none; display: flex; align-items: center; gap: 8px; text-align: left"><b aria-hidden="true" style="flex: none; width: 34px; font: 600 13px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--bt)">{ }</b><span style="font-weight: 500">Type a JSON</span></button>
+</section>
+</div>
+<footer style="flex: none; padding: 14px 20px 16px; display: flex; align-items: center; gap: 8px">
+<sc-if value="{{live}}" hint-placeholder-val="{{ true }}"><button onClick="{{abort}}" style="height: 30px; box-sizing: border-box; padding: 0 13px; border: 1px solid var(--ctlb); border-radius: 8px; background: var(--ctl); white-space: nowrap; color: var(--red)">Abort</button></sc-if>
+<label style="margin: 0 auto 0 6px; display: flex; align-items: center; gap: 7px"><input type="checkbox" checked="{{check}}" onChange="{{setCheck}}" style="flex: none; margin: 0; width: 14px; height: 14px; accent-color: var(--blue)">{{checkT}}</label>
+<sc-if value="{{hasQ}}" hint-placeholder-val="{{ false }}"><button onClick="{{all}}" style="height: 30px; box-sizing: border-box; padding: 0 13px; border: 1px solid var(--ctlb); border-radius: 8px; background: var(--ctl); white-space: nowrap">{{allT}}</button></sc-if>
+<button onClick="{{go}}" style="height: 30px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 600; white-space: nowrap">{{goT}}</button>
+</footer>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}"><div role="status" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center"><div style="font-size: 17px; font-weight: 600">{{doneT}}</div><div style="color: var(--mut)">{{doneD}}</div><button onClick="{{reset}}" style="margin-top: 14px; height: 30px; box-sizing: border-box; padding: 0 13px; border: 1px solid var(--ctlb); border-radius: 8px; background: var(--ctl); white-space: nowrap">Simulate another call</button></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"mode":{"editor":"enum","options":["request","response","gaveup"],"default":"request"},"reqId":{"editor":null},"heading":{"editor":null},"dev":{"editor":null},"at":{"editor":null},"queue":{"editor":null},"body":{"editor":null},"resSt":{"editor":null},"resBody":{"editor":null},"next":{"editor":null},"nextMock":{"editor":null},"stopRes":{"editor":null},"options":{"editor":null},"onAct":{"editor":null},"$preview":{"width":740,"height":580}}'>
+const J = (o) => JSON.stringify(o, null, 2);
+const O = [
+  { id: 'declined', name: 'Card declined', tag: 402, body: J({ id: 'pay_881', status: 'declined', reason: 'insufficient_funds' }) },
+  { id: 'review', name: 'Payment under review', tag: 202, body: J({ id: 'pay_881', status: 'under_review' }) },
+  { id: 'e500', name: 'Server error', tag: 500, body: J({ error: 'internal', message: 'Try again in a moment.' }) },
+  { id: 'drop', name: 'No connection', tag: 'Failed', body: '', fixed: true }
+];
+const CODES = ['200', '400', '401', '404', '500'];
+const HQ = [['Authorization', 'Bearer (hidden)'], ['Content-Type', 'application/json'], ['X-App-Version', '3.2.0']], HR = [['Content-Type', 'application/json; charset=utf-8'], ['Cache-Control', 'no-store']];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { t0: Date.now(), now: Date.now(), stage: '', d: null, tab: '', stopRes: null, off: false, save: false, done: null }; }
+  componentDidMount() { this.timer = setInterval(() => { if (!this.state.done) this.setState({ now: Date.now() }); }, 1000); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  renderVals() {
+    const s = this.state, p = this.props, set = (o) => this.setState(o), ext = !!p.onAct;
+    const gone = p.mode === 'gaveup' && s.stage !== 'request', stage = gone ? 'gone' : (ext ? p.mode : s.stage || p.mode) || 'request', heading = p.heading || 'POST /v1/payments';
+    const [m0, ...rest] = heading.split(' '), key = (p.reqId || 0) + stage;
+    const base = stage === 'response' ? { key, st: String(p.resSt ?? 200), b: p.resBody ?? J({ id: 'pay_881', status: 'approved' }), h: HR } : { key, m: m0, p: rest.join(' '), b: p.body ?? J({ order: 1042, method: 'card', amount: 58.9 }), h: m0 === 'GET' ? HQ.filter((x) => x[0] !== 'Content-Type') : HQ };
+    const d = s.d && s.d.key === key ? s.d : base, cmp = d.cmp, v = cmp || d;
+    const up = (o) => set({ d: cmp ? { ...d, cmp: { ...cmp, ...o } } : { ...d, ...o, dirty: true } });
+    const stopRes = s.stopRes && s.stopRes.key === (p.reqId || 0) ? s.stopRes.on : !!p.stopRes;
+    const finish = (a, pay, t, x) => { const o = { off: s.off, ...pay }; set({ d: null, off: false, save: false, stopRes: null, ...(ext ? {} : { done: [t, x] }) }); if (ext) p.onAct(a, o); };
+    const answer = (o, edit) => finish('answer', { rid: o.id, edit, save: s.save && !!edit }, gone ? 'Saved for later: ' + o.name : 'The app received “' + o.name + '”', gone ? 'When the app retries, it gets this response.' : 'The server was not called.');
+    const go = () => {
+      if (gone) return finish('abort', {}, 'Popup closed', 'The app had already given up on this request.');
+      if (cmp) return answer({ id: cmp.id, name: cmp.name }, { st: Number(cmp.st) || 200, body: cmp.b, h: cmp.h });
+      if (stage === 'request' && stopRes && !ext) return set({ stage: 'response', d: null, tab: '', t0: Date.now(), now: Date.now() });
+      finish('continue', { stage, dirty: !!d.dirty, stopRes, st: Number(d.st) || 200, body: d.b }, stage === 'request' ? (d.dirty ? 'Edited request sent' : 'Request sent') : d.dirty ? 'Edited response delivered to the app' : 'Response delivered to the app', stage === 'request' ? 'It went on to the server and the response goes straight to the app.' : 'The app carries on as if nothing had stopped.');
+    };
+    const secs = Math.max(0, Math.floor((s.now - (p.at || s.t0)) / 1000)), n = p.queue || 0, list = p.options || O;
+    const tab = s.tab && s.tab.key === key ? s.tab.t : v.b || stage !== 'request' ? 'body' : 'headers';
+    const red = (t) => (t >= 400 || t === 'Failed' ? 'var(--red)' : 'var(--text)');
+    const cur = { on: 'true', bs: 'solid', bc: 'var(--blue)', bg: 'var(--blue)', fg: '#fff', t: () => {}, tip: 'The request is stopped here' };
+    const L = (on) => (on ? 'var(--blue)' : 'var(--ctlb)');
+    return {
+      theme: p.theme ?? 'light', waiting: !s.done, done: !!s.done, doneT: s.done ? s.done[0] : '', doneD: s.done ? s.done[1] : '', reset: () => set({ done: null, d: null, stage: '', tab: '', t0: Date.now(), now: Date.now() }),
+      title: heading, sub: gone ? 'The app gave up waiting' : (p.dev || 'iPhone 15') + ', ' + (stage === 'response' ? 'before the response reaches the app' : 'before it goes to the server'), maxH: ext ? 'calc(100vh - 32px)' : 'none', tagP: stage === 'response' ? 'polygon(100% 0, 30% 0, 0 50%, 30% 100%, 100% 100%)' : 'polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%)', tagC: gone ? 'var(--mut)' : 'var(--blue)', timeC: gone ? 'var(--red)' : 'var(--bt)',
+      elapsed: gone ? 'after 10 s' : (secs < 60 ? secs + ' s' : Math.floor(secs / 60) + ' min ' + (secs % 60) + ' s') + ' ago',
+      next: p.next || 'Server', nextC: p.nextMock ? 'var(--ora)' : 'var(--text)', ln: { a: L(true), b: L(stage === 'response'), c: L(stage === 'response'), d: L(false) },
+      pq: stage === 'response' ? { n: 'Request', on: 'false', bs: 'solid', bc: 'transparent', bg: 'var(--sel)', fg: 'var(--bt)', t: () => {}, tip: 'The request already passed' } : { ...cur, n: gone ? 'Stopped here' : 'Stopped at request', ...(gone ? { bc: 'var(--mut)', bg: 'var(--mut)', fg: 'var(--win)' } : {}) },
+      pr: stage === 'response' ? { ...cur, n: 'Stopped at response' } : { n: stopRes ? 'Will stop at response' : 'Stop at response', on: stopRes ? 'true' : 'false', bs: stopRes ? 'solid' : 'dashed', bc: stopRes ? 'var(--blue)' : 'var(--ctlb)', bg: stopRes ? 'var(--sel)' : 'transparent', fg: stopRes ? 'var(--bt)' : 'var(--mut)', t: () => set({ stopRes: { key: p.reqId || 0, on: !stopRes } }), tip: 'Stop again when the response comes back' },
+      isReq: stage === 'request' && !cmp, isCmp: !!cmp, hasSt: !!cmp || stage === 'response', editable: !gone || !!cmp, gone: gone && !cmp, live: !gone, cmpT: cmp ? (cmp.id === 'custom' ? 'Your response' : cmp.name) : '',
+      d: v, setM: (e) => up({ m: e.target.value }), setP: (e) => up({ p: e.target.value }), setB: (e) => up({ b: e.target.value }), setH: (h) => up({ h }), setSt: (e) => up({ st: e.target.value.replace(/\D/g, '') }),
+      codes: CODES.map((c) => { const on = v.st === c; return { n: c, on: on ? 'true' : 'false', bg: on ? 'var(--text)' : 'var(--bar)', fg: on ? 'var(--win)' : 'var(--text)', w: on ? 600 : 400, pick: () => up({ st: c }) }; }), other: CODES.includes(v.st) ? '' : v.st || '',
+      tabs: [['body', 'Body'], ['headers', 'Headers']].map(([id, n1]) => ({ n: n1, on: tab === id ? 'true' : 'false', bg: tab === id ? 'var(--line)' : 'transparent', w: tab === id ? 600 : 400, pick: () => set({ tab: { key, t: id } }) })), tabBody: tab === 'body', tabHead: tab === 'headers',
+      listT: gone ? 'Answer on the next attempt' : stage === 'response' ? 'Replace the response with' : 'Answer without calling the server',
+      opts: list.map((o) => ({ name: o.name, tag: o.tag, c: red(o.tag), ed: !o.fixed, send: () => answer(o), edit: () => set({ d: { ...d, cmp: { id: o.id, name: o.name, st: String(o.tag), b: o.body, h: HR } } }) })),
+      custom: () => set({ d: { ...d, cmp: { id: 'custom', name: 'Typed JSON', st: '200', b: '{\n  \n}', h: HR } } }), back: () => set({ d: { ...d, cmp: null } }),
+      abort: () => finish('abort', {}, 'Request aborted', 'The app got a network error.'), all: () => finish('all', {}, 'All requests continued', ''), hasQ: n > 0 && !cmp && !gone, allT: 'Continue all (' + (n + 1) + ')',
+      check: cmp ? s.save : s.off, setCheck: () => set(cmp ? { save: !s.save } : { off: !s.off }), checkT: cmp ? 'Save as mock' : 'Remove this breakpoint',
+      go, goT: cmp ? (gone ? 'Keep ' : 'Return ') + (cmp.st || 200) : gone ? 'Close' : d.dirty ? 'Continue with edits' : 'Continue'
+    };
+  }
+}
+</script>
+</body>
+</html>

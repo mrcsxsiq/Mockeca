@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log th{position:sticky;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 100%; height: 100vh; min-width: 1160px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; height: 52px; box-sizing: border-box; padding: 0 16px 0 20px; display: flex; align-items: center; gap: 8px; background: var(--bar); border-bottom: 1px solid var(--line)">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 14px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div>
+<div style="margin-right: auto"><h1 style="margin: 0; font-size: 13px; font-weight: 600">Log</h1><div style="font-size: 11px; color: var(--mut)">What the proxy did with each request, and why</div></div>
+<label style="display: flex; align-items: center; gap: 7px; white-space: nowrap"><input type="checkbox" checked="{{master}}" onChange="{{toggleMaster}}" style="width: 14px; height: 14px; margin: 0; accent-color: var(--dot)">Mocks active</label><input type="search" aria-label="Search the log" placeholder="Search the log" value="{{q}}" onChange="{{setQ}}" style="width: 200px; height: 28px; box-sizing: border-box; margin-left: 10px; padding: 0 10px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl)">
+</header>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="position: relative; flex: none; width: 208px"><dc-import name="Sidebar" active="log" hint-size="208px,100%"></dc-import></div>
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line)">
+<sc-for list="{{levels}}" as="l" hint-placeholder-count="4"><button aria-pressed="{{l.on}}" onClick="{{l.pick}}" style="height: 26px; padding: 0 11px; border: 0; border-radius: 6px; background: {{l.bg}}; font-weight: {{l.w}}">{{l.name}}</button></sc-for>
+<button onClick="{{exportLog}}" style="margin-left: auto; height: 26px; padding: 0 11px; border: 1px solid var(--ctlb); border-radius: 6px; background: var(--ctl)">Export .log</button>
+</div>
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 6px 8px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+<button class="opt" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="width: 100%; min-height: 32px; padding: 6px 8px; border: 0; border-radius: 7px; background: {{r.bg}}; display: flex; align-items: baseline; gap: 12px; text-align: left"><span style="flex: none; width: 62px; color: var(--mut); font-variant-numeric: tabular-nums">{{r.t}}</span><span style="flex: none; width: 48px; font-size: 12px; font-weight: 600; color: {{r.c}}">{{r.lv}}</span><span style="flex: 1; min-width: 0; overflow-wrap: anywhere">{{r.msg}}</span><span style="flex: none; color: var(--mut); font-variant-numeric: tabular-nums">{{r.ms}}</span></button>
+</sc-for>
+<sc-if value="{{none}}" hint-placeholder-val="{{ false }}"><p style="margin: 100px 0; text-align: center; color: var(--mut)">Nothing in the log matches this filter.</p></sc-if>
+</div>
+</main>
+<aside aria-label="Event detail" style="flex: none; width: clamp(394px, 34vw, 480px); box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line)">
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 20px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere">{{d.title}}</h2>
+<p style="margin: 4px 0 0; color: var(--mut)">{{d.why}}</p>
+<sc-if value="{{hasFix}}" hint-placeholder-val="{{ false }}"><button onClick="{{fix}}" style="margin-top: 12px; height: 28px; padding: 0 13px; border: 0; border-radius: 7px; background: {{fixBg}}; color: {{fixFg}}; font-weight: 500">{{fixLabel}}</button></sc-if>
+<h3 style="margin: 20px 0 10px; font-size: 12px; font-weight: 600; color: var(--mut)">Step by step</h3>
+<ol style="margin: 0; padding: 0; list-style: none">
+<sc-for list="{{steps}}" as="x" hint-placeholder-count="5">
+<li style="position: relative; display: flex; gap: 12px; padding-bottom: 14px"><span style="flex: none; width: 58px; text-align: right; color: var(--mut); font-variant-numeric: tabular-nums">{{x.ms}}</span><span aria-hidden="true" style="position: absolute; left: 73px; top: 18px; bottom: 0; width: 1px; background: {{x.line}}"></span><span aria-hidden="true" style="flex: none; width: 9px; height: 9px; margin-top: 4px; border-radius: 50%; background: {{x.c}}"></span><span style="flex: 1; min-width: 0">{{x.t}}</span></li>
+</sc-for>
+</ol>
+</div>
+<sc-if value="{{hasCurl}}" hint-placeholder-val="{{ true }}">
+<section style="flex: none; border-top: 1px solid var(--line); background: var(--bar)">
+<div style="height: 42px; padding: 0 12px 0 20px; display: flex; align-items: center; justify-content: space-between"><h3 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut)">cURL</h3><button onClick="{{copy}}" style="height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; font-weight: 500">{{copyLabel}}</button></div>
+<pre tabindex="0" aria-label="cURL command" style="margin: 0; max-height: 190px; overflow: auto; padding: 0 20px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 ui-monospace, 'SF Mono', Menlo, monospace">{{curl}}</pre>
+</section>
+</sc-if>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":800}}'>
+const curl = (m, path, body) => "curl -X " + m + " 'https://api.cornermarket.example" + path + "' \\\n  -H 'Accept: application/json' \\\n  -H \"Authorization: Bearer $TOKEN\"" + (body ? " \\\n  -H 'Content-Type: application/json' \\\n  -d '" + body + "'" : '');
+const I = 'Info', A = 'Warn', X = 'Error';
+// step: [when, what happened, optional color: 'o' mock, 'r' error]
+const L = [
+  { t: '15:12:52', lv: X, msg: 'payments.example.com rejected the Mockeca certificate', title: 'HTTPS rejected at payments.example.com', why: 'The app only accepts the original certificate from this server (certificate pinning). You can let this host pass through without being read.', fix: 'Pass this host through', done: 'Host passes through, not read', steps: [['0 ms', 'The iPhone opened a connection to payments.example.com'], ['4 ms', 'Mockeca presented its own certificate'], ['11 ms', 'The app closed the connection', 'r']] },
+  { t: '15:12:48', lv: I, msg: 'GET /v1/orders: 200 from mock Empty list', ms: '3 ms', c: ['GET', '/v1/orders?status=open'], title: 'GET /v1/orders', why: 'Answered by a mock. Nothing reached the server.', steps: [['0 ms', 'Request received from the iPhone'], ['1 ms', 'Saved endpoint, with mock Empty list in use', 'o'], ['1 ms', 'No rule matched'], ['3 ms', 'The app received 200']] },
+  { t: '15:12:31', lv: I, msg: 'POST /v1/payments: 402 from mock Card declined', ms: '2.0 s', c: ['POST', '/v1/payments', '{"order":1042,"method":"card"}'], title: 'POST /v1/payments', why: 'Answered by a mock, with a 2 s delay.', steps: [['0 ms', 'Request received from the iPhone'], ['1 ms', 'Saved endpoint, with mock Card declined in use', 'o'], ['2 ms', '2 s delay applied', 'o'], ['2004 ms', 'The app received 402']] },
+  { t: '15:12:09', lv: I, msg: 'GET /v1/products: 200 became 500 by rule Catalog down', ms: '212 ms', c: ['GET', '/v1/products?page=1'], title: 'GET /v1/products', why: 'The server answered 200, but a rule replaced the response.', steps: [['0 ms', 'Request received from the iPhone'], ['1 ms', 'No mock in use, sent to api.cornermarket.example'], ['209 ms', 'The server answered 200'], ['210 ms', 'Rule Catalog down matched: status is 200', 'o'], ['211 ms', 'Status changed to 500 and body replaced', 'o'], ['212 ms', 'The app received 500']] },
+  { t: '15:12:08', lv: I, msg: 'GET /v1/coupons: 500 from mock Server error', ms: '2 ms', c: ['GET', '/v1/coupons'], title: 'GET /v1/coupons', why: 'Answered by a mock. Nothing reached the server.', steps: [['0 ms', 'Request received from the iPhone'], ['1 ms', 'Saved endpoint, with mock Server error in use', 'o'], ['2 ms', 'The app received 500']] },
+  { t: '15:11:54', lv: I, msg: 'POST /v1/auth/refresh: 200 from the server', ms: '121 ms', c: ['POST', '/v1/auth/refresh', '{"refresh_token":"$REFRESH"}'], title: 'POST /v1/auth/refresh', why: 'Passed straight through to the server.', steps: [['0 ms', 'Request received from the iPhone'], ['1 ms', 'No mock in use, sent to api.cornermarket.example'], ['119 ms', 'The server answered 200'], ['120 ms', 'Rule Token expires on 3rd call did not match: this is call 2'], ['121 ms', 'The app received 200']] },
+  { t: '15:11:40', lv: A, msg: 'POST /v1/payments: the app gave up before your response', ms: '10.0 s', c: ['POST', '/v1/payments', '{"order":1041,"method":"card"}'], title: 'POST /v1/payments', why: 'The popup stayed open longer than the app limit. Raise the timeout in the debug build to get more time.', steps: [['0 ms', 'Request received from the iPhone'], ['1 ms', 'Breakpoint at request, popup opened', 'o'], ['10.0 s', 'The app closed the connection on timeout', 'r']] },
+  { t: '15:11:05', lv: I, msg: 'GET /v1/coupons: 200 from the server', ms: '77 ms', c: ['GET', '/v1/coupons'], title: 'GET /v1/coupons', why: 'Passed straight through to the server.', steps: [['0 ms', 'Request received from the iPhone'], ['1 ms', 'No mock in use, sent to api.cornermarket.example'], ['76 ms', 'The server answered 200'], ['77 ms', 'The app received 200']] },
+  { t: '15:11:01', lv: I, msg: 'iPhone connected, certificate trusted', title: 'iPhone connected', why: 'The device accepts the Mockeca certificate, so HTTPS can be read.', steps: [['0 ms', 'First connection from 192.168.0.31'], ['38 ms', 'Certificate accepted']] },
+  { t: '15:10:58', lv: I, msg: 'Proxy listening on 192.168.0.14:9090', title: 'Proxy started', why: 'Corner Market project, with 9 endpoints and 6 rules.', steps: [['0 ms', 'Project loaded'], ['12 ms', 'Port 9090 opened']] }
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { lv: 'All', q: '', i: 3, copied: -1, fixed: false, auto: false, master: true, policy: 'pass', errSt: '501' }; }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o), d = L[s.i], q = s.q.trim().toLowerCase(), cmd = d.c ? curl(...d.c) : '';
+    const tone = (lv) => (lv === X ? 'var(--red)' : lv === A ? 'var(--ora)' : 'var(--mut)');
+    const list = L.map((e, i) => ({ e, i })).filter(({ e }) => (s.lv === 'All' || e.lv === s.lv) && (!q || (e.t + ' ' + e.lv + ' ' + e.msg).toLowerCase().includes(q)));
+    return {
+      theme: this.props.theme ?? 'light', policy: s.policy, setPolicy: (e) => set({ policy: e.target.value }), isErr: s.policy === 'err', errSt: s.errSt, setErrSt: (e) => set({ errSt: e.target.value.replace(/\D/g, '') }),
+      policyText: { pass: 'Goes to the real server, unchanged.', err: 'Nothing reaches the server. The app gets the error.', drop: 'The app gets a network error.', ask: 'Opens the popup and waits for you to choose.' }[s.policy],
+       auto: s.auto, toggleAuto: () => set({ auto: !s.auto }), autoText: s.auto ? 'New requests go to the project' : 'Only what you save', master: s.master, toggleMaster: () => set({ master: !s.master }),
+      q: s.q, setQ: (e) => set({ q: e.target.value }), none: !list.length,
+      levels: [['All', 'All'], [I, 'Info'], [A, 'Warnings'], [X, 'Errors']].map(([id, name]) => ({ name: name + ' ' + (id === 'All' ? L.length : L.filter((e) => e.lv === id).length), on: s.lv === id ? 'true' : 'false', bg: s.lv === id ? 'var(--line)' : 'transparent', w: s.lv === id ? 600 : 400, pick: () => set({ lv: id }) })),
+      rows: list.map(({ e, i }) => ({ t: e.t, lv: e.lv, msg: e.msg, ms: e.ms || '', c: tone(e.lv), on: i === s.i ? 'true' : 'false', bg: i === s.i ? 'var(--sel)' : 'transparent', pick: () => set({ i }) })),
+      d: { title: d.title, why: d.why }, steps: d.steps.map((x, i) => ({ ms: x[0], t: x[1], c: x[2] === 'o' ? 'var(--dot)' : x[2] === 'r' ? 'var(--red)' : 'var(--ctlb)', line: i < d.steps.length - 1 ? 'var(--line)' : 'transparent' })),
+      hasFix: !!d.fix, fix: () => set({ fixed: !s.fixed }), fixLabel: s.fixed ? d.done || '' : d.fix || '', fixBg: s.fixed ? 'var(--line)' : 'var(--blue)', fixFg: s.fixed ? 'var(--text)' : '#fff',
+      hasCurl: !!cmd, curl: cmd, copy: () => { try { navigator.clipboard.writeText(cmd).catch(() => {}); } catch (e) {} set({ copied: s.i }); }, copyLabel: s.copied === s.i ? 'Copied' : 'Copy',
+      exportLog: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.map((e) => [e.t, e.lv.toUpperCase(), e.msg, e.ms || ''].join('\t')).join('\n')], { type: 'text/plain' })); a.download = 'mockeca.log'; a.click(); } catch (e) {} }
+    };
+  }
+}
+</script>
+</body>
+</html>

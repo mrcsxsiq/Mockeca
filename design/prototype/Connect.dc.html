@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Connect device</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.cn button{font:inherit;color:inherit}
+.cn :focus-visible{outline:3px solid #8bb5f0;outline-offset:1px}
+</style>
+</helmet>
+<div class="cn" style="width: 680px; height: 560px; box-sizing: border-box; display: flex; flex-direction: column; background: #fff; color: #1d1d1f; font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="padding: 20px 28px 0">
+<h1 style="margin: 0 0 14px; font-size: 17px; font-weight: 600">Connect device</h1>
+<div role="group" aria-label="Device type" style="display: inline-flex; padding: 2px; border-radius: 8px; background: #ececf0">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 26px; padding: 0 16px; border: 0; border-radius: 6px; background: {{t.bg}}; font-weight: {{t.weight}}">{{t.name}}</button></sc-for>
+</div>
+</header>
+<div style="flex: 1; min-height: 0; padding: 24px 28px; display: flex; gap: 32px">
+<ol style="flex: 1; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 18px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+<li style="display: flex; gap: 12px"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ffeedd; color: #a84600; font-size: 12px; font-weight: 600; display: grid; place-items: center">{{s.n}}</span><div><div style="font-weight: 600">{{s.t}}</div><div style="color: #5f5f65">{{s.d}}</div></div></li>
+</sc-for>
+</ol>
+<sc-if value="{{phone}}" hint-placeholder-val="{{ true }}">
+<div style="flex: none; width: 196px">
+<svg role="img" aria-label="Certificate QR code" width="196" height="196" viewBox="0 0 33 33" shape-rendering="crispEdges"><path stroke="#1d1d1f" d="M2 2.5h7m1 0h1m2 0h1m1 0h2m1 0h2m1 0h1m2 0h7m-29 1h1m5 0h1m2 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h4m1 0h1m1 0h2m1 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h2m3 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h3m1 0h1m6 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h1m1 0h1m2 0h1m1 0h3m1 0h2m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m2 0h1m1 0h1m3 0h1m1 0h1m-19 1h1m1 0h1m1 0h5m2 0h1m1 0h1m1 0h1m4 0h3m1 0h2m1 0h1m-29 1h2m2 0h2m1 0h2m1 0h2m1 0h2m1 0h3m1 0h1m1 0h2m1 0h1m2 0h1m-26 1h1m2 0h1m1 0h1m5 0h2m2 0h2m1 0h2m1 0h1m1 0h2m-28 1h6m2 0h4m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m2 0h3m-28 1h2m2 0h6m1 0h4m1 0h3m3 0h1m2 0h1m-26 1h1m2 0h1m4 0h4m1 0h1m1 0h5m1 0h1m1 0h1m1 0h1m-21 1h3m1 0h1m2 0h1m1 0h4m2 0h1m2 0h1m4 0h1m-28 1h1m3 0h1m2 0h3m3 0h2m1 0h1m1 0h1m3 0h2m2 0h2m-23 1h1m1 0h2m1 0h3m1 0h2m1 0h1m1 0h1m2 0h1m3 0h2m-28 1h2m1 0h2m1 0h9m6 0h1m3 0h3m-29 1h1m1 0h2m1 0h2m1 0h4m1 0h1m3 0h1m3 0h1m1 0h2m1 0h3m-26 1h1m3 0h2m1 0h1m1 0h1m2 0h3m1 0h2m2 0h2m3 0h1m-29 1h1m2 0h2m1 0h3m2 0h1m1 0h1m4 0h10m-20 1h1m1 0h1m1 0h3m2 0h2m1 0h1m3 0h1m2 0h2m-29 1h7m1 0h2m4 0h1m3 0h1m1 0h1m1 0h1m1 0h3m-27 1h1m5 0h1m1 0h2m1 0h1m4 0h1m2 0h2m3 0h1m1 0h2m-28 1h1m1 0h3m1 0h1m2 0h2m4 0h2m1 0h1m1 0h6m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h2m3 0h1m1 0h2m1 0h1m1 0h1m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m4 0h4m2 0h1m1 0h2m1 0h1m1 0h1m-29 1h1m5 0h1m1 0h2m1 0h1m1 0h1m2 0h2m1 0h3m1 0h1m1 0h1m1 0h1m-28 1h7m3 0h3m2 0h1m1 0h4m3 0h1m2 0h1"></path></svg>
+<div style="margin-top: 8px; font: 12px/1.5 ui-monospace, 'SF Mono', Menlo, monospace; text-align: center">192.168.0.14:9090/cert</div>
+</div>
+</sc-if>
+<sc-if value="{{sim}}" hint-placeholder-val="{{ false }}">
+<div style="flex: none; width: 196px; display: flex; flex-direction: column; gap: 8px">
+<button onClick="{{prep}}" style="height: 30px; border: 0; border-radius: 7px; background: #0a64d8; color: #fff; font-weight: 500">{{prepLabel}}</button>
+<div role="status" style="font-size: 12px; color: #5f5f65">{{prepMsg}}</div>
+</div>
+</sc-if>
+</div>
+<footer style="padding: 14px 28px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #e2e2e6; background: #f5f5f7">
+<i aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; border: 2px solid #e8730c; box-sizing: border-box"></i>
+<span style="margin-right: auto; color: #5f5f65">Waiting for the first request from the device</span>
+<a href="Main.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #cfcfd5; border-radius: 7px; background: #fff; color: #1d1d1f; text-decoration: none; display: flex; align-items: center">Close</a>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":560}}'>
+const T = {
+  ios: ['iPhone', [['Join the same Wi-Fi as the Mac', 'The iPhone needs to reach 192.168.0.14.'], ['Set up the proxy', 'Settings, Wi-Fi, tap (i) next to the network, Configure Proxy, Manual. Server 192.168.0.14, port 9090.'], ['Install the certificate', 'Point the camera at the QR code and install the downloaded profile in Settings.'], ['Trust the certificate', 'Settings, General, About, Certificate Trust Settings. Turn on the Mockeca switch.']]],
+  android: ['Android', [['Join the same Wi-Fi as the Mac', 'The phone needs to reach 192.168.0.14.'], ['Set up the proxy', 'Edit the Wi-Fi network and choose manual proxy. Host 192.168.0.14, port 9090.'], ['Install the certificate', 'Scan the QR code and install it as a CA certificate in the security settings.'], ['Allow it in the debug build', 'The app only accepts user certificates if network_security_config allows it.']]],
+  sim: ['iOS Simulator', [['Open the simulator', 'It uses the Mac network, with no proxy setup on the device.'], ['Prepare with one click', 'Mockeca installs the certificate in the open simulator and turns on the macOS proxy.'], ['Open the app', 'Requests show up in the main window.']]],
+  emu: ['Android Emulator', [['Open the emulator', 'Mockeca finds the device through adb.'], ['Prepare with one click', 'The proxy is set to 10.0.2.2, port 9090, and the certificate is copied.'], ['Allow it in the debug build', 'The app only accepts user certificates if network_security_config allows it.']]]
+};
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'ios', done: {} }; }
+  renderVals() {
+    const s = this.state, phone = s.tab === 'ios' || s.tab === 'android', done = s.done[s.tab];
+    return {
+      tabs: Object.keys(T).map((id) => ({ name: T[id][0], on: id === s.tab ? 'true' : 'false', bg: id === s.tab ? '#fff' : 'transparent', weight: id === s.tab ? 600 : 400, pick: () => this.setState({ tab: id }) })),
+      steps: T[s.tab][1].map((x, i) => ({ n: i + 1, t: x[0], d: x[1] })), phone, sim: !phone,
+      prep: () => this.setState({ done: { ...s.done, [s.tab]: true } }), prepLabel: s.tab === 'sim' ? 'Prepare simulator' : 'Prepare emulator',
+      prepMsg: done ? 'Done. Open the app to test.' : s.tab === 'sim' ? 'iPhone open in Simulator' : 'Pixel open in the emulator'
+    };
+  }
+}
+</script>
+</body>
+</html>

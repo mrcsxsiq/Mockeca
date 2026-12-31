@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log th{position:sticky;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 780px; height: 540px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; padding: 14px 20px 12px; display: flex; flex-direction: column; gap: 12px; background: var(--bar); border-bottom: 1px solid var(--line)">
+<div style="display: flex; align-items: center"><div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 14px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div><h1 style="margin: 0; font-size: 13px; font-weight: 600">Settings</h1></div>
+<div role="group" aria-label="Section" style="display: flex; gap: 4px; margin-left: -4px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 28px; padding: 0 13px; border: 0; border-radius: 7px; background: {{t.bg}}; font-weight: {{t.w}}">{{t.n}}</button></sc-for></div>
+</header>
+<main style="flex: 1; min-height: 0; overflow: auto; padding: 24px 28px">
+
+<sc-if value="{{is.proxy}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px 18px; align-items: center">
+<label for="port" style="text-align: right; color: var(--mut)">Port</label><div style="display: flex; align-items: center; gap: 12px"><input id="port" inputmode="numeric" maxlength="5" value="{{port}}" onChange="{{setPort}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 78px; font-variant-numeric: tabular-nums"><span role="status" style="color: {{portC}}">{{portMsg}}</span></div>
+<span style="text-align: right; color: var(--mut);align-self: start">Protocols</span><div style="display: flex; flex-direction: column; gap: 9px"><label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{o.h2}}" onChange="{{f.h2}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">HTTP/2</label><label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{o.ws}}" onChange="{{f.ws}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">WebSocket and SSE in Live messages</label></div>
+<span style="text-align: right; color: var(--mut);align-self: start">When Mockeca opens</span><div style="display: flex; flex-direction: column; gap: 9px"><label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{o.cap}}" onChange="{{f.cap}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Start capturing</label><label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{o.sys}}" onChange="{{f.sys}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Turn on the macOS proxy</label><label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{o.login}}" onChange="{{f.login}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Open when I log in to this Mac</label><p style="margin: 0; font-size: 12px; color: var(--mut)">The macOS proxy goes back to normal when Mockeca quits, even if it crashes.</p></div>
+<label for="up" style="text-align: right; color: var(--mut)">Company proxy</label><input id="up" placeholder="proxy.company.example:8080" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 260px">
+<span></span><p style="margin: 0; font-size: 12px; color: var(--mut)">Fill this in if your network only reaches the internet through a proxy.</p>
+<label for="lim" style="text-align: right; color: var(--mut)">Keep in traffic</label><select id="lim" value="{{lim}}" onChange="{{setLim}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); justify-self: start; padding: 0 5px"><option>1,000 requests</option><option>10,000 requests</option><option>50,000 requests</option></select>
+</div>
+</sc-if>
+
+<sc-if value="{{is.hosts}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0 0 14px; max-width: 580px">Choose what to do with each server. Those that reject the Mockeca certificate need to pass through, or the app loses the connection.</p>
+<sc-if value="{{sug}}" hint-placeholder-val="{{ true }}"><div style="margin-bottom: 14px; padding: 11px 14px; display: flex; align-items: center; gap: 12px; border-radius: 10px; background: var(--orab)"><span style="flex: 1"><b style="font-weight: 600; color: var(--ora)">payments.example.com</b> rejected the certificate at 15:12</span><button onClick="{{addSug}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Pass through</button></div></sc-if>
+<table class="hs" aria-label="Rules per host" style="width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0">
+<thead><tr><th scope="col" style="width: 42%; padding: 0 8px 8px 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--mut); border-bottom: 1px solid var(--line)">Host</th><th scope="col" style="width: 26%; padding: 0 8px 8px; text-align: left; font-size: 12px; font-weight: 500; color: var(--mut); border-bottom: 1px solid var(--line)">What to do</th><th scope="col" style="width: 25%; padding: 0 8px 8px; text-align: left; font-size: 12px; font-weight: 500; color: var(--mut); border-bottom: 1px solid var(--line)">Reason</th><th scope="col" style="width: 7%; border-bottom: 1px solid var(--line)"><br></th></tr></thead>
+<tbody><sc-for list="{{hosts}}" as="h" hint-placeholder-count="5"><tr>
+<td style="padding: 6px 8px 6px 0; font: 12px ui-monospace, 'SF Mono', Menlo, monospace; overflow-wrap: anywhere">{{h.n}}</td>
+<td style="padding: 6px 8px"><select aria-label="What to do with {{h.n}}" value="{{h.m}}" onChange="{{h.set}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 100%; padding: 0 5px"><option>Read</option><option>Pass through</option><option>Block</option></select></td>
+<td style="padding: 6px 8px; color: var(--mut)">{{h.why}}</td>
+<td style="padding: 6px 0"><button aria-label="Remove {{h.n}}" onClick="{{h.del}}" style="width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--mut); display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"></path></svg></button></td>
+</tr></sc-for></tbody>
+</table>
+<div style="margin-top: 14px; display: flex; gap: 8px"><input aria-label="New host" placeholder="*.yourservice.example" value="{{nh}}" onChange="{{setNh}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 268px; font: 12px ui-monospace, 'SF Mono', Menlo, monospace"><button onClick="{{addH}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Add host</button></div>
+</sc-if>
+
+<sc-if value="{{is.sec}}" hint-placeholder-val="{{ false }}">
+<section style="padding: 16px 18px; border-radius: 11px; background: var(--bar); display: flex; align-items: flex-start; gap: 14px">
+<svg aria-hidden="true" width="26" height="30" viewBox="0 0 26 30" fill="none" stroke="var(--blue)" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2l10 4v8c0 7-4.500 11.500-10 14C7.500 25.500 3 21 3 14V6z"></path><path d="M8.500 14.500l3.200 3.200 6-6.500"></path></svg>
+<div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 14px; font-weight: 600">{{certT}}</h2><p style="margin: 2px 0 0; color: var(--mut)">{{certD}}</p>
+<div style="margin-top: 12px; display: flex; gap: 8px"><button onClick="{{noop}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Export certificate</button><button onClick="{{askNew}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">{{newL}}</button><sc-if value="{{conf}}" hint-placeholder-val="{{ false }}"><button onClick="{{cancelNew}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; border-color: transparent; background: transparent">Cancel</button></sc-if></div></div>
+</section>
+<h2 style="margin: 22px 0 4px; font-size: 13px; font-weight: 600">Hide when saving, copying and exporting</h2>
+<p style="margin: 0; font-size: 12px; color: var(--mut)">The value becomes “(hidden)” in project files. It stays intact in memory so the request still works.</p>
+<div style="margin-top: 11px; display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{masks}}" as="m" hint-placeholder-count="9"><span style="height: 28px; padding: 0 4px 0 11px; display: inline-flex; align-items: center; gap: 2px; border-radius: 7px; background: var(--bar); font: 12px ui-monospace, 'SF Mono', Menlo, monospace">{{m.n}}<button aria-label="Stop hiding {{m.n}}" onClick="{{m.del}}" style="width: 22px; height: 22px; border: 0; border-radius: 5px; background: transparent; color: var(--mut); display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"></path></svg></button></span></sc-for><input aria-label="New field to hide" placeholder="header or field" value="{{nm}}" onChange="{{setNm}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 136px; font: 12px ui-monospace, 'SF Mono', Menlo, monospace"><button onClick="{{addM}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Hide</button></div>
+<div style="margin-top: 24px; display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px 18px; align-items: center">
+<label for="ret" style="text-align: right; color: var(--mut)">Delete unsaved traffic</label><select id="ret" value="{{ret}}" onChange="{{setRet}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); justify-self: start; padding: 0 5px"><option>When Mockeca quits</option><option>After 7 days</option><option>Never</option></select>
+<span style="text-align: right; color: var(--mut);align-self: start">Who can use the proxy</span><div style="display: flex; flex-direction: column; gap: 8px"><label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{o.appr}}" onChange="{{f.appr}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Only devices I approve</label><p style="margin: 0; font-size: 12px; color: var(--mut)">A new device on the network asks for your approval before going through the Mac.</p></div>
+</div>
+</sc-if>
+
+<sc-if value="{{is.cli}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 14px"><div style="flex: 1"><h2 style="margin: 0; font-size: 14px; font-weight: 600">mockeca command</h2><p style="margin: 2px 0 0; color: var(--mut)">{{cliT}}</p></div><button onClick="{{inst}}" style="{{instS}}">{{instL}}</button></div>
+<h3 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); margin: 22px 0 8px">Build a command</h3>
+<div style="display: flex; gap: 8px"><select aria-label="Scenario" value="{{cs}}" onChange="{{setCs}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); padding: 0 5px"><option>New user</option><option>Payment declined</option><option>Session expired</option><option>Everything down</option></select><select aria-label="Unmatched requests" value="{{cp}}" onChange="{{setCp}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); padding: 0 5px"><option value="pass">Unmatched: pass through</option><option value="error">Unmatched: return error</option></select><label style="display: flex; align-items: center; gap: 7px; margin-left: 6px"><input type="checkbox" checked="{{o.rep}}" onChange="{{f.rep}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Generate report</label></div>
+<div style="position: relative; margin-top: 10px; border-radius: 10px; background: var(--bar)"><pre tabindex="0" aria-label="Command" style="margin: 0; padding: 14px 96px 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 ui-monospace, 'SF Mono', Menlo, monospace">{{cmd}}</pre><button onClick="{{cp1}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; position: absolute; top: 10px; right: 10px">{{cl1}}</button></div>
+<h3 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); margin: 20px 0 8px">In automated tests, with GitHub Actions</h3>
+<div style="position: relative; border-radius: 10px; background: var(--bar)"><pre tabindex="0" aria-label="GitHub Actions example" style="margin: 0; padding: 14px 64px 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 ui-monospace, 'SF Mono', Menlo, monospace">{{yml}}</pre><button onClick="{{cp2}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; position: absolute; top: 10px; right: 10px">{{cl2}}</button></div>
+<p style="margin: 0; font-size: 12px; color: var(--mut); margin-top: 12px">The report lists unmatched requests and mocks that no test used.</p>
+</sc-if>
+
+<sc-if value="{{is.upd}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 18px">
+<div style="flex: none; width: 64px; height: 64px"><dc-import name="Brand" variant="app" hint-size="100%,100%"></dc-import></div>
+<div style="flex: 1"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Mockeca [VERSION]</h2><p style="margin: 2px 0 0; color: var(--mut)" role="status">{{updT}}</p></div><button onClick="{{upd}}" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">{{updL}}</button></div>
+<sc-if value="{{found}}" hint-placeholder-val="{{ false }}"><section style="margin-top: 18px; padding: 16px 18px; border-radius: 11px; background: var(--bar)"><h3 style="margin: 0 0 6px; font-size: 13px; font-weight: 600">What changes</h3><p style="margin: 0">[RELEASE NOTES]</p></section></sc-if>
+<div style="margin-top: 26px; display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px 18px; align-items: center">
+<span style="text-align: right; color: var(--mut)">Updates</span><label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{o.aup}}" onChange="{{f.aup}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Download and install automatically</label>
+<label for="channel" style="text-align: right; color: var(--mut)">Channel</label><select id="channel" value="{{can}}" onChange="{{setCan}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); justify-self: start; padding: 0 5px"><option>Stable</option><option>Beta</option></select>
+<span style="text-align: right; color: var(--mut)">Signature</span><span>Signed by [YOUR TEAM] and notarized by Apple</span>
+<span style="text-align: right; color: var(--mut);align-self: start">Diagnostics</span><div style="display: flex; flex-direction: column; gap: 8px"><label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{o.crash}}" onChange="{{f.crash}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Send a report when the app crashes</label><p style="margin: 0; font-size: 12px; color: var(--mut)">Never includes requests, responses or host names.</p></div>
+</div>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"tab":{"editor":"enum","options":["proxy","hosts","sec","cli","upd"],"default":"proxy"},"$preview":{"width":780,"height":540}}'>
+const TAB = [['proxy', 'Proxy'], ['hosts', 'Hosts'], ['sec', 'Security'], ['cli', 'Command line'], ['upd', 'Updates']];
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tab: '', port: '9090', lim: '10,000 requests', o: { h2: true, ws: true, cap: true, sys: false, login: false, appr: true, rep: true, aup: true, crash: false }, nh: '', sug: true,
+      hosts: [['api.cornermarket.example', 'Read', 'Project host'], ['*.cornermarket.example', 'Read', 'Project host'], ['*.apple.com', 'Pass through', 'Mockeca default'], ['*.googleapis.com', 'Pass through', 'Mockeca default'], ['ads.example.net', 'Block', 'Added by you']],
+      masks: ['authorization', 'cookie', 'set-cookie', 'x-api-key', 'password', 'access_token', 'refresh_token', 'id_token', 'client_secret', 'senha', 'cpf', 'cartao'], nm: '', ret: 'When Mockeca quits', conf: false, fresh: false, inst: false, cs: 'Everything down', cp: 'error', copied: 0, upd: 0, can: 'Stable' };
+  }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o), tab = s.tab || this.props.tab || 'proxy', pn = Number(s.port);
+    const busy = s.port === '8080', bad = !(pn >= 1024 && pn <= 65535);
+    const cmd = 'mockeca run CornerMarket.mockeca \\\n  --scenario "' + s.cs + '" \\\n  --unmatched ' + s.cp + (s.o.rep ? ' \\\n  --report mockeca.json' : '');
+    const yml = '- name: Start the mocks\n  run: mockeca run CornerMarket.mockeca --scenario "' + s.cs + '" --unmatched ' + s.cp + ' &\n- name: App tests\n  run: xcodebuild test -scheme CornerMarket';
+    const cp = (i, t) => () => { try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} set({ copied: i }); };
+    const pri = 'height: 28px; padding: 0 13px; border: 0; border-radius: 7px; font-weight: 500; ';
+    return {
+      theme: this.props.theme ?? 'light', is: Object.fromEntries(TAB.map(([k]) => [k, k === tab])),
+      tabs: TAB.map(([k, n]) => ({ n, on: k === tab ? 'true' : 'false', bg: k === tab ? 'var(--line)' : 'transparent', w: k === tab ? 600 : 400, pick: () => set({ tab: k }) })),
+      o: s.o, f: Object.fromEntries(Object.keys(s.o).map((k) => [k, () => set({ o: { ...s.o, [k]: !s.o[k] } })])),
+      port: s.port, setPort: (e) => set({ port: e.target.value.replace(/\D/g, '') }), portMsg: bad ? 'Use a number between 1024 and 65535' : busy ? 'In use by another program' : 'Free', portC: bad || busy ? 'var(--red)' : 'var(--mut)', lim: s.lim, setLim: (e) => set({ lim: e.target.value }),
+      hosts: s.hosts.map((h, i) => ({ n: h[0], m: h[1], why: h[2], set: (e) => set({ hosts: s.hosts.map((x, j) => (j === i ? [x[0], e.target.value, x[2]] : x)) }), del: () => set({ hosts: s.hosts.filter((x, j) => j !== i) }) })),
+      sug: s.sug, addSug: () => set({ sug: false, hosts: [...s.hosts, ['payments.example.com', 'Pass through', 'Rejected the certificate']] }), nh: s.nh, setNh: (e) => set({ nh: e.target.value }), addH: () => s.nh.trim() && set({ nh: '', hosts: [...s.hosts, [s.nh.trim(), 'Read', 'Added by you']] }),
+      certT: s.conf ? 'Generate another certificate?' : 'Mockeca certificate active', certD: s.conf ? 'All devices will need to install the new one. The current one stops working immediately.' : s.fresh ? 'Just generated. Install it again on your devices.' : 'Created only for this Mac. The private key stays in the Keychain and never goes into the project.',
+      newL: s.conf ? 'Generate and replace' : 'Generate another', askNew: () => (s.conf ? set({ conf: false, fresh: true }) : set({ conf: true })), conf: s.conf, cancelNew: () => set({ conf: false }), noop: () => {},
+      masks: s.masks.map((n) => ({ n, del: () => set({ masks: s.masks.filter((x) => x !== n) }) })), nm: s.nm, setNm: (e) => set({ nm: e.target.value }), addM: () => { const v = s.nm.trim(); if (v && !s.masks.includes(v)) set({ nm: '', masks: [...s.masks, v] }); }, ret: s.ret, setRet: (e) => set({ ret: e.target.value }),
+      cliT: s.inst ? 'Installed at /usr/local/bin/mockeca' : 'Runs the mocks without opening the window, in the terminal or in CI.', inst: () => set({ inst: !s.inst }), instL: s.inst ? 'Remove' : 'Install', instS: pri + (s.inst ? 'background: var(--line); color: var(--text)' : 'background: var(--blue); color: #fff'),
+      cs: s.cs, setCs: (e) => set({ cs: e.target.value }), cp: s.cp, setCp: (e) => set({ cp: e.target.value }), cmd, yml, cp1: cp(1, cmd), cp2: cp(2, yml), cl1: s.copied === 1 ? 'Copied' : 'Copy', cl2: s.copied === 2 ? 'Copied' : 'Copy',
+      updT: s.upd === 0 ? 'You are on the latest version' : s.upd === 1 ? 'Version [NEW VERSION] available' : 'Ready to install on relaunch', updL: ['Check for updates', 'Download', 'Relaunch now'][s.upd], upd: () => set({ upd: (s.upd + 1) % 3 }), found: s.upd > 0, can: s.can, setCan: (e) => set({ can: e.target.value })
+    };
+  }
+}
+</script>
+</body>
+</html>

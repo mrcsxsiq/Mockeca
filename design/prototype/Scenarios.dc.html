@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scenarios</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log th{position:sticky;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 100%; height: 100vh; min-width: 1160px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; height: 52px; box-sizing: border-box; padding: 0 16px 0 20px; display: flex; align-items: center; gap: 8px; background: var(--bar); border-bottom: 1px solid var(--line)">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 14px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div>
+<div style="margin-right: auto"><h1 style="margin: 0; font-size: 13px; font-weight: 600">Scenarios</h1><div style="font-size: 11px; color: var(--mut)">Each column turns on several mocks at once</div></div>
+<button onClick="{{off}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Turn off scenario</button>
+<button onClick="{{add}}" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">New scenario</button>
+</header>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="position: relative; flex: none; width: 208px"><dc-import name="Sidebar" active="scenarios" hint-size="208px,100%"></dc-import></div>
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: 1; min-height: 0; overflow: auto">
+<table class="mx" aria-label="Responses by scenario" style="border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; min-width: {{minW}}">
+<thead><tr>
+<th scope="col" style="width: 226px; padding: 14px 8px 12px 20px; text-align: left; vertical-align: bottom; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--mut)">Endpoint</th>
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="5"><th scope="col" style="padding: 14px 10px 12px; text-align: left; vertical-align: bottom; border-bottom: 1px solid var(--line); background: {{c.bg}}; font-weight: 400"><label style="display: flex; align-items: flex-start; gap: 8px"><input type="radio" name="scenario" checked="{{c.on}}" onChange="{{c.pick}}" style="flex: none; width: 15px; height: 15px; margin: 1px 0 0; accent-color: var(--dot)"><span style="min-width: 0"><b style="display: block; font-weight: 600; overflow-wrap: anywhere">{{c.name}}</b><span style="font-size: 12px; color: {{c.fg}}">{{c.info}}</span></span></label></th></sc-for>
+</tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="9">
+<tr>
+<th scope="row" style="padding: 7px 8px 7px 20px; text-align: left; font-weight: 500; border-top: {{r.top}}; overflow-wrap: anywhere">{{r.name}}<span style="display: block; font-size: 12px; font-weight: 400; color: var(--mut)">{{r.sub}}</span></th>
+<sc-for list="{{r.cells}}" as="x" hint-placeholder-count="5"><td style="padding: 7px 10px; border-top: {{r.top}}; background: {{x.bg}}"><select aria-label="{{x.label}}" value="{{x.v}}" onChange="{{x.set}}" style="width: 100%; height: 30px; box-sizing: border-box; padding: 0 5px; border: 1px solid {{x.line}}; border-radius: 7px; background: {{x.fill}}; color: {{x.fg}}; font-weight: {{x.w}}"><sc-for list="{{x.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.n}}</option></sc-for></select></td></sc-for>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+<section aria-label="Active scenario" style="flex: none; padding: 14px 20px; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); background: var(--bar)">
+<label style="display: flex; align-items: center; gap: 8px; font-weight: 600">Active<input value="{{name}}" onChange="{{setName}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 190px; font-weight: 400"></label>
+<button onClick="{{dup}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Duplicate</button>
+<button onClick="{{del}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Delete</button>
+<code style="margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--mut)">{{cmd}}</code>
+<button onClick="{{copy}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">{{copyLabel}}</button>
+</section>
+</sc-if>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":800}}'>
+const REAL = ['real', 'Real server'], ERR = ['e500', 'Server error'], DROP = ['drop', 'No connection'], ASK = ['ask', 'Stop at breakpoint'];
+const E = [
+  ['orders', '/v1/orders', 'GET', [['empty', 'Empty list'], ['e401', 'Session expired'], ['canceled', 'Order canceled']]],
+  ['pay', '/v1/payments', 'POST', [['declined', 'Card declined'], ['review', 'Under review']]],
+  ['products', '/v1/products', 'GET', [['empty', 'Empty page']]],
+  ['coupons', '/v1/coupons', 'GET', [['notfound', 'Not found']]],
+  ['profile', '/v1/profile', 'GET', [['incomplete', 'Incomplete profile']]],
+  ['token', '/v1/auth/refresh', 'POST', [['e401', 'Invalid token']]],
+  ['stores', 'SearchStores', 'GraphQL', [['empty', 'No stores'], ['gqlerr', 'Error with status 200']]]
+].map(([k, name, sub, m]) => ({ k, name, sub, def: 'real', opts: [REAL, ...m, ERR, DROP, ASK] }));
+const X = [
+  { k: '_r', name: 'Rules', sub: 'Which ones stay on', def: 'proj', opts: [['proj', 'Project rules'], ['none', 'None'], ['cat', 'Catalog down'], ['tok', 'Token expires on 3rd call']], first: true },
+  { k: '_s', name: 'Unmatched requests', sub: 'Applies to everything else', def: 'pass', opts: [['pass', 'Pass through'], ['err', 'Return error'], ['drop', 'Drop connection'], ['ask', 'Stop at breakpoint']] }
+];
+const S = [
+  { id: 1, name: 'New user', m: { orders: 'empty', coupons: 'notfound', profile: 'incomplete' } },
+  { id: 2, name: 'Payment declined', m: { pay: 'declined' } },
+  { id: 3, name: 'Session expired', m: { orders: 'e401', token: 'e401' } },
+  { id: 4, name: 'Everything down', m: { orders: 'e500', pay: 'e500', products: 'drop', coupons: 'e500', profile: 'e500', token: 'e500', stores: 'drop', _r: 'none', _s: 'err' } },
+  { id: 5, name: 'Stop at payment', m: { pay: 'ask' } }
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { s: S, on: 1, copied: '' }; }
+  renderVals() {
+    const st = this.state, set = (o) => this.setState(o), act = st.s.find((x) => x.id === st.on);
+    const put = (id, k, v) => set({ s: st.s.map((x) => (x.id === id ? { ...x, m: { ...x.m, [k]: v } } : x)) });
+    const next = Math.max(0, ...st.s.map((x) => x.id)) + 1, col = (x) => (x.id === st.on ? 'var(--sel)' : 'transparent');
+    const cmd = act ? 'mockeca run CornerMarket.mockeca --scenario "' + act.name + '"' : '';
+    return {
+      theme: this.props.theme ?? 'light', minW: 226 + st.s.length * 172 + 'px',
+      cols: st.s.map((x) => { const n = E.filter((e) => (x.m[e.k] || 'real') !== 'real').length, on = x.id === st.on; return { name: x.name, on, bg: col(x), fg: on ? 'var(--ora)' : 'var(--mut)', info: (on ? 'Active, ' : '') + (n === 1 ? '1 mock' : n + ' mocks'), pick: () => set({ on: x.id }) }; }),
+      rows: [...E, ...X].map((e) => ({ name: e.name, sub: e.sub, top: e.first ? '1px solid var(--line)' : '0', cells: st.s.map((x) => { const v = x.m[e.k] || e.def, hot = v !== e.def; return { v, label: e.name + ' in ' + x.name, bg: col(x), opts: e.opts.map((o) => ({ v: o[0], n: o[1] })), set: (ev) => put(x.id, e.k, ev.target.value), fill: hot ? 'var(--orab)' : 'var(--ctl)', fg: hot ? 'var(--ora)' : 'var(--mut)', line: hot ? 'transparent' : 'var(--line)', w: hot ? 500 : 400 }; }) })),
+      has: !!act, name: act ? act.name : '', setName: (e) => set({ s: st.s.map((x) => (x === act ? { ...x, name: e.target.value } : x)) }),
+      add: () => set({ s: [...st.s, { id: next, name: 'New scenario', m: {} }], on: next }), dup: () => set({ s: [...st.s, { id: next, name: act.name + ' (copy)', m: { ...act.m } }], on: next }),
+      del: () => set({ s: st.s.filter((x) => x !== act), on: 0 }), off: () => set({ on: 0 }),
+      cmd, copy: () => { try { navigator.clipboard.writeText(cmd).catch(() => {}); } catch (e) {} set({ copied: cmd }); }, copyLabel: st.copied && st.copied === cmd ? 'Copied' : 'Copy command'
+    };
+  }
+}
+</script>
+</body>
+</html>

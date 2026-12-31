@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.mbar button,.mbar select{font:inherit;color:inherit}
+.mbar :focus-visible{outline:3px solid #8bb5f0;outline-offset:1px}
+</style>
+</helmet>
+<div class="mbar" style="width: 340px; height: 494px; box-sizing: border-box; display: flex; flex-direction: column; background: #fff; color: #1d1d1f; font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="padding: 16px 16px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e2e2e6">
+<div style="display: flex; align-items: center; gap: 9px"><div style="flex: none; width: 34px; height: 34px; margin-left: -2px"><dc-import name="Brand" variant="app" hint-size="100%,100%"></dc-import></div><div><h1 style="margin: 0; font-size: 14px; font-weight: 600">Mockeca</h1><div style="font-size: 12px; color: #5f5f65">192.168.0.14:9090</div></div></div>
+<label style="display: flex; align-items: center; gap: 7px"><input type="checkbox" checked="{{master}}" onChange="{{toggle}}" style="margin: 0; width: 15px; height: 15px; accent-color: #e8730c">Mocks active</label>
+</header>
+<label style="padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #e2e2e6; font-weight: 600">Scenario<select value="{{scn}}" onChange="{{setScn}}" style="width: 190px; height: 28px; padding: 0 6px; border: 1px solid #cfcfd5; border-radius: 7px; background: #fff; font-weight: 400"><option value="">No scenario</option><option>New user</option><option>Payment declined</option><option>Session expired</option><option>Everything down</option></select></label>
+<div style="flex: 1; padding: 12px 16px; display: flex; flex-direction: column; gap: 14px; opacity: {{dim}}">
+<sc-for list="{{items}}" as="i" hint-placeholder-count="3">
+<label style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 500">{{i.path}}</span>
+<select value="{{i.v}}" onChange="{{i.set}}" style="width: 100%; height: 28px; padding: 0 6px; border: 1px solid {{i.line}}; border-radius: 7px; background: {{i.bg}}; color: {{i.fg}}">
+<sc-for list="{{i.opts}}" as="o" hint-placeholder-count="4"><option value="{{o}}">{{o}}</option></sc-for>
+</select></label>
+</sc-for>
+</div>
+<label style="padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #e2e2e6">Unmatched requests<select value="{{policy}}" onChange="{{setPolicy}}" style="height: 28px; padding: 0 6px; border: 1px solid #cfcfd5; border-radius: 7px; background: #fff"><option value="pass">Pass through</option><option value="err">Return error</option><option value="drop">Drop connection</option><option value="ask">Stop at breakpoint</option></select></label>
+<footer style="padding: 8px; border-top: 1px solid #e2e2e6; display: flex; flex-direction: column">
+<a href="Main.dc.html" style="height: 28px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; color: #1d1d1f; text-decoration: none">Open window<span style="color: #5f5f65">⌘O</span></a>
+<button onClick="{{real}}" style="height: 28px; padding: 0 8px; border: 0; background: none; text-align: left">Send everything back to the real server</button>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":340,"height":494}}'>
+const P = [['GET /v1/orders', 'Empty list', 'Session expired'], ['POST /v1/payments', 'Card declined', 'Stop at breakpoint'], ['GET /v1/coupons', 'Server error', 'Not found']];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { scn: '', master: true, policy: 'pass', v: P.map((x) => x[1]) }; }
+  renderVals() {
+    const s = this.state;
+    return {
+      scn: s.scn, setScn: (e) => this.setState({ scn: e.target.value }), policy: s.policy, setPolicy: (e) => this.setState({ policy: e.target.value }), master: s.master, toggle: () => this.setState({ master: !s.master }), dim: s.master ? 1 : 0.55,
+      items: P.map((x, i) => { const r = s.v[i] === 'Real server'; return { path: x[0], v: s.v[i], opts: ['Real server', x[1], x[2], 'No connection'], bg: r ? '#fff' : '#ffeedd', fg: r ? '#1d1d1f' : '#a84600', line: r ? '#cfcfd5' : '#f0c9a0', set: (e) => { const v = [...s.v]; v[i] = e.target.value; this.setState({ v }); } }; }),
+      real: () => this.setState({ v: P.map(() => 'Real server') })
+    };
+  }
+}
+</script>
+</body>
+</html>

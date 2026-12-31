@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live messages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log th{position:sticky;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 100%; height: 100vh; min-width: 1160px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; height: 52px; box-sizing: border-box; padding: 0 16px 0 20px; display: flex; align-items: center; gap: 8px; background: var(--bar); border-bottom: 1px solid var(--line)">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 14px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div>
+<div style="margin-right: auto"><h1 style="margin: 0; font-size: 13px; font-weight: 600">Live messages</h1><div style="font-size: 11px; color: var(--mut)">WebSocket and SSE messages, one by one</div></div>
+<label style="display: flex; align-items: center; gap: 7px; white-space: nowrap; margin-right: 8px"><input type="checkbox" checked="{{hold}}" onChange="{{setHold}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue); accent-color: var(--dot)">Hold server messages</label>
+<button onClick="{{drop}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">{{dropLabel}}</button>
+<button onClick="{{compose}}" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">New message</button>
+</header>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="position: relative; flex: none; width: 208px"><dc-import name="Sidebar" active="live" hint-size="208px,100%"></dc-import></div>
+<div style="flex: none; width: 250px; box-sizing: border-box; padding: 12px 10px; overflow: auto; border-right: 1px solid var(--line)">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); margin: 0 8px 6px">Connections</h2>
+<sc-for list="{{conns}}" as="c" hint-placeholder-count="3">
+<button class="opt" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="width: 100%; padding: 8px; border: 0; border-radius: 7px; background: {{c.bg}}; text-align: left; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500; overflow-wrap: anywhere">{{c.path}}</span><span style="font-size: 12px; color: {{c.c}}">{{c.info}}</span></button>
+</sc-for>
+</div>
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; height: 34px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 500; color: var(--mut)"><span style="width: 62px">Time</span><span style="width: 104px">Direction</span><span style="flex: 1">Message</span><span>Size</span></div>
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 6px 8px">
+<sc-for list="{{msgs}}" as="m" hint-placeholder-count="9">
+<button class="opt" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="width: 100%; min-height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: {{m.bg}}; display: flex; align-items: center; gap: 12px; text-align: left"><span style="flex: none; width: 62px; color: var(--mut); font-variant-numeric: tabular-nums">{{m.t}}</span><span style="flex: none; width: 104px; display: flex; align-items: center; gap: 7px; color: {{m.c}}; font-weight: 500"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="transform: {{m.rot}}"><path d="M6 1.500v9M2.500 7L6 10.500 9.500 7"></path></svg>{{m.dir}}</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px ui-monospace, 'SF Mono', Menlo, monospace">{{m.one}}</span><sc-if value="{{m.tag}}" hint-placeholder-val="{{ false }}"><span style="flex: none; height: 20px; padding: 0 8px; border-radius: 5px; background: var(--orab); color: var(--ora); font-size: 12px; font-weight: 500; display: flex; align-items: center">{{m.tag}}</span></sc-if><span style="flex: none; color: var(--mut); font-variant-numeric: tabular-nums">{{m.size}}</span></button>
+</sc-for>
+</div>
+<footer style="flex: none; height: 28px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); background: var(--bar); font-size: 11px; color: var(--mut)"><span>{{count}}</span><span>{{state}}</span></footer>
+</main>
+<aside aria-label="Message" style="flex: none; width: clamp(340px, 27vw, 400px); box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line)">
+<div style="flex: none; padding: 16px 18px 14px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">{{title}}</h2><p style="margin: 2px 0 0; color: var(--mut)">{{desc}}</p></div>
+<sc-if value="{{composing}}" hint-placeholder-val="{{ false }}">
+<div style="flex: none; padding: 0 18px 14px; display: flex; flex-direction: column; gap: 10px">
+<div role="group" aria-label="Destination" style="display: flex; padding: 2px; border-radius: 8px; background: var(--line)"><sc-for list="{{dests}}" as="x" hint-placeholder-count="2"><button aria-pressed="{{x.on}}" onClick="{{x.pick}}" style="flex: 1; height: 26px; border: 0; border-radius: 6px; background: {{x.bg}}; font-weight: {{x.w}}">{{x.n}}</button></sc-for></div>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 10px">Repeat<select value="{{every}}" onChange="{{setEvery}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); padding: 0 5px"><option>Only once</option><option>Every 1 s</option><option>Every 5 s</option></select></label>
+</div>
+</sc-if>
+<div style="position: relative; flex: 1; min-height: 0; border-top: 1px solid var(--line); background: var(--bar); --px: 18px"><dc-import name="JsonEditor" label="Message content" read-only="{{locked}}" value="{{text}}" on-change="{{setText}}" hint-size="100%,100%"></dc-import></div>
+<sc-if value="{{canAct}}" hint-placeholder-val="{{ true }}"><footer style="flex: none; padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line)"><sc-if value="{{second}}" hint-placeholder-val="{{ true }}"><button onClick="{{doSecond}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">{{second}}</button></sc-if><button onClick="{{doMain}}" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">{{mainLabel}}</button></footer></sc-if>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":800}}'>
+const J = (o) => JSON.stringify(o, null, 2);
+const pos = (id, t, lat, lng, min) => ({ id, t, d: 'in', b: J({ type: 'position', order: 1042, lat, lng, minutes: min }) });
+const C = [
+  { id: 1, path: '/v1/deliveries/live', kind: 'WebSocket', open: true, m: [
+    { id: 1, t: '15:12:33', d: 'out', b: J({ type: 'subscribe', order: 1042 }) }, { id: 2, t: '15:12:33', d: 'in', b: J({ type: 'subscribed', order: 1042 }) }, pos(3, '15:12:36', 39.7817, -89.6501, 14), pos(4, '15:12:41', 39.7805, -89.6483, 13),
+    { id: 5, t: '15:12:44', d: 'in', sim: true, b: J({ type: 'delay', order: 1042, minutes: 25, reason: 'rain' }) }, pos(6, '15:12:46', 39.7790, -89.6464, 12), { id: 7, t: '15:12:48', d: 'out', b: J({ type: 'ping' }) }, { id: 8, t: '15:12:48', d: 'in', b: J({ type: 'pong' }) },
+    { id: 9, t: '15:12:51', d: 'in', held: true, b: J({ type: 'delivered', order: 1042, received_by: 'Front desk' }) }] },
+  { id: 2, path: '/v1/chat/1042', kind: 'WebSocket', open: true, m: [{ id: 1, t: '15:11:20', d: 'in', b: J({ from: 'courier', text: 'On my way' }) }, { id: 2, t: '15:11:32', d: 'out', b: J({ from: 'customer', text: 'You can leave it at the front desk' }) }] },
+  { id: 3, path: '/v1/orders/1042/events', kind: 'SSE', open: false, m: [{ id: 1, t: '15:10:59', d: 'in', b: J({ event: 'preparing' }) }, { id: 2, t: '15:11:47', d: 'in', b: J({ event: 'on_the_way' }) }] }
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { c: C, ci: 1, mi: 9, hold: true, comp: false, dest: 'in', every: 'Only once', draft: J({ type: 'canceled', order: 1042 }) }; }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o), c = s.c.find((x) => x.id === s.ci), m = c.m.find((x) => x.id === s.mi) || c.m[c.m.length - 1];
+    const upC = (o, more) => set({ c: s.c.map((x) => (x === c ? { ...x, ...o } : x)), ...more }), upM = (o) => upC({ m: c.m.map((x) => (x === m ? { ...x, ...o } : x)) });
+    const send = (d, b, extra) => { const id = Math.max(0, ...c.m.map((x) => x.id)) + 1; upC({ m: [...c.m, { id, t: new Date().toLocaleTimeString('en-GB'), d, b, sim: true, ...extra }] }, { mi: id, comp: false }); };
+    const one = (b) => { try { return JSON.stringify(JSON.parse(b)); } catch (e) { return b.replace(/\s+/g, ' '); } };
+    const sse = c.kind === 'SSE', dest = sse ? 'in' : s.dest, act = s.comp ? 'comp' : m.held ? 'held' : 'done';
+    return {
+      theme: this.props.theme ?? 'light', hold: s.hold, setHold: () => set({ hold: !s.hold }),
+      drop: () => upC({ open: !c.open }), dropLabel: c.open ? 'Drop connection' : 'Reopen connection', compose: () => set({ comp: true }),
+      conns: s.c.map((x) => ({ path: x.path, on: x === c ? 'true' : 'false', bg: x === c ? 'var(--sel)' : 'transparent', c: 'var(--mut)', info: x.kind + ', ' + (x.open ? 'open' : 'closed') + ', ' + x.m.length + ' messages', pick: () => set({ ci: x.id, mi: 0, comp: false }) })),
+      msgs: c.m.map((x) => ({ t: x.t, dir: x.d === 'in' ? 'To the app' : 'From the app', rot: x.d === 'in' ? 'none' : 'rotate(180deg)', c: x.d === 'in' ? 'var(--text)' : 'var(--blue)', one: one(x.b), size: new Blob([one(x.b)]).size + ' B', tag: x.held ? 'Held' : x.sim ? 'Simulated' : '', on: !s.comp && x === m ? 'true' : 'false', bg: !s.comp && x === m ? 'var(--sel)' : 'transparent', pick: () => set({ mi: x.id, comp: false }) })),
+      count: c.m.length + ' messages', state: c.open ? (s.hold ? 'New server messages are held' : 'Messages pass straight through') : 'Connection closed',
+      composing: s.comp, dests: (sse ? [['in', 'To the app']] : [['in', 'To the app'], ['out', 'To the server']]).map(([id, n]) => ({ n, on: dest === id ? 'true' : 'false', bg: dest === id ? 'var(--ctl)' : 'transparent', w: dest === id ? 600 : 400, pick: () => set({ dest: id }) })),
+      every: s.every, setEvery: (e) => set({ every: e.target.value }),
+      title: s.comp ? 'New message' : m.held ? 'Held message' : m.sim ? 'Simulated message' : 'Message', desc: s.comp ? 'The app cannot tell it apart from a real message.' : m.held ? 'The app has not received it yet. Edit it if you like, then release it.' : (m.d === 'in' ? 'Delivered to the app at ' : 'Sent by the app at ') + m.t,
+      locked: act === 'done', text: s.comp ? s.draft : m.b, setText: (e) => (s.comp ? set({ draft: e.target.value }) : upM({ b: e.target.value })),
+      canAct: c.open, mainLabel: act === 'comp' ? 'Send' : act === 'held' ? 'Release to the app' : 'Resend', second: act === 'comp' ? 'Cancel' : act === 'held' ? 'Discard' : 'Edit a copy',
+      doMain: () => (act === 'comp' ? send(dest, s.draft) : act === 'held' ? upM({ held: false }) : send(m.d, m.b)),
+      doSecond: () => (act === 'comp' ? set({ comp: false }) : act === 'held' ? upC({ m: c.m.filter((x) => x !== m) }) : set({ comp: true, draft: m.b, dest: m.d }))
+    };
+  }
+}
+</script>
+</body>
+</html>

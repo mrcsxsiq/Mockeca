@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Devices</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.dv{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b;color-scheme:light}
+.dv.dark{--win:#1e1f22;--bar:#2a2b2f;--line:#3b3c42;--text:#f1f1f3;--mut:#b2b3ba;--ctl:#393a40;--ctlb:#505159;--blue:#2f6fe0;--sel:#2a3b59;--ora:#ffb070;--orab:#46301d;--dot:#ff9838;--red:#ff9188;--jk:#8fbcff;--js:#9ddbab;--jn:#cfa8ff;--jb:#ff9ec4;color-scheme:dark}
+.dv button,.dv input,.dv select,.dv textarea{font:inherit;color:inherit}
+.dv :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.log{border-collapse:separate;border-spacing:0;overflow:clip}
+.log td,.log th{padding:0 8px;height:30px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log th{position:sticky;top:0;height:27px;background:var(--win);border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--mut)}
+.log td:first-child,.log th:first-child{padding-left:16px}
+.log tbody tr{cursor:default}
+.log tbody tr:hover td{background:var(--bar)}
+.log tbody tr[aria-selected=true] td{background:var(--sel)}
+.mi:hover{background:var(--blue)!important;color:#fff!important}
+.mi:hover span{color:#fff!important}
+.opt:hover{background:var(--bar)}
+a{color:#0a64d8}a:hover{color:#084da6}
+</style>
+</helmet>
+<div class="dv {{theme}}" style="width: 100%; height: 100vh; min-width: 1160px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<header style="flex: none; height: 52px; box-sizing: border-box; padding: 0 16px 0 20px; display: flex; align-items: center; gap: 8px; background: var(--bar); border-bottom: 1px solid var(--line)">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 14px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div>
+<div style="margin-right: auto"><h1 style="margin: 0; font-size: 13px; font-weight: 600">Devices</h1><div style="font-size: 11px; color: var(--mut)">Each device can have its own scenario and network</div></div>
+<a href="Connect.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Connect device</a>
+</header>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="position: relative; flex: none; width: 208px"><dc-import name="Sidebar" active="devices" hint-size="208px,100%"></dc-import></div>
+<main style="flex: 1; min-width: 0; overflow: auto">
+<table class="log" aria-label="Connected devices" style="width: 100%; table-layout: fixed">
+<thead><tr><th scope="col" style="width: 25%">Device</th><th scope="col" style="width: 17%">HTTPS</th><th scope="col" style="width: 24%">Scenario</th><th scope="col" style="width: 20%">Network</th><th scope="col" style="width: 14%">Requests</th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<tr aria-selected="{{r.sel}}" onClick="{{r.pick}}">
+<td style="height: 54px"><button onClick="{{r.pick}}" style="display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left"><b style="display: block; font-weight: 600">{{r.name}}</b><span style="font-size: 12px; color: var(--mut)">{{r.kind}}</span></button></td>
+<td style="height: 54px; color: {{r.c}}; font-weight: 500">{{r.https}}</td>
+<td style="height: 54px"><select aria-label="Scenario for {{r.name}}" value="{{r.scn}}" onChange="{{r.setScn}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 100%; padding: 0 5px; border-color: {{r.line}}; background: {{r.fill}}; color: {{r.fg}}"><option value="">Follows the project</option><option>New user</option><option>Payment declined</option><option>Session expired</option><option>Everything down</option></select></td>
+<td style="height: 54px"><select aria-label="Network for {{r.name}}" value="{{r.net}}" onChange="{{r.setNet}}" style="height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); width: 100%; padding: 0 5px"><option>Normal</option><option>4G</option><option>3G</option><option>Unstable</option><option>Offline</option></select></td>
+<td style="height: 54px; color: var(--mut); font-variant-numeric: tabular-nums">{{r.n}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{none}}" hint-placeholder-val="{{ false }}"><p style="margin: 120px 0; text-align: center; color: var(--mut)">No devices connected.</p></sc-if>
+</main>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+<aside aria-label="Device details" style="flex: none; width: clamp(340px, 27vw, 392px); box-sizing: border-box; overflow: auto; padding: 18px 20px; border-left: 1px solid var(--line)">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">{{d.name}}</h2>
+<p style="margin: 2px 0 0; color: var(--mut)">{{d.ip}}, {{d.app}}</p>
+<h3 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); margin: 20px 0 8px">Connection</h3>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px">
+<sc-for list="{{checks}}" as="k" hint-placeholder-count="4"><li style="display: flex; gap: 10px"><sc-if value="{{k.ok}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="var(--blue)" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 1px"><path d="M2.500 8l3.500 3.500 6.500-7.500"></path></svg></sc-if><sc-if value="{{k.no}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="var(--red)" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 1px"><path d="M3.500 3.500l8 8M11.500 3.500l-8 8"></path></svg></sc-if><span>{{k.t}}</span></li></sc-for>
+</ul>
+<sc-if value="{{bad}}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 16px; padding: 14px; border-radius: 10px; background: var(--orab)">
+<b style="font-weight: 600; color: var(--ora)">The app does not trust the certificate</b>
+<p style="margin: 4px 0 0">On Android, the app only accepts user certificates if the debug build allows it. Put this in network_security_config:</p>
+<pre tabindex="0" style="margin: 10px 0 12px; padding: 10px 12px; overflow: auto; border-radius: 7px; background: var(--win); font: 11.5px/1.55 ui-monospace, 'SF Mono', Menlo, monospace">{{xml}}</pre>
+<button onClick="{{retry}}" style="height: 28px; box-sizing: border-box; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">Test again</button>
+</div>
+</sc-if>
+<h3 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); margin: 22px 0 8px">Capture</h3>
+<label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{d.cap}}" onChange="{{setCap}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Capture from this device</label>
+<label style="display: flex; align-items: center; gap: 8px; margin-top: 9px"><input type="checkbox" checked="{{d.only}}" onChange="{{setOnly}}" style="flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue)">Only project hosts</label>
+<div style="margin-top: 22px; display: flex; gap: 8px"><a href="Main.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center">View in traffic</a><button onClick="{{forget}}" style="height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); color: var(--text); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; color: var(--red)">Forget</button></div>
+</aside>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":800}}'>
+const D = [
+  { id: 1, name: 'iPhone 15', kind: 'iOS, Wi-Fi', ip: '192.168.0.31', app: 'Corner Market 3.2', ok: true, n: 9, scn: '', net: 'Normal', cap: true, only: true, last: '15:12:48' },
+  { id: 2, name: 'Pixel 8', kind: 'Android, Wi-Fi', ip: '192.168.0.44', app: 'Corner Market 3.2 debug', ok: true, n: 3, scn: 'New user', net: '3G', cap: true, only: true, last: '15:12:40' },
+  { id: 3, name: 'iOS Simulator', kind: 'On this Mac', ip: '127.0.0.1', app: 'Corner Market 3.3 debug', ok: true, n: 3, scn: '', net: 'Normal', cap: true, only: false, last: '15:12:31' },
+  { id: 4, name: 'Galaxy A54', kind: 'Android, Wi-Fi', ip: '192.168.0.52', app: 'Corner Market 3.2', ok: false, n: 0, scn: '', net: 'Normal', cap: true, only: true, last: '' }
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { d: D, id: 4 }; }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o), d = s.d.find((x) => x.id === s.id) || s.d[0];
+    const up = (id, o) => set({ d: s.d.map((x) => (x.id === id ? { ...x, ...o } : x)) });
+    return {
+      theme: this.props.theme ?? 'light', none: !s.d.length, has: !!d,
+      rows: s.d.map((x) => ({ ...x, sel: x === d ? 'true' : 'false', pick: () => set({ id: x.id }), https: !x.cap ? 'Capture paused' : x.ok ? 'Reading' : 'Not trusted', c: !x.cap ? 'var(--mut)' : x.ok ? 'var(--text)' : 'var(--red)', fill: x.scn ? 'var(--orab)' : 'var(--ctl)', fg: x.scn ? 'var(--ora)' : 'var(--text)', line: x.scn ? 'transparent' : 'var(--ctlb)', setScn: (e) => up(x.id, { scn: e.target.value }), setNet: (e) => up(x.id, { net: e.target.value }) })),
+      d: d || {}, bad: !!d && !d.ok, retry: () => up(d.id, { ok: true, n: 1, last: 'now' }), setCap: () => up(d.id, { cap: !d.cap }), setOnly: () => up(d.id, { only: !d.only }), forget: () => set({ d: s.d.filter((x) => x !== d) }),
+      checks: !d ? [] : [[true, 'Reaches the Mac over the network'], [true, 'Using the proxy on port 9090'], [d.ok, d.ok ? 'Certificate trusted' : 'Certificate installed, but rejected by the app'], [!!d.last, d.last ? 'Last request: ' + d.last : 'No HTTPS request read']].map(([ok, t]) => ({ t, ok, no: !ok })),
+      xml: '<debug-overrides>\n  <trust-anchors>\n    <certificates src="user" />\n    <certificates src="system" />\n  </trust-anchors>\n</debug-overrides>'
+    };
+  }
+}
+</script>
+</body>
+</html>

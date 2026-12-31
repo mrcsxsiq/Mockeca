@@ -1,0 +1,33 @@
+# Mockeca
+
+Native macOS app that inspects the HTTP traffic of mobile apps and mocks it at the same time, with breakpoints. Rust engine, SwiftUI shell.
+
+**Current state:** design only. There is no code yet. The screens in `design/` are clickable prototypes with fake data; nothing in them captures real traffic.
+
+## Read in this order
+
+1. `docs/SPEC.md`: behaviour, architecture, file format, known traps. This is the source of truth for behaviour.
+2. `docs/SCREENS.md`: every screen, its image and its prototype source.
+3. `docs/PLAN.md`: build order with acceptance criteria. Work one milestone at a time.
+
+When the spec and a screen disagree about behaviour, the spec wins. For layout, spacing and color, the screen wins. If neither answers it, ask instead of guessing.
+
+## Rules
+
+- **This repository is public.** Never commit secrets, keys, private links, personal data, or names of other products that are not needed to describe interoperability.
+- Everything in the repository is in English: code, comments, commits, issues, documentation and user-facing text.
+- User-facing text goes through a String Catalog. The app ships in English only for now.
+- The engine (`crates/mockeca-core`) never depends on UI code. The app and the CLI are both thin clients of the same engine.
+- Use native macOS controls and behaviour (menus, shortcuts, focus, VoiceOver, dark mode). Do not embed a web view and do not port the prototypes' HTML.
+- Never write a captured secret to disk in clear text: mask first, save after (SPEC section 9).
+- Never leave the system proxy on after the app stops, including after a crash.
+- A JSON body that the user did not edit must be delivered byte for byte. Never round-trip it through a parser.
+- Every rule of the resolution order (SPEC section 3) needs a test in the engine, without UI.
+- Ask before adding a dependency that brings a browser engine, a runtime or telemetry. No copyleft dependencies.
+- One issue per pull request. Commit messages follow Conventional Commits.
+- A change to the interface also updates `design/`.
+- Target: macOS 15 or later, Apple Silicon. Bundle identifier: `app.mockeca`.
+
+## Not decided yet: ask the maintainer
+
+The signing team for release builds. Do not invent it.

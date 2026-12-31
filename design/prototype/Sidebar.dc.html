@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidebar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+:root{--win:#fff;--bar:#f5f5f7;--line:#e2e2e6;--text:#1d1d1f;--mut:#5f5f65;--ctl:#fff;--ctlb:#cfcfd5;--blue:#0a64d8;--sel:#dfeafc;--ora:#a84600;--orab:#ffeedd;--dot:#e8730c;--red:#c0241b}
+.sbar input,.sbar select{font:inherit;color:inherit}
+.sbar .ni:hover{box-shadow:inset 0 0 0 99px rgba(125,125,135,.1)}
+.sbar :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+</style>
+</helmet>
+<nav class="sbar" aria-label="Project" style="position: absolute; inset: 0; box-sizing: border-box; padding: 12px 10px 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; background: var(--bar); border-right: 1px solid var(--line); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<a href="Projects.dc.html" title="Switch project" style="flex: none; display: flex; align-items: center; height: 34px; padding: 0 10px; margin-bottom: 8px; border: 1px solid var(--ctlb); border-radius: 8px; background: var(--ctl); color: var(--text); text-decoration: none; font-weight: 600"><span style="flex: 1">Corner Market</span><svg aria-hidden="true" width="10" height="14" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5l3-3 3 3M2 9l3 3 3-3"></path></svg></a>
+<a class="ni" href="Main.dc.html" aria-current="{{cur.traffic}}" style="display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--text); text-decoration: none; background: {{bg.traffic}}; font-weight: {{w.traffic}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3"></path></svg><span style="flex: 1; white-space: nowrap">Traffic</span><span style="font-size: 12px; font-weight: 400; color: var(--mut)">live</span></a>
+<a class="ni" href="LiveMessages.dc.html" aria-current="{{cur.live}}" style="display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--text); text-decoration: none; background: {{bg.live}}; font-weight: {{w.live}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.500 8h2.500l2-5 3.500 10 2-5h3"></path></svg><span style="flex: 1; white-space: nowrap">Live messages</span><span style="font-size: 12px; font-weight: 400; color: var(--mut)">{{n.live}}</span></a>
+<a class="ni" href="Endpoints.dc.html" aria-current="{{cur.endpoints}}" style="display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--text); text-decoration: none; background: {{bg.endpoints}}; font-weight: {{w.endpoints}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2h8v12l-4-3-4 3z"></path></svg><span style="flex: 1; white-space: nowrap">Saved endpoints</span><span style="font-size: 12px; font-weight: 400; color: var(--mut)">{{n.endpoints}}</span></a>
+<a class="ni" href="Rules.dc.html" aria-current="{{cur.rules}}" style="display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--text); text-decoration: none; background: {{bg.rules}}; font-weight: {{w.rules}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12.500h2.500c4 0 3-8 7-8H14M11.500 2L14 4.500 11.500 7M9 12.500h5"></path></svg><span style="flex: 1; white-space: nowrap">Rules</span><span style="font-size: 12px; font-weight: 400; color: var(--mut)">{{n.rules}}</span></a>
+<a class="ni" href="Scenarios.dc.html" aria-current="{{cur.scenarios}}" style="display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--text); text-decoration: none; background: {{bg.scenarios}}; font-weight: {{w.scenarios}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l6 3-6 3-6-3zM2 8l6 3 6-3M2 11l6 3 6-3"></path></svg><span style="flex: 1; white-space: nowrap">Scenarios</span><span style="font-size: 12px; font-weight: 400; color: var(--mut)">{{n.scenarios}}</span></a>
+<a class="ni" href="Devices.dc.html" aria-current="{{cur.devices}}" style="display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--text); text-decoration: none; background: {{bg.devices}}; font-weight: {{w.devices}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="1.500" width="8" height="13" rx="2"></rect><path d="M7 12.300h2"></path></svg><span style="flex: 1; white-space: nowrap">Devices</span><span style="font-size: 12px; font-weight: 400; color: var(--mut)">{{n.devices}}</span></a>
+<a class="ni" href="Log.dc.html" aria-current="{{cur.log}}" style="display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--text); text-decoration: none; background: {{bg.log}}; font-weight: {{w.log}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.500" width="12" height="11" rx="2"></rect><path d="M4.500 6l2 2-2 2M8.500 10.500h3"></path></svg><span style="flex: 1; white-space: nowrap">Log</span><span style="font-size: 12px; font-weight: 400; color: var(--red)">{{n.log}}</span></a>
+<a class="ni" href="Settings.dc.html" aria-current="{{cur.settings}}" style="display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--text); text-decoration: none; background: {{bg.settings}}; font-weight: {{w.settings}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.500h6M12 4.500h2M2 11.500h2M8 11.500h6"></path><circle cx="10" cy="4.500" r="1.800"></circle><circle cx="6" cy="11.500" r="1.800"></circle></svg><span style="flex: 1; white-space: nowrap">Settings</span><span style="font-size: 12px; font-weight: 400; color: var(--mut)"></span></a>
+<div style="flex: none; margin-top: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 7px; border-top: 1px solid var(--line)">
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Unmatched requests<select value="{{policy}}" onChange="{{setPolicy}}" style="width: 100%; height: 28px; box-sizing: border-box; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); padding: 0 4px; font-weight: 400"><option value="pass">Pass through</option><option value="err">Return error</option><option value="drop">Drop connection</option><option value="ask">Stop at breakpoint</option></select></label>
+<sc-if value="{{isErr}}" hint-placeholder-val="{{ false }}"><label style="display: flex; align-items: center; justify-content: space-between">Error status<input inputmode="numeric" maxlength="3" value="{{errSt}}" onChange="{{setErrSt}}" style="width: 56px; height: 28px; box-sizing: border-box; border: 1px solid var(--ctlb); border-radius: 7px; background: var(--ctl); padding: 0 8px; font-weight: 600"></label></sc-if>
+<span style="font-size: 11px; color: var(--mut)">{{policyText}}</span>
+</div>
+<label style="flex: none; padding: 10px 10px 12px; display: flex; gap: 8px; border-top: 1px solid var(--line)"><input type="checkbox" checked="{{auto}}" onChange="{{toggleAuto}}" style="flex: none; width: 14px; height: 14px; margin: 2px 0 0; accent-color: var(--blue)"><span style="text-wrap: balance">Save everything that passes<span style="display: block; font-size: 11px; color: var(--mut)">{{autoText}}</span></span></label>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["traffic","live","endpoints","rules","scenarios","devices","log","settings"],"default":"traffic"},"empty":{"editor":null},"saved":{"editor":null},"policy":{"editor":null},"errSt":{"editor":null},"auto":{"editor":null},"onPolicy":{"editor":null},"onErrSt":{"editor":null},"onAuto":{"editor":null},"$preview":{"width":208,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { policy: 'pass', errSt: '501', auto: false }; }
+  renderVals() {
+    const s = this.state, p = this.props, a = p.active || 'traffic', ks = ['traffic', 'live', 'endpoints', 'rules', 'scenarios', 'devices', 'log', 'settings'];
+    const policy = p.policy || s.policy, errSt = p.errSt ?? s.errSt, auto = p.auto ?? s.auto, z = !!p.empty;
+    const each = (f) => Object.fromEntries(ks.map((k) => [k, f(k === a)]));
+    return {
+      cur: each((on) => (on ? 'page' : 'false')), bg: each((on) => (on ? 'var(--sel)' : 'transparent')), w: each((on) => (on ? 600 : 400)),
+      n: { endpoints: z ? 0 : p.saved ?? 9, rules: z ? 0 : 6, scenarios: z ? 0 : 5, devices: z ? 0 : 4, live: z ? '' : 3, log: z ? '' : '1 error' },
+      policy, setPolicy: (e) => (p.onPolicy ? p.onPolicy(e) : this.setState({ policy: e.target.value })), isErr: policy === 'err',
+      errSt, setErrSt: (e) => (p.onErrSt ? p.onErrSt(e) : this.setState({ errSt: e.target.value.replace(/\D/g, '') })),
+      policyText: { pass: 'Goes to the real server, unchanged.', err: 'Nothing reaches the server. The app gets the error.', drop: 'The app gets a network error.', ask: 'Opens the popup and waits for you to continue.' }[policy],
+      auto, toggleAuto: () => (p.onAuto ? p.onAuto() : this.setState({ auto: !s.auto })), autoText: auto ? 'New requests go to the project' : 'Only what you save'
+    };
+  }
+}
+</script>
+</body>
+</html>
