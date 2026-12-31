@@ -1,0 +1,44 @@
+# The Xcode project is generated from this file with XcodeGen and is not committed.
+name: Mockeca
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+settings:
+  base:
+    ARCHS: arm64
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Mockeca:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mockeca
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        ENABLE_HARDENED_RUNTIME: true
+  MockecaTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests]
+    dependencies:
+      - target: Mockeca
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mockeca.tests
+        GENERATE_INFOPLIST_FILE: true
+schemes:
+  Mockeca:
+    build:
+      targets:
+        Mockeca: all
+        MockecaTests: [test]
+    test:
+      targets: [MockecaTests]

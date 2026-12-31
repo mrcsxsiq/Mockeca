@@ -1,0 +1,7 @@
+// Without local settings the app is signed to run on this Mac only.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+// Personal signing settings go in Signing.local.xcconfig, which Git ignores.
+#include? "Signing.local.xcconfig"

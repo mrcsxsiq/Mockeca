@@ -2,7 +2,7 @@
 
 A native macOS app that shows the HTTP traffic of your mobile app and mocks it, in the same window.
 
-> **Status: design stage.** There is nothing to download or run yet. The images below are prototypes with invented data.
+> **Status: early development.** There is nothing to download yet. The images below are prototypes with invented data.
 
 ![Traffic list with the inspector open](design/screens/02-main-window.png)
 
@@ -17,6 +17,25 @@ Going from "I see this response" to "next time return this edited version" takes
 ![A request held at a breakpoint](design/screens/08-breakpoint-in-main-window.png)
 
 It is built with a Rust engine and a SwiftUI interface, for macOS 15 or later on Apple Silicon.
+
+## Build
+
+On a Mac with Apple Silicon, Xcode 26 or later and [Homebrew](https://brew.sh):
+
+```sh
+brew install rust xcodegen
+make build
+```
+
+`make test` runs the engine and app tests, and `make run` opens the app. The Xcode project is generated from `apps/macos/project.yml` and is not committed.
+
+The app is signed to run on your own Mac. To sign it with a team, create `apps/macos/Config/Signing.local.xcconfig`, which Git ignores:
+
+```
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+```
 
 ## Documents
 

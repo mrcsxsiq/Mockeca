@@ -1,0 +1,15 @@
+[package]
+name = "mockeca-cli"
+description = "The mockeca command"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mockeca"
+path = "src/main.rs"
+
+[dependencies]
+mockeca-core.workspace = true
