@@ -1,7 +1,6 @@
 import Foundation
-import Testing
-
 @testable import Mockeca
+import Testing
 
 struct BundleTests {
     @Test func appKeepsItsBundleIdentifier() {
