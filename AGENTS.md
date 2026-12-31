@@ -2,7 +2,7 @@
 
 Native macOS app that inspects the HTTP traffic of mobile apps and mocks it at the same time, with breakpoints. Rust engine, SwiftUI shell.
 
-**Current state:** design only. There is no code yet. The screens in `design/` are clickable prototypes with fake data; nothing in them captures real traffic.
+**Current state:** workspace skeleton. `make build` builds the engine crates, the CLI and an empty app; `make test` runs their tests. The screens in `design/` are clickable prototypes with fake data; nothing in them captures real traffic.
 
 ## Read in this order
 
