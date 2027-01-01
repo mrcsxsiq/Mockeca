@@ -87,7 +87,7 @@ struct JSONTextViewTests {
     }
 
     @Test func aValueIsInsertedWithQuotesOnlyOutsideAString() throws {
-        let uuid = try #require(DynamicValue.all.first { $0.token == "uuid" })
+        let uuid = try #require(DynamicValue.all.first { $0.name == "uuid" })
         let view = view(#"{"a": , "b": "id "}"#)
         let controller = JSONTextController()
         controller.view = view
@@ -103,7 +103,7 @@ struct JSONTextViewTests {
 
     @Test func theEngineFillsInEveryValueThatIsOffered() {
         for value in DynamicValue.all {
-            #expect(!jsonPreview(text: "\"\(value.placeholder)\"").contains("{{"), "\(value.token)")
+            #expect(!jsonPreview(text: "\"\(value.placeholder)\"").contains("{{"), "\(value.name)")
         }
     }
 }
