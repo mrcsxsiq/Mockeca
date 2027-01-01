@@ -62,7 +62,7 @@ jobs:
         if: matrix.language == 'swift'
         run: |
           xcodebuild -project apps/macos/Mockeca.xcodeproj -scheme Mockeca \
-            -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO -quiet build
+            -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO -quiet build
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
