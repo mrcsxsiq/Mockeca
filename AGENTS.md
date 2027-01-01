@@ -25,7 +25,7 @@ When the spec and a screen disagree about behaviour, the spec wins. For layout, 
 - A JSON body that the user did not edit must be delivered byte for byte. Never round-trip it through a parser.
 - Every rule of the resolution order (SPEC section 3) needs a test in the engine, without UI.
 - Ask before adding a dependency that brings a browser engine, a runtime or telemetry. No copyleft dependencies, except MPL-2.0; `cargo-deny` rejects GPL, LGPL and AGPL.
-- One issue per pull request. Commit messages follow Conventional Commits.
+- One issue per pull request. Commit messages follow Conventional Commits. CI checks pull requests against these rules (`Dangerfile`, rules in `scripts/pr_rules.rb`).
 - A change to the interface also updates `design/`.
 - Target: macOS 15 or later, Apple Silicon. Bundle identifier: `app.mockeca`.
 

@@ -1,4 +1,5 @@
-# GitHub-hosted image that actionlint does not know yet.
+# GitHub-hosted images that actionlint does not know yet.
 self-hosted-runner:
   labels:
     - xcode-27
+    - ubuntu-26.04
