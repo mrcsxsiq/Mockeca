@@ -1,21 +1,19 @@
-import AppKit
 @testable import Mockeca
-import SwiftUI
 import Testing
 
 /// What the popup of a held request sends back.
 @MainActor
 struct PopupTests {
-    private static let order = #"{"order": 1042, "amount": 58.90}"#
+    static let order = #"{"order": 1042, "amount": 58.90}"#
 
-    private final class Sent {
+    final class Sent {
         var log: [String] = []
         var changes: RequestChanges?
         var edits: ResponseChanges?
         var answers: [HeldAnswer] = []
     }
 
-    private let held = HeldRequest(
+    let held = HeldRequest(
         id: 7,
         method: "POST",
         host: "api.example.com",
@@ -23,9 +21,9 @@ struct PopupTests {
         since: .now
     )
 
-    private static let approved = #"{"status": "approved"}"#
+    static let approved = #"{"status": "approved"}"#
 
-    private var waiting: AnswerDetails {
+    var waiting: AnswerDetails {
         let headers = [
             NameValue(name: "content-type", value: "application/json"),
             NameValue(name: "x-mockeca", value: "Server %C3%A9rror"),
@@ -34,7 +32,7 @@ struct PopupTests {
         return AnswerDetails(status: 200, message: MessageDetails(headers: headers, body: body, size: 22))
     }
 
-    private func details(body: BodyText = .text(text: order)) -> ExchangeDetails {
+    func details(body: BodyText = .text(text: order)) -> ExchangeDetails {
         ExchangeDetails(
             request: MessageDetails(
                 headers: [NameValue(name: "content-type", value: "application/json")],
@@ -52,7 +50,7 @@ struct PopupTests {
         )
     }
 
-    private var declined: MockDetails {
+    var declined: MockDetails {
         MockDetails(
             id: "declined",
             status: 402,
@@ -64,7 +62,7 @@ struct PopupTests {
         )
     }
 
-    private var next: NextTime {
+    var next: NextTime {
         NextTime(
             endpoint: "post-payments",
             answer: .mock(id: "declined"),
@@ -75,7 +73,7 @@ struct PopupTests {
         )
     }
 
-    private func actions(_ sent: Sent, body: BodyText = .text(text: order)) -> PopupActions {
+    func actions(_ sent: Sent, body: BodyText = .text(text: order)) -> PopupActions {
         let details = details(body: body)
         let next = next
         let declined = declined
@@ -91,6 +89,7 @@ struct PopupTests {
             abort: { sent.log.append("abort") },
             saveMock: { name, status, _, _ in sent.log.append("save \(name) \(status)") },
             removeBreakpoint: { sent.log.append("remove") },
+            resumeOthers: { sent.log.append("others") },
             dismiss: { sent.log.append("dismiss") }
         )
     }
@@ -193,6 +192,39 @@ struct PopupTests {
         #expect(model.response?.body.isEmpty == false)
     }
 
+    @Test func continueAllSendsThisOneAsItIsOnScreenAndTheOthersAsTheyAre() async {
+        let sent = Sent()
+        let model = await model(sent)
+        model.request?.method = "PUT"
+        model.continueAll()
+        #expect(sent.changes?.method == "PUT")
+        #expect(sent.log == ["others"])
+    }
+
+    @Test func theQueueCountsOnlyThoseTheAppStillWaitsFor() {
+        let traffic = TrafficModel()
+        for id in UInt64(1) ... 3 {
+            traffic.apply([
+                .request(
+                    id: id,
+                    method: "GET",
+                    scheme: "https",
+                    host: "api.example.com",
+                    port: nil,
+                    target: "/v1/\(id)",
+                    via: 9090,
+                    at: .now
+                ),
+                .held(id: id, atResponse: false, removable: true),
+            ])
+        }
+        traffic.apply([.gaveUp(id: 3)])
+
+        // Oldest first.
+        #expect(traffic.held.map(\.id) == [1, 2, 3])
+        #expect(traffic.waiting(besides: 1).map(\.id) == [2])
+    }
+
     private func answerModel(_ sent: Sent) async -> PopupModel {
         var held = held
         held.atResponse = true
@@ -223,48 +255,5 @@ struct PopupTests {
         #expect(model.edited)
         await model.send()
         #expect(sent.edits == ResponseChanges(status: 409, headers: nil, body: nil))
-    }
-
-    private func texts(in view: NSView) -> [String] {
-        let own = (view as? NSTextView)?.string ?? (view as? NSTextField)?.stringValue
-        return [own].compactMap(\.self) + view.subviews.flatMap { texts(in: $0) }
-    }
-
-    private func shown(_ held: HeldRequest, until text: String) async throws -> [String] {
-        let popup = BreakpointPopup(
-            held: held,
-            device: "iPhone 15",
-            waiting: 2,
-            actions: actions(Sent()),
-            stopsAtResponse: false
-        )
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 740, height: 580),
-            styleMask: .titled,
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: popup)
-        window.orderFront(nil)
-        defer { window.orderOut(nil) }
-        let content = try #require(window.contentView)
-        for _ in 0 ..< 500 where !texts(in: content).contains(text) {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        return texts(in: content)
-    }
-
-    @Test func thePopupShowsTheRequestThatIsHeld() async throws {
-        let texts = try await shown(held, until: Self.order)
-        #expect(texts.contains(Self.order))
-        #expect(texts.contains("/v1/payments?retry=1"))
-    }
-
-    @Test func thePopupShowsTheAnswerThatIsHeld() async throws {
-        var held = held
-        held.atResponse = true
-        let texts = try await shown(held, until: Self.approved)
-        #expect(texts.contains(Self.approved))
     }
 }

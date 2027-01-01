@@ -203,6 +203,11 @@ struct BreakpointPopup: View {
                 Toggle("Remove this breakpoint", isOn: $model.removeBreakpoint)
             }
             Spacer()
+            if waiting > 0, !gaveUp, model.response == nil {
+                Button("Continue all (\(waiting + 1))") { model.continueAll() }
+                    .disabled(!model.canSend)
+                    .help("Let every request that waits go on")
+            }
             Button {
                 if gaveUp {
                     actions.dismiss()

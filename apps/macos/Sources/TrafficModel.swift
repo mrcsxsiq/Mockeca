@@ -173,6 +173,11 @@ final class TrafficModel {
         }
     }
 
+    /// The requests that wait for the user, but for `id`. One the app gave up on waits for nothing.
+    func waiting(besides id: UInt64) -> [HeldRequest] {
+        held.filter { $0.id != id && !$0.gaveUp }
+    }
+
     /// The user decided about a held request, or closed the one the app gave up on.
     func release(_ id: UInt64) {
         guard let index = held.firstIndex(where: { $0.id == id }) else { return }

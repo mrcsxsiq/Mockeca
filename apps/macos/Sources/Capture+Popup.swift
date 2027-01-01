@@ -39,6 +39,7 @@ extension Capture {
                 self.projectWasWritten()
             },
             removeBreakpoint: { self.removeBreakpoint(of: held) },
+            resumeOthers: { self.traffic.waiting(besides: held.id).forEach(self.resume) },
             dismiss: { self.dismiss(held) }
         )
     }

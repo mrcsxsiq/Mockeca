@@ -153,6 +153,9 @@
     "Continue" : {
 
     },
+    "Continue all (%lld)" : {
+
+    },
     "Continue with edits" : {
 
     },
@@ -274,6 +277,9 @@
 
     },
     "JSON of the answer" : {
+
+    },
+    "Let every request that waits go on" : {
 
     },
     "Listening on %@" : {
