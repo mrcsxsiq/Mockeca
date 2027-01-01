@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "method": "GET",
+  "path": "/v1/orders/:id",
+  "respond": { "mode": "fixed", "use": "preparing" },
+  "mocks": [
+    {
+      "id": "preparing",
+      "name": "Being prepared",
+      "body": { "type": "text", "text": "{ \"id\": \"{{path.id}}\", \"status\": \"preparing\", \"checked\": \"{{now}}\" }" }
+    },
+    {
+      "id": "delivered",
+      "name": "Delivered",
+      "body": { "type": "text", "text": "{ \"id\": \"{{path.id}}\", \"status\": \"delivered\" }" }
+    }
+  ]
+}

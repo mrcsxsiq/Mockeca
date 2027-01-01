@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "method": "POST",
+  "path": "/v1/auth/refresh",
+  "respond": {
+    "mode": "sequence",
+    "steps": [
+      {
+        "use": "fresh",
+        "times": 2
+      },
+      {
+        "use": "expired"
+      }
+    ],
+    "end": "restart"
+  },
+  "mocks": [
+    {
+      "id": "fresh",
+      "name": "New token",
+      "status": 200,
+      "body": {
+        "type": "text",
+        "text": "{\n  \"expires_in\": 3600\n}"
+      }
+    },
+    {
+      "id": "expired",
+      "name": "Token expired",
+      "status": 401,
+      "body": {
+        "type": "text",
+        "text": "{\n  \"error\": \"token_expired\"\n}"
+      }
+    }
+  ]
+}

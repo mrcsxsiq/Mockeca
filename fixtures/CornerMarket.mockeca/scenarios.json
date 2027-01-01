@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "Everything down",
+      "choices": {
+        "get-v1-orders-id": "serverError",
+        "post-v1-payments": "serverError",
+        "post-v1-auth-refresh": "serverError",
+        "get-v1-profile": "serverError",
+        "get-v1-products": "noConnection",
+        "get-v1-stores": "noConnection"
+      },
+      "unmatched": {
+        "policy": "error"
+      },
+      "rules": "none"
+    },
+    {
+      "name": "Payment declined",
+      "choices": {
+        "post-v1-payments": {
+          "mock": "declined"
+        },
+        "get-v1-products": {
+          "mock": "list"
+        },
+        "get-v1-orders-id": {
+          "mock": "preparing"
+        }
+      }
+    },
+    {
+      "name": "No price",
+      "choices": {
+        "get-v1-products": {
+          "mock": "list"
+        }
+      },
+      "rules": {
+        "only": "product-without-price"
+      }
+    }
+  ]
+}

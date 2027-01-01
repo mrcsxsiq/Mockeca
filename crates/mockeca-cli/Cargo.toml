@@ -13,4 +13,9 @@ path = "src/main.rs"
 
 [dependencies]
 mockeca-core.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync"] }
+
+[dev-dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"] }

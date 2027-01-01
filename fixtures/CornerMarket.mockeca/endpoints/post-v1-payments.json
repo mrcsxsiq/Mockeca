@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "method": "POST",
+  "path": "/v1/payments",
+  "respond": {
+    "mode": "fixed",
+    "use": "approved"
+  },
+  "mocks": [
+    {
+      "id": "approved",
+      "name": "Card approved",
+      "status": 201,
+      "body": {
+        "type": "text",
+        "text": "{\n  \"id\": \"pay_881\",\n  \"status\": \"approved\"\n}"
+      }
+    },
+    {
+      "id": "declined",
+      "name": "Card declined",
+      "status": 402,
+      "body": {
+        "type": "text",
+        "text": "{\n  \"error\": \"card_declined\",\n  \"message\": \"Try another card.\"\n}"
+      }
+    }
+  ]
+}

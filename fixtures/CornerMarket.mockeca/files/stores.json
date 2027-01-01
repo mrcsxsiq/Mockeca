@@ -1,0 +1,12 @@
+{
+  "stores": [
+    {
+      "id": 1,
+      "name": "Market Square"
+    },
+    {
+      "id": 2,
+      "name": "Harbor Street"
+    }
+  ]
+}

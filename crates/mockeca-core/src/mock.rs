@@ -21,6 +21,7 @@ use crate::{
     dynamic,
     facts::Facts,
     project::{Mock, MockBody, file_path},
+    proxy::NO_MOCK,
 };
 
 /// The header of every answer that is simulated. A real one never has it (SPEC section 3).
@@ -113,8 +114,7 @@ pub fn json(status: u16, body: String) -> Response<Body> {
 
 /// What the unmatched policy "return an error" answers.
 pub fn no_mock(status: u16) -> Response<Body> {
-    let body = r#"{"error":"no_mock","message":"No mock for this endpoint."}"#;
-    marked(json(status, body.to_owned()), "no mock")
+    marked(json(status, NO_MOCK.to_owned()), "no mock")
 }
 
 /// Puts `text` in place of the body of an answer. It goes uncompressed, with its length, and

@@ -38,7 +38,12 @@ pub enum DeviceError {
 /// The file that keeps what takes the changes back, shared by the app and the command line.
 pub fn undo_file() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join("Library/Application Support/Mockeca/undo.json"))
+    let folder = if cfg!(target_os = "macos") {
+        "Library/Application Support/Mockeca"
+    } else {
+        ".local/state/mockeca"
+    };
+    Some(PathBuf::from(home).join(folder).join("undo.json"))
 }
 
 /// What this process changed on the devices of this Mac, to connect them to the proxy.
