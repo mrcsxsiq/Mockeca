@@ -1,0 +1,12 @@
+included:
+  - apps/macos/Sources
+  - apps/macos/Tests
+
+line_length:
+  warning: 120
+  error: 160
+
+# SwiftFormat owns the layout, so these rules would fight it.
+disabled_rules:
+  - opening_brace
+  - trailing_comma

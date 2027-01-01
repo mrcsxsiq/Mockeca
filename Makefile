@@ -1,9 +1,12 @@
+# Prefer the rustup shims, so that rust-toolchain.toml decides the Rust version.
+export PATH := $(HOME)/.cargo/bin:/opt/homebrew/opt/rustup/bin:$(PATH)
+
 APP_PROJECT := apps/macos/Mockeca.xcodeproj
 DERIVED := build/DerivedData
 XCODEBUILD := xcodebuild -project $(APP_PROJECT) -scheme Mockeca \
 	-destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED) -quiet
 
-.PHONY: build test run project clean
+.PHONY: build test run lint format project clean
 
 build: project
 	cargo build --workspace
@@ -15,6 +18,16 @@ test: project
 
 run: build
 	open $(DERIVED)/Build/Products/Debug/Mockeca.app
+
+lint:
+	cargo fmt --all --check
+	cargo clippy --workspace --all-targets -- -D warnings
+	swiftformat --lint --quiet .
+	swiftlint lint --strict --quiet
+
+format:
+	cargo fmt --all
+	swiftformat --quiet .
 
 project:
 	xcodegen generate --quiet --spec apps/macos/project.yml

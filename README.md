@@ -25,11 +25,11 @@ It is built with a Rust engine and a SwiftUI interface, for macOS 15 or later on
 On a Mac with Apple Silicon, Xcode 26 or later and [Homebrew](https://brew.sh):
 
 ```sh
-brew install rust xcodegen
+brew install rustup xcodegen swiftformat swiftlint
 make build
 ```
 
-`make test` runs the engine and app tests, and `make run` opens the app. The Xcode project is generated from `apps/macos/project.yml` and is not committed.
+`make test` runs the engine and app tests, `make run` opens the app, `make lint` checks formatting and lint, and `make format` fixes the formatting. The Rust version is pinned in `rust-toolchain.toml`. The Xcode project is generated from `apps/macos/project.yml` and is not committed.
 
 The app is signed to run on your own Mac. To sign it with a team, create `apps/macos/Config/Signing.local.xcconfig`, which Git ignores:
 
