@@ -184,7 +184,7 @@ mockeca/
   fixtures/           sample project and recorded traffic for tests
 ```
 
-- **Proxy:** `tokio` + `hyper` + `rustls` + `rcgen`. Two crates already cover MITM and WebSocket and are worth a short spike before writing it from zero: `hudsucker` (0.25.0) and `http-mitm-proxy` (0.18.0), versions seen on crates.io on 2026-12-31. Check in the spike: matching a request to its response over HTTP/2, streaming bodies, SSE, tunnelling a host without decrypting it, and holding one request for minutes without blocking others. If a check fails, build on `hyper` directly.
+- **Proxy:** `hudsucker`, on `tokio`, `hyper`, `rustls` and `rcgen`. Why, what was checked and what is ours to write: [decision 0001](decisions/0001-proxy.md).
 - **State lives in Rust.** Swift sends commands and receives events. Batch traffic events (about every 50 ms) so a burst does not flood the main thread. Fetch bodies only when a row is opened.
 - **Breakpoints:** each held request waits on its own one-shot channel. Also watch the client connection, to detect that the app gave up.
 - **Bodies:** keep the original bytes. Decompress gzip, br and zstd only to display. If the user edits, send it uncompressed and correct `Content-Length` and `Content-Encoding`.
