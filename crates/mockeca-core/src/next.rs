@@ -170,6 +170,15 @@ impl Project {
         Ok(id)
     }
 
+    /// Reads `hosts` in this project. Blank ones, and those it already says something about,
+    /// are left as they are.
+    pub fn read_hosts(&mut self, hosts: &[String]) {
+        for host in hosts {
+            let host = host.trim();
+            self.read_host((!host.is_empty()).then_some(host));
+        }
+    }
+
     /// A project that mocks a host reads it, also where no one chose it, as in `mockeca run`.
     /// What the project already says about the host stays.
     fn read_host(&mut self, host: Option<&str>) {

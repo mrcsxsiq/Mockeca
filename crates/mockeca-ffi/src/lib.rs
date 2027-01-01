@@ -202,6 +202,31 @@ pub struct ProjectSummary {
     pub unmatched: UnmatchedPolicy,
 }
 
+/// What the list of projects says of one.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ProjectCard {
+    /// The hosts it reads.
+    pub hosts: Vec<String>,
+    pub endpoints: u32,
+    pub rules: u32,
+}
+
+/// Reads the project in `folder` without opening it. `None` when it is not one that can be read.
+#[uniffi::export]
+pub fn project_card(folder: &str) -> Option<ProjectCard> {
+    let project = Project::load(Path::new(folder)).ok()?;
+    let count = |number: usize| u32::try_from(number).unwrap_or(u32::MAX);
+    let hosts = project.settings.hosts.into_iter();
+    Some(ProjectCard {
+        hosts: hosts
+            .filter(|host| host.action == HostAction::Read)
+            .map(|host| host.pattern)
+            .collect(),
+        endpoints: count(project.endpoints.len()),
+        rules: count(project.rules.len()),
+    })
+}
+
 /// [`mockeca_core::proxy::By`] as the app sees it.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum AnsweredBy {
@@ -393,9 +418,17 @@ impl Engine {
         Ok(())
     }
 
-    /// Makes a project of a folder that is empty or new. One that is a project already stays.
-    pub fn create_project(&self, folder: &str) -> Result<(), EngineError> {
-        Project::create(Path::new(folder)).map_err(failed)
+    /// Makes a project of a folder that is empty or new, which reads `hosts`. One that is a
+    /// project already stays, and reads them too.
+    pub fn create_project(&self, folder: &str, hosts: Vec<String>) -> Result<(), EngineError> {
+        let folder = Path::new(folder);
+        Project::create(folder).map_err(failed)?;
+        if hosts.is_empty() {
+            return Ok(());
+        }
+        let mut project = Project::load(folder).map_err(failed)?;
+        project.read_hosts(&hosts);
+        project.save(folder).map_err(failed)
     }
 
     /// Stops using a project: everything goes to the server again.
@@ -1018,6 +1051,29 @@ mod tests {
 
         assert_eq!(decide(&|id| assert!(engine.abort_request(id))), "");
         assert!(!engine.abort_request(999));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_project_is_made_with_its_hosts_and_listed_without_opening_it() {
+        let folder = std::env::temp_dir().join(format!("mockeca-card-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let path = folder.to_string_lossy().into_owned();
+        assert_eq!(project_card(&path), None);
+
+        let engine = Engine::new().unwrap();
+        let hosts = vec![
+            " api.example.com ".to_owned(),
+            String::new(),
+            "*.example.org".to_owned(),
+        ];
+        engine.create_project(&path, hosts.clone()).unwrap();
+        // Asking again adds nothing twice.
+        engine.create_project(&path, hosts).unwrap();
+
+        let card = project_card(&path).unwrap();
+        assert_eq!(card.hosts, ["api.example.com", "*.example.org"]);
+        assert_eq!((card.endpoints, card.rules), (0, 0));
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
