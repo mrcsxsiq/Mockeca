@@ -5,7 +5,13 @@ import Observation
 struct TrafficRow: Identifiable, Equatable {
     enum Outcome: Equatable {
         case waiting
+        /// Stopped at a breakpoint.
+        case held
+        /// The app closed the connection while the request was held.
+        case gaveUp
         case answered(Int)
+        /// Answered with the JSON the user typed; the server was not called.
+        case mocked(Int)
         case failed(String)
         case notRead
         /// The user asked to read the host; it applies to its next connection.
@@ -18,6 +24,28 @@ struct TrafficRow: Identifiable, Equatable {
     let host: String
     let path: String
     var outcome: Outcome
+
+    /// Where a breakpoint for requests like this one goes. A host that is not read has none.
+    var breakpoint: Breakpoint? {
+        method.isEmpty ? nil : Breakpoint(method: method, host: host, path: String(path.prefix { $0 != "?" }))
+    }
+}
+
+/// Requests are held by method, host and path; the query does not count.
+struct Breakpoint: Hashable {
+    let method: String
+    let host: String
+    let path: String
+}
+
+/// A request waiting for the user.
+struct HeldRequest: Identifiable, Equatable {
+    let id: UInt64
+    let method: String
+    let host: String
+    let path: String
+    let since: Date
+    var gaveUp = false
 }
 
 /// What the table shows, oldest first.
@@ -27,9 +55,14 @@ final class TrafficModel {
     static let limit = 10000
 
     private(set) var rows: [TrafficRow] = []
+    private(set) var breakpoints: Set<Breakpoint> = []
+    /// Oldest first.
+    private(set) var held: [HeldRequest] = []
     private var nextID = 0
     /// Row of each request that has no answer yet.
     private var waiting: [UInt64: Int] = [:]
+    /// What each of those requests is, even after its row is cleared.
+    private var pending: [UInt64: HeldRequest] = [:]
     /// Row of each host that is not read, so that it shows once.
     private var unread: [String: Int] = [:]
 
@@ -38,10 +71,17 @@ final class TrafficModel {
             switch event {
             case let .request(id, method, _, host, _, target, time):
                 waiting[id] = append(time, method, host, target, .waiting)
+                pending[id] = HeldRequest(id: id, method: method, host: host, path: target, since: time)
+            case let .held(id):
+                hold(id, now: now)
+            case let .gaveUp(id):
+                giveUp(id)
+            case let .answered(id, status):
+                finish(id, .mocked(Int(status)))
             case let .response(id, status):
-                update(waiting.removeValue(forKey: id), to: .answered(Int(status)))
+                finish(id, .answered(Int(status)))
             case let .failed(id, reason):
-                update(waiting.removeValue(forKey: id), to: .failed(reason))
+                finish(id, .failed(reason))
             case let .passedThrough(host, listed):
                 if !listed, unread[host] == nil {
                     unread[host] = append(now, "", host, "", .notRead)
@@ -54,6 +94,23 @@ final class TrafficModel {
         trim()
     }
 
+    func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {
+        if enabled {
+            breakpoints.insert(breakpoint)
+        } else {
+            breakpoints.remove(breakpoint)
+        }
+    }
+
+    /// The user decided about a held request, or closed the one the app gave up on.
+    func release(_ id: UInt64) {
+        guard let index = held.firstIndex(where: { $0.id == id }) else { return }
+        if !held[index].gaveUp {
+            update(waiting[id], to: .waiting)
+        }
+        held.remove(at: index)
+    }
+
     func markRead(host: String) {
         update(unread[host], to: .readFromNowOn)
     }
@@ -62,6 +119,25 @@ final class TrafficModel {
         rows = []
         waiting = [:]
         unread = [:]
+    }
+
+    private func hold(_ id: UInt64, now: Date) {
+        update(waiting[id], to: .held)
+        guard let request = pending[id] else { return }
+        held.append(
+            HeldRequest(id: id, method: request.method, host: request.host, path: request.path, since: now)
+        )
+    }
+
+    private func giveUp(_ id: UInt64) {
+        finish(id, .gaveUp)
+        guard let index = held.firstIndex(where: { $0.id == id }) else { return }
+        held[index].gaveUp = true
+    }
+
+    private func finish(_ id: UInt64, _ outcome: TrafficRow.Outcome) {
+        update(waiting.removeValue(forKey: id), to: outcome)
+        pending[id] = nil
     }
 
     private func append(

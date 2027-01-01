@@ -12,7 +12,7 @@ use mockeca_core::{
     ca::CertificateAuthority,
     devices::{self, Devices},
     hosts::{HostAction, HostPolicy},
-    proxy::{self, Config, Event, RunningProxy},
+    proxy::{self, Breakpoint, Config, Decision, Event, RunningProxy},
     undo,
 };
 use tokio::{runtime::Runtime, sync::mpsc};
@@ -51,6 +51,16 @@ pub enum TrafficEvent {
         id: u64,
         status: u16,
     },
+    Held {
+        id: u64,
+    },
+    GaveUp {
+        id: u64,
+    },
+    Answered {
+        id: u64,
+        status: u16,
+    },
     Failed {
         id: u64,
         reason: String,
@@ -85,6 +95,9 @@ impl From<Event> for TrafficEvent {
                 at,
             },
             Event::Response { id, status } => Self::Response { id, status },
+            Event::Held { id } => Self::Held { id },
+            Event::GaveUp { id } => Self::GaveUp { id },
+            Event::Answered { id, status } => Self::Answered { id, status },
             Event::Failed { id, reason } => Self::Failed { id, reason },
             Event::PassedThrough { host, listed } => Self::PassedThrough { host, listed },
             Event::Blocked { host } => Self::Blocked { host },
@@ -169,6 +182,24 @@ impl Engine {
         }
     }
 
+    /// Holds the requests to `path`, whatever their query, or stops holding them.
+    pub fn set_breakpoint(&self, method: String, host: String, path: String, on: bool) {
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            let breakpoint = Breakpoint { method, host, path };
+            proxy.set_breakpoint(breakpoint, on);
+        }
+    }
+
+    /// Sends a held request to the server. `false` when the app is no longer waiting.
+    pub fn continue_request(&self, id: u64) -> bool {
+        self.decide(id, Decision::Continue)
+    }
+
+    /// Answers a held request with this JSON. `false` when the app is no longer waiting.
+    pub fn answer_request(&self, id: u64, status: u16, body: String) -> bool {
+        self.decide(id, Decision::Answer { status, body })
+    }
+
     /// Returns the serial numbers of the Android emulators connected.
     pub fn connect_emulators(&self) -> Result<Vec<String>, EngineError> {
         self.with_devices(Devices::connect_emulators)
@@ -200,6 +231,12 @@ impl Engine {
 }
 
 impl Engine {
+    fn decide(&self, id: u64, decision: Decision) -> bool {
+        lock(&self.proxy)
+            .as_ref()
+            .is_some_and(|proxy| proxy.decide(id, decision))
+    }
+
     fn with_devices<T>(
         &self,
         connect: impl FnOnce(&mut Devices) -> Result<T, devices::DeviceError>,

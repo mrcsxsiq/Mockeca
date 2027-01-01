@@ -39,6 +39,8 @@ impl Lines {
                 .map(|request| format!("{request} failed: {reason}")),
             Event::PassedThrough { host, .. } => Some(format!("{host} passed through")),
             Event::Blocked { host } => Some(format!("{host} blocked")),
+            // The command line sets no breakpoint.
+            Event::Held { .. } | Event::GaveUp { .. } | Event::Answered { .. } => None,
         }
     }
 }
