@@ -30,7 +30,7 @@ struct NewEndpointView: View {
                                 .monospaced()
                         }
                         // The fields take the width of the sheet.
-                        .frame(maxWidth: .infinity)
+                        .frame(width: Self.fields)
                     }
                     GridRow {
                         Text("Test with")
@@ -40,6 +40,7 @@ struct NewEndpointView: View {
                                 .monospaced()
                             match.fixedSize()
                         }
+                        .frame(width: Self.fields, alignment: .leading)
                     }
                     GridRow {
                         Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
@@ -66,6 +67,8 @@ struct NewEndpointView: View {
             }
         )
     }
+
+    private static let fields: CGFloat = 520
 
     @ViewBuilder private var match: some View {
         let form = model.newEndpoint
