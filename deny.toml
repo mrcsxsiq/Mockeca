@@ -21,7 +21,7 @@ allow = [
   "Zlib",
 ]
 unused-allowed-license = "allow"
-# Mockeca's own crates are proprietary and never published.
+# Mockeca's own crates are never published; this list is about dependencies.
 private = { ignore = true }
 
 [bans]

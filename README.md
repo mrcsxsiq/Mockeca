@@ -59,4 +59,8 @@ Mockeca decrypts traffic, so security matters here. See [SECURITY.md](SECURITY.m
 
 ## Licence
 
-All rights reserved. See [LICENSE](LICENSE).
+Copyright (c) 2026 Marcos Paulo Farias.
+
+Mockeca is free software under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`), with no warranty.
+
+The licence does not grant rights to the Mockeca name or icon: a modified version needs its own.

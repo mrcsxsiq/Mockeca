@@ -3,7 +3,7 @@ name = "mockeca-core"
 description = "Mockeca engine: proxy, matching, rules, breakpoints and project files"
 version.workspace = true
 edition.workspace = true
-license-file.workspace = true
+license.workspace = true
 repository.workspace = true
 publish.workspace = true
 

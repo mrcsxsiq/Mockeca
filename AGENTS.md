@@ -14,6 +14,7 @@ When the spec and a screen disagree about behaviour, the spec wins. For layout, 
 
 ## Rules
 
+- Mockeca is licensed under `GPL-3.0-only`; the name and the icon are not part of that grant.
 - **This repository is public.** Never commit secrets, keys, private links, personal data, or names of other products that are not needed to describe interoperability.
 - Everything in the repository is in English: code, comments, commits, issues, documentation and user-facing text.
 - User-facing text goes through a String Catalog. The app ships in English only for now.
