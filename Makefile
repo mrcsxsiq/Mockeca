@@ -6,7 +6,7 @@ DERIVED := build/DerivedData
 XCODEBUILD := xcodebuild -project $(APP_PROJECT) -scheme Mockeca \
 	-destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED) -quiet
 
-.PHONY: build test run lint format project clean
+.PHONY: build test run lint format dmg project clean
 
 build: project
 	cargo build --workspace
@@ -28,6 +28,10 @@ lint:
 format:
 	cargo fmt --all
 	swiftformat --quiet .
+
+# Unsigned unless SIGNING_IDENTITY is set; see scripts/package-dmg.sh.
+dmg:
+	scripts/package-dmg.sh $(or $(VERSION),0.0.0)
 
 project:
 	xcodegen generate --quiet --spec apps/macos/project.yml
