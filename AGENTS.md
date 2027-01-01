@@ -16,7 +16,7 @@ When the spec and a screen disagree about behaviour, the spec wins. For layout, 
 
 - **This repository is public.** Never commit secrets, keys, private links, personal data, or names of other products that are not needed to describe interoperability.
 - Everything in the repository is in English: code, comments, commits, issues, documentation and user-facing text.
-- User-facing text goes through a String Catalog. The app ships in English only for now.
+- User-facing text goes through a String Catalog (`make strings` updates it). The app ships in English only for now.
 - The engine (`crates/mockeca-core`) never depends on UI code. The app and the CLI are both thin clients of the same engine.
 - Use native macOS controls and behaviour (menus, shortcuts, focus, VoiceOver, dark mode). Do not embed a web view and do not port the prototypes' HTML.
 - Never write a captured secret to disk in clear text: mask first, save after (SPEC section 9).

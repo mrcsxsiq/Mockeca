@@ -1,0 +1,16 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Engine %@" : {
+      "comment" : "Version of the engine linked into the app."
+    },
+    "Mockeca" : {
+      "comment" : "Product name.",
+      "shouldTranslate" : false
+    },
+    "Waiting for the first request" : {
+      "comment" : "Title of the empty traffic list."
+    }
+  },
+  "version" : "1.0"
+}
