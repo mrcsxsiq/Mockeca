@@ -496,3 +496,33 @@ async fn a_mock_that_times_out_never_answers() {
     request.abort();
     assert_eq!(bench.next().await, Event::GaveUp { id: 1 });
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mock_is_filled_in_from_the_request_on_every_call() {
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    let mut order = mock("Order", "");
+    order.headers = vec![("X-Order".to_owned(), "{{path.id}}".to_owned())];
+    order.body = Some(MockBody::Text {
+        text: r#"{"id": "{{path.id}}", "call": "{{count}}", "sent": "{{body.amount}}"}"#.to_owned(),
+    });
+    let mut orders = endpoint("/orders/:id", fixed(false));
+    orders.method = "POST".to_owned();
+    orders.mocks = vec![order];
+    let project = Project {
+        endpoints: BTreeMap::from([("orders".to_owned(), orders)]),
+        ..Project::default()
+    };
+    bench.running.set_project(project, PathBuf::new());
+
+    for (id, call) in [("7", 1), ("9", 2)] {
+        let response = bench
+            .send("POST", &format!("/orders/{id}"), r#"{"amount": 8.90}"#)
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(response.headers()["x-order"], id);
+        let expected = format!(r#"{{"id": "{id}", "call": {call}, "sent": 8.90}}"#);
+        assert_eq!(response.text().await.unwrap(), expected);
+    }
+}

@@ -14,18 +14,37 @@ use hudsucker::{
 };
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 
-use crate::project::{Mock, MockBody, file_path};
+use crate::{
+    dynamic,
+    facts::Facts,
+    project::{Mock, MockBody, file_path},
+};
 
 /// The header of every answer that is simulated. A real one never has it (SPEC section 3).
 const MOCKED: HeaderName = HeaderName::from_static("x-mockeca");
 const JSON: HeaderValue = HeaderValue::from_static("application/json; charset=utf-8");
 
-/// The answer a mock describes. The files of file mocks are in `folder`.
+/// Whether the answer of a mock depends on the body of the request.
+pub fn needs_body(mock: &Mock) -> bool {
+    let in_body = matches!(&mock.body, Some(MockBody::Text { text }) if dynamic::uses_body(text));
+    in_body
+        || mock
+            .headers
+            .iter()
+            .any(|(_, value)| dynamic::uses_body(value))
+}
+
+/// The answer a mock describes, with its dynamic values filled in. The files of file mocks are
+/// in `folder`, and are sent as they are.
 ///
 /// Only a file can fail: the message says which and why.
-pub async fn response(mock: &Mock, folder: Option<&Path>) -> Result<Response<Body>, String> {
+pub async fn response(
+    mock: &Mock,
+    folder: Option<&Path>,
+    facts: &Facts,
+) -> Result<Response<Body>, String> {
     let (body, content_type) = match &mock.body {
-        Some(MockBody::Text { text }) => (Body::from(text.clone()), Some(JSON)),
+        Some(MockBody::Text { text }) => (Body::from(dynamic::body(text, facts)), Some(JSON)),
         Some(MockBody::File { file }) => {
             let folder = folder.ok_or("the project has no folder")?;
             let path = file_path(folder, file).map_err(|error| error.to_string())?;
@@ -44,7 +63,8 @@ pub async fn response(mock: &Mock, folder: Option<&Path>) -> Result<Response<Bod
     let headers = response.headers_mut();
     for (name, value) in &mock.headers {
         let name = HeaderName::from_bytes(name.as_bytes());
-        if let (Ok(name), Ok(value)) = (name, HeaderValue::from_str(value)) {
+        if let (Ok(name), Ok(value)) = (name, HeaderValue::from_str(&dynamic::header(value, facts)))
+        {
             headers.append(name, value);
         }
     }
