@@ -164,7 +164,7 @@ The table must stay smooth with 10,000 rows while traffic arrives.
 
 This tool decrypts traffic, so these are requirements, not extras.
 
-- Generate a **unique CA on each Mac**. Never ship a shared one. The private key stays in the Keychain, never in the project, a log or an export.
+- Generate a **unique CA on each Mac**. Never ship a shared one. The private key stays in the Keychain, never in the project, a log or an export. The command line can instead make a certificate for one run, whose key stays in memory and ends with it.
 - Mask captured data before saving, copying or exporting. Default names: `authorization`, `cookie`, `set-cookie`, `x-api-key`, `password`, `access_token`, `refresh_token`, `id_token`, `client_secret`, the Brazilian field names `senha`, `cpf` and `cartao`, plus what the user adds. Match header names and JSON keys at any depth, ignoring case. The value becomes `(hidden)`. Memory keeps the original so the request still works.
 - A value the user types by hand into a mock is saved as typed. The editor warns when a mock still contains `(hidden)`.
 - Only hosts that the user chose to read are decrypted. `*.apple.com` and `*.googleapis.com` are listed as pass through by default.
@@ -239,6 +239,8 @@ mockeca run CornerMarket.mockeca --scenario "Everything down" --unmatched error 
 ```
 
 Same engine, no window. Made for CI. **(proposal)** Also: `--port` (default 9090) and exit code 0 on a clean stop, 1 on a run error, 2 on bad usage. The report lists requests with no mock and mocks that no test used. Nobody can answer a breakpoint without a window, so "stop at breakpoint" returns the unmatched error and is listed in the report.
+
+The command also runs on Linux. With `--new-certificate FILE` it makes a certificate for that run only and writes it to `FILE`, for the clients to trust; on Linux every run uses a certificate of its own. The Android emulator works on both; `--simulator` and `--system-proxy` need macOS.
 
 ## 13. Platform traps
 

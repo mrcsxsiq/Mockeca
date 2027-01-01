@@ -1255,6 +1255,9 @@ name = "mockeca-cli"
 version = "0.1.0"
 dependencies = [
  "mockeca-core",
+ "reqwest",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 

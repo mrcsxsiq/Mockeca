@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "method": "GET",
+  "path": "/v1/products",
+  "respond": {
+    "mode": "fixed",
+    "use": "list"
+  },
+  "mocks": [
+    {
+      "id": "list",
+      "name": "Two products",
+      "status": 200,
+      "body": {
+        "type": "text",
+        "text": "{\n  \"page\": 1,\n  \"items\": [\n    {\n      \"id\": 7,\n      \"name\": \"Roma tomato\",\n      \"price\": 8.9\n    },\n    {\n      \"id\": 12,\n      \"name\": \"Cheese bread\",\n      \"price\": 14\n    }\n  ]\n}"
+      }
+    },
+    {
+      "id": "empty",
+      "name": "Empty shelf",
+      "status": 200,
+      "body": {
+        "type": "text",
+        "text": "{\n  \"page\": 1,\n  \"items\": []\n}"
+      }
+    }
+  ]
+}

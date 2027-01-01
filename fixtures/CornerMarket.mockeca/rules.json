@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "catalog-down",
+      "name": "Catalog down",
+      "enabled": false,
+      "method": "GET",
+      "path": "/v1/products*",
+      "when": [
+        {
+          "field": "status",
+          "op": "is",
+          "value": "200"
+        }
+      ],
+      "then": [
+        {
+          "do": "setStatus",
+          "status": 500
+        },
+        {
+          "do": "replaceBody",
+          "text": "{ \"error\": \"internal\" }"
+        }
+      ]
+    },
+    {
+      "id": "product-without-price",
+      "name": "Product without price",
+      "enabled": false,
+      "method": "GET",
+      "path": "/v1/products",
+      "when": [
+        {
+          "field": "status",
+          "op": "is",
+          "value": "200"
+        }
+      ],
+      "then": [
+        {
+          "do": "changeField",
+          "path": "items.0.price",
+          "value": "null"
+        }
+      ]
+    },
+    {
+      "id": "slow-card-payment",
+      "name": "Slow card payment",
+      "enabled": false,
+      "method": "POST",
+      "path": "/v1/payments",
+      "when": [
+        {
+          "field": "requestBody",
+          "op": "contains",
+          "value": "card"
+        }
+      ],
+      "then": [
+        {
+          "do": "wait",
+          "seconds": 8
+        }
+      ]
+    }
+  ]
+}

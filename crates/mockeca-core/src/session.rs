@@ -56,6 +56,8 @@ pub struct Session {
     calls: HashMap<String, u32>,
     /// Mocks meant for one use that have had it, as endpoint and mock.
     used: HashSet<(String, String)>,
+    /// Mocks that have been chosen at least once, as endpoint and mock.
+    served: HashSet<(String, String)>,
     /// How many answers the sequence of an endpoint has given. Calls that a scenario answers
     /// do not move it.
     steps: HashMap<String, u32>,
@@ -75,6 +77,7 @@ impl Session {
         let same = |id: &String| old.get(id) == project.endpoints.get(id);
         self.calls.retain(|id, _| same(id));
         self.used.retain(|(id, _)| same(id));
+        self.served.retain(|(id, _)| same(id));
         self.steps.retain(|id, _| same(id));
         self.matcher = Matcher::new(&project.endpoints);
         self.rules = Rules::new(&project.rules);
@@ -118,6 +121,17 @@ impl Session {
         *calls
     }
 
+    /// The mocks that nothing has chosen, with their endpoint and its id.
+    pub fn unused(&self) -> impl Iterator<Item = (&String, &Endpoint, &Mock)> {
+        self.project.endpoints.iter().flat_map(|(id, endpoint)| {
+            endpoint
+                .mocks
+                .iter()
+                .filter(|mock| !self.served.contains(&(id.clone(), mock.id.clone())))
+                .map(move |mock| (id, endpoint, mock))
+        })
+    }
+
     /// Takes the sequence of an endpoint back to its first step.
     pub fn restart_sequence(&mut self, endpoint: &str) {
         self.steps.remove(endpoint);
@@ -126,6 +140,14 @@ impl Session {
     /// The first level that has a choice for this endpoint wins: the scenario of the device,
     /// the active scenario, the endpoint's own mode and then the unmatched policy.
     pub fn choose(&mut self, endpoint: Option<&str>, in_force: InForce) -> (Reply, Source) {
+        let (reply, source) = self.decide(endpoint, in_force);
+        if let (Some(id), Reply::Mock(mock)) = (endpoint, &reply) {
+            self.served.insert((id.to_owned(), mock.id.clone()));
+        }
+        (reply, source)
+    }
+
+    fn decide(&mut self, endpoint: Option<&str>, in_force: InForce) -> (Reply, Source) {
         let named = |name: Option<&str>| {
             let scenarios = &self.project.scenarios;
             name.and_then(|name| scenarios.iter().find(|scenario| scenario.name == name))
@@ -437,6 +459,20 @@ mod tests {
             delay_ms: 0,
         });
         assert_eq!(answers(&mut always, 20), ["empty"; 20]);
+    }
+
+    #[test]
+    fn the_mocks_that_nothing_chose_are_known() {
+        let mut session = session(fixed("empty", false));
+        let unused = |session: &Session| {
+            let mocks = session.unused().map(|(_, _, mock)| mock.id.clone());
+            mocks.collect::<Vec<_>>()
+        };
+        assert_eq!(unused(&session), ["empty", "canceled"]);
+
+        reply(&mut session, InForce::default());
+
+        assert_eq!(unused(&session), ["canceled"]);
     }
 
     #[test]

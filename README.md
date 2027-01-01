@@ -51,7 +51,7 @@ This is a first version of the windows in the images above.
 
 ## Command line
 
-The proxy runs on its own, without the window. It listens on this Mac only, decrypts the hosts you name and tunnels the others:
+The proxy runs on its own, without the window. It listens on this computer only, decrypts the hosts you name, or that the project names, and tunnels the others:
 
 ```sh
 cargo run -p mockeca-cli -- run --read api.example.com
@@ -60,9 +60,29 @@ cargo run -p mockeca-cli -- certificate > mockeca-ca.pem
 
 A device has to trust that certificate to be read. The first run creates it, with its private key in your Keychain.
 
-With `--emulator`, the running Android emulators use the proxy until it stops, and the certificate is left in their Downloads folder. Install it once: search for "CA certificate" in the Settings of the emulator. Browsers accept it; an app has to allow user certificates in its `network_security_config`.
+### A project
 
-With `--simulator`, the booted iOS simulators are made to trust the certificate, and the system proxy is turned on, because a simulator uses the network of the Mac.
+Give it a [project folder](docs/PROJECT-FORMAT.md) and it answers with its mocks, rules and scenarios. The one in `fixtures/` is a sample with invented data:
+
+```sh
+cargo run -p mockeca-cli -- run fixtures/CornerMarket.mockeca --scenario "Everything down" --report mockeca.json
+```
+
+`--unmatched pass|error|drop` decides what happens to requests with no mock, whatever the project says. A breakpoint gets the unmatched error, since nobody can answer it. When it stops, `--report` lists the requests with no mock, the ones a breakpoint stopped and the mocks nothing used.
+
+### In CI
+
+```sh
+mockeca run MyApp.mockeca --new-certificate ca.pem --report mockeca.json
+```
+
+`--new-certificate` makes a certificate for that run only and writes it to the file, for the client to trust; its key stays in memory. This is how every run works on Linux, where the command also runs. Stop it with `SIGINT` or `SIGTERM`: it exits with 0 after writing the report, 1 when the run fails and 2 on bad usage.
+
+### Devices
+
+With `--emulator`, on macOS or Linux, the running Android emulators use the proxy until it stops, and the certificate is left in their Downloads folder. Install it once: search for "CA certificate" in the Settings of the emulator. Browsers accept it; an app has to allow user certificates in its `network_security_config`.
+
+`--simulator` and `--system-proxy` need macOS. With `--simulator`, the booted iOS simulators are made to trust the certificate, and the system proxy is turned on, because a simulator uses the network of the Mac.
 
 With `--system-proxy`, this Mac uses the proxy until it stops. Only the network service in use is changed, and it is put back as it was, also when the process is killed. If the Mac already uses a proxy, nothing is changed: Mockeca cannot go through another proxy yet.
 

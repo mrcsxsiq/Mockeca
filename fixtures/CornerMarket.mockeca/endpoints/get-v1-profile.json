@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "method": "GET",
+  "path": "/v1/profile",
+  "respond": {
+    "mode": "fixed",
+    "use": "signed-in"
+  },
+  "mocks": [
+    {
+      "id": "signed-in",
+      "name": "Signed in",
+      "status": 200,
+      "body": {
+        "type": "text",
+        "text": "{\n  \"id\": \"{{uuid}}\",\n  \"name\": \"{{name}}\",\n  \"points\": \"{{number 10 500}}\"\n}"
+      }
+    }
+  ]
+}

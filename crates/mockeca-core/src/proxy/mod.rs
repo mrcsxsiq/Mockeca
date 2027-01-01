@@ -98,6 +98,21 @@ pub enum By {
     NoMock,
 }
 
+/// What the app gets from the unmatched policy "return an error".
+pub const NO_MOCK: &str = r#"{"error":"no_mock","message":"No mock for this endpoint."}"#;
+
+/// A mock that no request has been answered with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unused {
+    /// The endpoint, by id.
+    pub endpoint: String,
+    pub method: String,
+    pub path: String,
+    /// The mock, by id.
+    pub mock: String,
+    pub name: String,
+}
+
 /// One line of the log: a step of what happened to a request (SPEC section 3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
@@ -260,6 +275,19 @@ impl RunningProxy {
             };
         }
         known
+    }
+
+    /// The mocks of the project that no request has been answered with.
+    pub fn unused_mocks(&self) -> Vec<Unused> {
+        let session = self.shared.session();
+        let unused = session.unused().map(|(id, endpoint, mock)| Unused {
+            endpoint: id.clone(),
+            method: endpoint.method.clone(),
+            path: endpoint.path.clone(),
+            mock: mock.id.clone(),
+            name: mock.name.clone(),
+        });
+        unused.collect()
     }
 
     /// With the mocks off, mocks, scenarios, rules and the unmatched policy are skipped and

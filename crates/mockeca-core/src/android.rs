@@ -39,13 +39,14 @@ impl Adb {
     }
 
     /// Looks where `ANDROID_HOME` or `ANDROID_SDK_ROOT` point, then in the folder where the SDK
-    /// is installed on a Mac by default, then in `PATH`.
+    /// is installed by default, on a Mac and on Linux, then in `PATH`.
     pub fn find() -> Option<Self> {
         let variable = |name| std::env::var_os(name).map(PathBuf::from);
         let sdks = [
             variable("ANDROID_HOME"),
             variable("ANDROID_SDK_ROOT"),
             variable("HOME").map(|home| home.join("Library/Android/sdk")),
+            variable("HOME").map(|home| home.join("Android/Sdk")),
         ];
         let paths = std::env::var_os("PATH").unwrap_or_default();
 
