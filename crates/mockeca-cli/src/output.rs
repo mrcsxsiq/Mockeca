@@ -21,6 +21,7 @@ impl Lines {
                 host,
                 port,
                 target,
+                at: _,
             } => {
                 let port = port.map_or_else(String::new, |port| format!(":{port}"));
                 let path = target.split('?').next().unwrap_or_default();
@@ -36,7 +37,7 @@ impl Lines {
                 .0
                 .remove(&id)
                 .map(|request| format!("{request} failed: {reason}")),
-            Event::PassedThrough { host } => Some(format!("{host} passed through")),
+            Event::PassedThrough { host, .. } => Some(format!("{host} passed through")),
             Event::Blocked { host } => Some(format!("{host} blocked")),
         }
     }
@@ -44,6 +45,8 @@ impl Lines {
 
 #[cfg(test)]
 mod tests {
+    use std::time::SystemTime;
+
     use super::*;
 
     #[test]
@@ -56,6 +59,7 @@ mod tests {
             host: "api.example.com".to_owned(),
             port: Some(8443),
             target: "/users?access_token=secret".to_owned(),
+            at: SystemTime::now(),
         };
 
         assert_eq!(lines.line(request), None);

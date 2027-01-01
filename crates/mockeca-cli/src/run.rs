@@ -4,24 +4,24 @@ use std::{
     collections::HashMap,
     error::Error,
     net::{Ipv4Addr, SocketAddr},
-    path::{Path, PathBuf},
+    path::Path,
     process,
 };
 
 use mockeca_core::{
     ca::CertificateAuthority,
+    devices::{self, Devices},
     hosts::{HostAction, HostPolicy},
     proxy::{self, Config},
     secrets::Keychain,
-    system_proxy::{MacNetwork, Plan},
-    undo::{self, Changes},
+    undo,
 };
 use tokio::{
     signal::unix::{SignalKind, signal},
     sync::mpsc,
 };
 
-use crate::{command::Options, emulators, output::Lines, simulators};
+use crate::{command::Options, output::Lines};
 
 /// Prints the certificate that devices must trust.
 pub fn certificate() -> Result<(), Box<dyn Error>> {
@@ -61,8 +61,16 @@ pub fn run(options: &Options) -> Result<(), Box<dyn Error>> {
         let port = running.address().port();
         eprintln!("Listening on {}. Ctrl-C stops.", running.address());
 
-        // Taken back before the proxy stops: a device is never left pointing at nothing.
-        let changes = change_settings(options, port, &certificate)?;
+        let undo_file = devices::undo_file().ok_or("HOME is not set")?;
+        let this = std::env::current_exe()?;
+        let helper = move |file: &Path| {
+            let mut helper = process::Command::new(&this);
+            helper.arg("restore-helper").arg(file);
+            helper
+        };
+        // Dropping it takes the changes back, also when connecting fails half way.
+        let mut devices = Devices::new(undo_file, helper, port, certificate);
+        connect(options, &mut devices)?;
 
         let mut lines = Lines(HashMap::new());
         loop {
@@ -77,59 +85,41 @@ pub fn run(options: &Options) -> Result<(), Box<dyn Error>> {
                 _ = hung_up.recv() => break,
             }
         }
-        if let Some(changes) = changes {
-            report(&changes.undo());
-        }
+        // Taken back before the proxy stops: a device is never left pointing at nothing.
+        report(&devices.disconnect());
         running.stop().await;
         Ok(())
     })
 }
 
-/// Makes what the options ask for, keeping first what takes it back.
-fn change_settings(
-    options: &Options,
-    port: u16,
-    certificate: &str,
-) -> Result<Option<Changes>, Box<dyn Error>> {
-    let file = undo_file()?;
-    // A file left behind is taken care of even when this run changes nothing.
-    if !options.system_proxy && !options.emulator && !file.exists() {
-        return Ok(None);
-    }
-
-    let mut helper = process::Command::new(std::env::current_exe()?);
-    helper.arg("restore-helper").arg(&file);
-    let (mut changes, failures) = Changes::start(&file, helper)?;
-    report(&failures);
-
+/// Makes what the options ask for.
+fn connect(options: &Options, devices: &mut Devices) -> Result<(), Box<dyn Error>> {
+    devices.recover()?;
     if options.emulator {
-        emulators::connect(&mut changes, port, certificate)?;
-    }
-    // Before the system proxy: a simulator that does not trust the certificate yet would fail.
-    if options.simulator {
-        simulators::trust(certificate)?;
-    }
-    if options.system_proxy {
-        let plan = Plan::for_port(&MacNetwork, port)?;
-        changes.will_change(plan.undo.clone())?;
-        plan.apply(&MacNetwork)?;
+        for serial in devices.connect_emulators()? {
+            eprintln!("{serial}: using the proxy.");
+        }
         eprintln!(
-            "This Mac is using the proxy ({}), until mockeca stops.",
-            plan.service
+            "To read HTTPS, install the certificate once on the emulator: search for \
+             \"CA certificate\" in Settings and pick mockeca-ca.crt in Downloads."
         );
     }
-    Ok(Some(changes))
+    if options.simulator {
+        for name in devices.connect_simulators()? {
+            eprintln!("{name}: trusts the certificate.");
+        }
+    }
+    if options.system_proxy {
+        let service = devices.use_system_proxy()?;
+        eprintln!("This Mac is using the proxy ({service}), until mockeca stops.");
+    }
+    Ok(())
 }
 
 fn report(failures: &[String]) {
     for failure in failures {
         eprintln!("Could not restore a setting. Run it yourself: {failure}");
     }
-}
-
-fn undo_file() -> Result<PathBuf, Box<dyn Error>> {
-    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    Ok(PathBuf::from(home).join("Library/Application Support/Mockeca/undo.json"))
 }
 
 fn authority() -> Result<CertificateAuthority, Box<dyn Error>> {

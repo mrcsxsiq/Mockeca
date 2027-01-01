@@ -2,6 +2,7 @@
 
 pub mod android;
 pub mod ca;
+pub mod devices;
 pub mod hosts;
 pub mod proxy;
 pub mod secrets;

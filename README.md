@@ -41,6 +41,12 @@ CODE_SIGN_IDENTITY = Apple Development
 DEVELOPMENT_TEAM = YOUR_TEAM_ID
 ```
 
+## The app
+
+`make run` opens it. It listens on this Mac only, on port 9090. "Connect device" points the running Android emulators or the booted iOS simulators at it, as the command line options below do. A host shows as "Not read" until you press "Read"; its requests are listed from its next connection on. Quitting puts every setting back.
+
+This is a first version of the window in the images above: a table with time, method, path and status.
+
 ## Command line
 
 The proxy runs on its own, without the window. It listens on this Mac only, decrypts the hosts you name and tunnels the others:

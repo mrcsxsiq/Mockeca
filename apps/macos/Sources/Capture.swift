@@ -1,0 +1,131 @@
+import Foundation
+import Observation
+
+/// The engine and what the window shows of it.
+@MainActor @Observable
+final class Capture {
+    /// The default port of SPEC section 12.
+    nonisolated static let port: UInt16 = 9090
+
+    let traffic = TrafficModel()
+    private(set) var listeningPort: UInt16?
+    /// Names of the devices connected.
+    private(set) var devices: [String] = []
+    private(set) var connecting = false
+    /// Something to tell the user that is not a failure.
+    var notice: String?
+    var problem: String?
+
+    private var engine: Engine?
+    private var events: Task<Void, Never>?
+
+    func start() {
+        guard engine == nil else { return }
+        do {
+            engine = try Engine()
+        } catch {
+            problem = message(of: error)
+            return
+        }
+        guard let engine else { return }
+
+        let (stream, continuation) = AsyncStream.makeStream(of: [TrafficEvent].self)
+        events = Task {
+            for await batch in stream {
+                traffic.apply(batch)
+            }
+        }
+        let listener = Listener(continuation)
+        Task {
+            listeningPort = await perform { try engine.start(port: Self.port, listener: listener) }
+        }
+    }
+
+    func connectEmulators() {
+        let installation = String(
+            localized: """
+            To read HTTPS, install the certificate once: search for "CA certificate" in the Settings of the \
+            emulator and pick mockeca-ca.crt in Downloads.
+            """
+        )
+        connect(then: installation) { try $0.connectEmulators() }
+    }
+
+    func connectSimulators() {
+        connect(then: nil) { try $0.connectSimulators() }
+    }
+
+    func disconnect() {
+        guard let engine, !connecting else { return }
+        connecting = true
+        Task {
+            let failures = await perform { engine.disconnect() } ?? []
+            report(failures)
+            devices = []
+            connecting = false
+        }
+    }
+
+    func read(host: String) {
+        engine?.readHost(host: host)
+        traffic.markRead(host: host)
+    }
+
+    /// Called while quitting: it returns once the devices have their settings back.
+    func stop() {
+        // What fails here is tried again by the helper once the app is gone.
+        _ = engine?.stop()
+        engine = nil
+        events?.cancel()
+        listeningPort = nil
+        devices = []
+    }
+
+    private func connect(then instructions: String?, _ work: @escaping @Sendable (Engine) throws -> [String]) {
+        guard let engine, !connecting else { return }
+        connecting = true
+        Task {
+            if let names = await perform({ try work(engine) }) {
+                devices.append(contentsOf: names.filter { !devices.contains($0) })
+                notice = instructions
+            }
+            connecting = false
+        }
+    }
+
+    /// Engine calls can take seconds, so they are made away from the main actor.
+    private func perform<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async -> T? {
+        do {
+            return try await Task.detached(operation: work).value
+        } catch {
+            problem = message(of: error)
+            return nil
+        }
+    }
+
+    private func report(_ failures: [String]) {
+        guard !failures.isEmpty else { return }
+        let commands = failures.joined(separator: "\n")
+        problem = String(localized: "Some settings could not be restored. Run these yourself:\n\(commands)")
+    }
+
+    private func message(of error: any Error) -> String {
+        if case let EngineError.Failed(message) = error {
+            return message
+        }
+        return error.localizedDescription
+    }
+}
+
+/// Receives the batches of the engine, on its threads, and passes them on in order.
+private final class Listener: TrafficListener {
+    private let continuation: AsyncStream<[TrafficEvent]>.Continuation
+
+    init(_ continuation: AsyncStream<[TrafficEvent]>.Continuation) {
+        self.continuation = continuation
+    }
+
+    func received(events: [TrafficEvent]) {
+        continuation.yield(events)
+    }
+}

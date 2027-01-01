@@ -1,12 +1,104 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Engine %@" : {
-      "comment" : "Version of the engine linked into the app."
+    "%@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@%2$@"
+          }
+        }
+      }
+    },
+    "Android Emulator" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Connect a simulator or an emulator, then open your app." : {
+
+    },
+    "Connect device" : {
+
+    },
+    "Decrypt %@ from its next connection on" : {
+
+    },
+    "Device connected" : {
+
+    },
+    "Disconnect All" : {
+
+    },
+    "Failed" : {
+
+    },
+    "iOS Simulator" : {
+
+    },
+    "Listening on %@" : {
+
+    },
+    "Listening on %@, ^[%lld device](inflect: true)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Listening on %1$@, ^[%2$lld device](inflect: true)"
+          }
+        }
+      }
+    },
+    "Method" : {
+
     },
     "Mockeca" : {
       "comment" : "Product name.",
       "shouldTranslate" : false
+    },
+    "Not listening" : {
+
+    },
+    "Not read" : {
+
+    },
+    "OK" : {
+
+    },
+    "Path" : {
+
+    },
+    "Read" : {
+
+    },
+    "Read from now on" : {
+
+    },
+    "Sets the proxy of this Mac while connected" : {
+
+    },
+    "Some settings could not be restored. Run these yourself:\n%@" : {
+
+    },
+    "Something went wrong" : {
+
+    },
+    "Status" : {
+
+    },
+    "Time" : {
+
+    },
+    "To read HTTPS, install the certificate once: search for \"CA certificate\" in the Settings of the emulator and pick mockeca-ca.crt in Downloads." : {
+
+    },
+    "Traffic" : {
+
+    },
+    "Waiting" : {
+
     },
     "Waiting for the first request" : {
       "comment" : "Title of the empty traffic list."
