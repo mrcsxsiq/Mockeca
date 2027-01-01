@@ -25,6 +25,7 @@ lint:
 	swiftformat --lint --quiet .
 	swiftlint lint --strict --quiet
 	cargo deny --log-level error check
+	actionlint
 
 format:
 	cargo fmt --all

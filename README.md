@@ -25,7 +25,7 @@ It is built with a Rust engine and a SwiftUI interface, for macOS 15 or later on
 On a Mac with Apple Silicon, Xcode 26 or later and [Homebrew](https://brew.sh):
 
 ```sh
-brew install rustup xcodegen swiftformat swiftlint cargo-deny
+brew install rustup xcodegen swiftformat swiftlint cargo-deny actionlint shellcheck
 make build
 ```
 
