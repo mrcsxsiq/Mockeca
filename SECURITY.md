@@ -20,3 +20,13 @@ Mockeca installs a certificate authority, changes the system proxy and reads dec
 - captured secrets written to disk or exported without being masked;
 - an unapproved device using the proxy;
 - the system proxy staying on after the app stops.
+
+## How the repository is protected
+
+- Secret scanning, with pushes that contain a secret blocked.
+- CodeQL analysis of the workflows, the Rust code and the Swift code, on every pull request and weekly.
+- Private vulnerability reporting and dependency alerts.
+- `main` only changes through a pull request, and cannot be force-pushed or deleted.
+- Workflows run with a read-only token unless a job asks for more, and every action is pinned to a commit.
+- Workflows from outside contributors run only after the maintainer approves them.
+- Every file has an owner in `.github/CODEOWNERS`.
