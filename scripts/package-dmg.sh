@@ -12,6 +12,7 @@ cd "$(dirname "$0")/.."
 derived=build/DerivedData
 app=$derived/Build/Products/Release/Mockeca.app
 
+scripts/build-ffi.sh release
 xcodegen generate --quiet --spec apps/macos/project.yml
 xcodebuild -project apps/macos/Mockeca.xcodeproj -scheme Mockeca -configuration Release \
     -destination 'platform=macOS,arch=arm64' -derivedDataPath "$derived" \

@@ -6,7 +6,7 @@ DERIVED := build/DerivedData
 XCODEBUILD := xcodebuild -project $(APP_PROJECT) -scheme Mockeca \
 	-destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED) -quiet
 
-.PHONY: build test run lint format dmg project clean
+.PHONY: build test run lint format dmg ffi project clean
 
 build: project
 	cargo build --workspace
@@ -34,9 +34,13 @@ format:
 dmg:
 	scripts/package-dmg.sh $(or $(VERSION),0.0.0)
 
-project:
+# The engine as an XCFramework with its Swift bindings; the app links it.
+ffi:
+	scripts/build-ffi.sh
+
+project: ffi
 	xcodegen generate --quiet --spec apps/macos/project.yml
 
 clean:
 	cargo clean
-	rm -rf build $(APP_PROJECT)
+	rm -rf build apps/macos/Generated $(APP_PROJECT)

@@ -17,7 +17,11 @@ targets:
   Mockeca:
     type: application
     platform: macOS
-    sources: [Sources]
+    # Generated holds the Swift side of the engine, written by scripts/build-ffi.sh.
+    sources: [Sources, Generated]
+    dependencies:
+      - framework: ../../build/MockecaFFI.xcframework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mockeca

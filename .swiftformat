@@ -1,3 +1,3 @@
 --swift-version 6.0
 --max-width 120
---exclude build,design,target
+--exclude apps/macos/Generated,build,design,target

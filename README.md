@@ -29,7 +29,7 @@ brew install rustup xcodegen swiftformat swiftlint cargo-deny
 make build
 ```
 
-`make test` runs the engine and app tests, `make run` opens the app, `make lint` checks formatting, lint and dependencies, and `make format` fixes the formatting. The Rust version is pinned in `rust-toolchain.toml`. The Xcode project is generated from `apps/macos/project.yml` and is not committed.
+`make test` runs the engine and app tests, `make run` opens the app, `make lint` checks formatting, lint and dependencies, and `make format` fixes the formatting. The Rust version is pinned in `rust-toolchain.toml`. The Xcode project is generated from `apps/macos/project.yml` and is not committed. The app links the Rust engine through `build/MockecaFFI.xcframework`, which `make ffi` builds together with its Swift bindings.
 
 The app is signed to run on your own Mac. To sign it with a team, create `apps/macos/Config/Signing.local.xcconfig`, which Git ignores:
 
