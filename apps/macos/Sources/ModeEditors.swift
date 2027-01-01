@@ -28,6 +28,8 @@ enum ModeKind: CaseIterable, Identifiable {
 /// One step after the other.
 struct SequenceEditor: View {
     let mocks: [MockChoice]
+    /// What was saved from the server, which a step may name.
+    var recorded: [MockChoice] = []
     let steps: [SequenceStep]
     let restarts: Bool
     let change: (_ steps: [SequenceStep], _ restarts: Bool) -> Void
@@ -73,6 +75,13 @@ struct SequenceEditor: View {
                     Text(verbatim: mock.name).tag(mock.id)
                 }
                 Text("Real server").tag(Self.server)
+                if !recorded.isEmpty {
+                    Section("Recorded from the server") {
+                        ForEach(recorded, id: \.id) { recording in
+                            Text(verbatim: recording.name).tag(recording.id)
+                        }
+                    }
+                }
             }
             .labelsHidden()
             TextField("How many times", value: Binding(

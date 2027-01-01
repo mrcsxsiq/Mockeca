@@ -41,6 +41,16 @@
     "%@, before the response reaches the app" : {
 
     },
+    "%@, recorded %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, recorded %2$@"
+          }
+        }
+      }
+    },
     "%lld B" : {
 
     },
@@ -83,6 +93,9 @@
 
     },
     "<1 ms" : {
+
+    },
+    "A path to try" : {
 
     },
     "Abort" : {
@@ -169,6 +182,9 @@
     "Choose columns" : {
 
     },
+    "Choose File…" : {
+
+    },
     "Choose the file this response sends. It is copied into the project." : {
 
     },
@@ -185,6 +201,9 @@
 
     },
     "Columns" : {
+
+    },
+    "Common statuses" : {
 
     },
     "Compact" : {
@@ -226,6 +245,9 @@
     "Copy of %@" : {
 
     },
+    "Create endpoint" : {
+
+    },
     "Create project" : {
 
     },
@@ -253,10 +275,16 @@
     "Delete Endpoint…" : {
 
     },
+    "Delete Recording…" : {
+
+    },
     "Delete Response…" : {
 
     },
     "Delete this endpoint?" : {
+
+    },
+    "Delete this recording?" : {
 
     },
     "Delete this response?" : {
@@ -301,6 +329,9 @@
     "Edit %@ before returning it" : {
 
     },
+    "Edit as mock" : {
+
+    },
     "Edit before returning" : {
 
     },
@@ -333,6 +364,16 @@
     },
     "Folder" : {
 
+    },
+    "For %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "For %1$@ %2$@"
+          }
+        }
+      }
     },
     "Format" : {
 
@@ -394,6 +435,12 @@
     "iOS, URLSessionConfiguration" : {
 
     },
+    "It does not need to exist on the server. When the app calls it, Mockeca answers." : {
+
+    },
+    "It is kept only on this computer, and cannot be brought back." : {
+
+    },
     "JSON" : {
 
     },
@@ -429,6 +476,9 @@
 
     },
     "Match by" : {
+
+    },
+    "Matches" : {
 
     },
     "Method" : {
@@ -486,10 +536,19 @@
     "Never answered, on purpose" : {
 
     },
+    "New endpoint" : {
+
+    },
+    "New Endpoint…" : {
+
+    },
     "New project" : {
 
     },
     "New response" : {
+
+    },
+    "New response…" : {
 
     },
     "Next time" : {
@@ -504,7 +563,13 @@
     "No delay" : {
 
     },
+    "No file" : {
+
+    },
     "No headers." : {
+
+    },
+    "No match" : {
 
     },
     "No mock" : {
@@ -564,6 +629,9 @@
     "None" : {
 
     },
+    "None yet." : {
+
+    },
     "Not listening" : {
 
     },
@@ -607,6 +675,9 @@
 
     },
     "Part of the mock" : {
+
+    },
+    "Part of the recording" : {
 
     },
     "Part of the request" : {
@@ -684,6 +755,15 @@
     "Received request" : {
 
     },
+    "Recorded %@" : {
+
+    },
+    "Recorded body" : {
+
+    },
+    "Recorded from the server" : {
+
+    },
     "Remove %@" : {
 
     },
@@ -759,7 +839,16 @@
     "Rules" : {
 
     },
+    "Save" : {
+
+    },
+    "Save a request of the traffic, or add an endpoint the server does not have." : {
+
+    },
     "Save and edit" : {
+
+    },
+    "Save and use" : {
 
     },
     "Save as mock" : {
@@ -774,7 +863,13 @@
     "Save to project" : {
 
     },
+    "Saved" : {
+
+    },
     "Saved endpoints" : {
+
+    },
+    "Saved request" : {
 
     },
     "Scenario" : {
@@ -784,6 +879,9 @@
 
     },
     "Secrets are always hidden before anything is saved" : {
+
+    },
+    "Secrets are hidden" : {
 
     },
     "Send" : {
@@ -888,6 +986,9 @@
     "Syntax colors" : {
 
     },
+    "Test with" : {
+
+    },
     "The app closed the connection before there was an answer." : {
 
     },
@@ -948,10 +1049,16 @@
     "The project was not read again, so what was read before stays.\n%@" : {
 
     },
+    "The proxy is not running." : {
+
+    },
     "The request already passed" : {
 
     },
     "The response came back with no body." : {
+
+    },
+    "The response has no body." : {
 
     },
     "The rule %@" : {
@@ -1053,10 +1160,10 @@
     "URL parameters" : {
 
     },
-    "Use Folder" : {
+    "Use :name for a segment that changes and * for anything." : {
 
     },
-    "Use Mock this response on a request of the traffic." : {
+    "Use Folder" : {
 
     },
     "Use this response" : {

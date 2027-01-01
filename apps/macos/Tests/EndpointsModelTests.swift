@@ -3,124 +3,6 @@ import AppKit
 import SwiftUI
 import Testing
 
-/// A project with two endpoints, which keeps what the screen writes.
-@MainActor
-final class FakeEndpoints {
-    var endpoints = [
-        FakeEndpoints.endpoint("get-orders", "GET", "/v1/orders", answer: .mock(id: "empty")),
-        FakeEndpoints.endpoint("post-payments", "POST", "/v1/payments", answer: .real),
-    ]
-    var mocks: [String: MockDetails] = [
-        "empty": FakeEndpoints.details("empty", "Empty list", body: #"{"total": 0}"#),
-    ]
-    private(set) var written: [String] = []
-    /// What the panel of files answers.
-    var picked: NewContent?
-
-    static func endpoint(
-        _ id: String,
-        _ method: String,
-        _ path: String,
-        answer: NextAnswer,
-        matching: MatchBy = .path
-    ) -> EndpointInfo {
-        EndpointInfo(
-            id: id,
-            host: nil,
-            request: EndpointRequest(
-                method: method,
-                path: path,
-                matching: matching,
-                stopsRequest: false,
-                stopsResponse: false
-            ),
-            answer: answer,
-            mode: .fixed,
-            mocks: id == "get-orders" ? [MockChoice(id: "empty", name: "Empty list", status: 200)] : []
-        )
-    }
-
-    static func details(_ id: String, _ name: String, body: String) -> MockDetails {
-        MockDetails(
-            id: id,
-            name: name,
-            delayMs: 0,
-            status: 200,
-            headers: [NameValue(name: "content-type", value: "application/json")],
-            body: body,
-            file: nil,
-            failure: nil,
-            once: false
-        )
-    }
-
-    private func change(_ id: String, _ edit: (inout EndpointInfo) -> Void) {
-        guard let index = endpoints.firstIndex(where: { $0.id == id }) else { return }
-        edit(&endpoints[index])
-    }
-
-    var actions: EndpointActions {
-        EndpointActions(
-            list: { self.endpoints },
-            mock: { self.mocks[$0.mock] },
-            change: { id, request in
-                self.written.append("change \(id) \(request.path)")
-                self.change(id) { $0.request = request }
-            },
-            answer: { id, answer in
-                self.written.append("answer \(id)")
-                self.change(id) { $0.answer = answer }
-            },
-            remove: { id in
-                self.written.append("remove \(id)")
-                self.endpoints.removeAll { $0.id == id }
-            },
-            newMock: { endpoint, name in
-                self.written.append("new \(endpoint)")
-                self.mocks["new"] = Self.details("new", name, body: "{}")
-                self.change(endpoint) { $0.mocks.append(MockChoice(id: "new", name: name, status: 200)) }
-                return MockRef(endpoint: endpoint, mock: "new")
-            },
-            changeMock: { endpoint, mock in
-                self.written.append("mock \(endpoint) \(mock.id) \(mock.status) \(mock.name)")
-                self.mocks[mock.id] = mock
-            },
-            removeMock: { mock in
-                self.written.append("remove mock \(mock.mock)")
-                self.mocks[mock.mock] = nil
-                self.change(mock.endpoint) { $0.mocks.removeAll { $0.id == mock.mock } }
-            },
-            sequence: { id, steps, restarts in
-                self.written.append("sequence \(id)")
-                self.change(id) {
-                    $0.mode = .sequence(steps: steps, restarts: restarts)
-                    $0.answer = .sequence
-                }
-            },
-            random: { id, shares in
-                self.written.append("random \(id)")
-                self.change(id) {
-                    $0.mode = .random(shares: shares)
-                    $0.answer = .random
-                }
-            },
-            restart: { self.written.append("restart \($0)") },
-            content: { mock, content in
-                self.written.append("content \(mock.mock)")
-                guard var details = self.mocks[mock.mock] else { return }
-                details.failure = content == .timeout ? .timeout : content == .noConnection ? .noConnection : nil
-                if case let .file(source, _) = content {
-                    details.file = "files/\((source as NSString).lastPathComponent)"
-                    details.body = nil
-                }
-                self.mocks[mock.mock] = details
-            },
-            chooseFile: { self.picked },
-            fileSize: { _ in 84000 }
-        )
-    }
-}
-
 @MainActor
 struct EndpointsModelTests {
     private let project = FakeEndpoints()
@@ -183,16 +65,19 @@ struct EndpointsModelTests {
     @Test func aResponseIsAddedAndRemoved() async {
         let model = await loaded()
 
-        await model.addMock(named: "New response")
-        #expect(model.shown == "new")
+        model.open(.response)
+        model.newResponse.name = "New response"
+        await model.createResponse()
+        #expect(model.shown == "made")
         #expect(model.draft?.name == "New response")
-        // The one in use stays.
-        #expect(model.inUse == "empty")
+        // In the fixed mode the new one answers.
+        #expect(model.inUse == "made")
+        #expect(model.form == nil)
 
         model.draft?.body = "[]"
-        await model.remove(mock: "new")
+        await model.remove(mock: "made")
         // What was typed in a response that goes is not written.
-        #expect(project.written == ["new get-orders", "remove mock new"])
+        #expect(project.written == ["respond get-orders true", "remove mock made"])
         #expect(model.shown == "empty")
     }
 

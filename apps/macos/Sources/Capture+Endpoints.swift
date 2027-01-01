@@ -22,9 +22,6 @@ extension Capture {
             remove: { endpoint in
                 await self.edit { try $0.removeEndpoint(id: endpoint) }
             },
-            newMock: { endpoint, name in
-                await self.edit { try $0.newMock(endpoint: endpoint, name: name) }
-            },
             changeMock: { endpoint, mock in
                 await self.edit { try $0.changeMock(endpoint: endpoint, changed: mock) }
             },
@@ -48,8 +45,46 @@ extension Capture {
                 guard let folder = self.projectFolder else { return nil }
                 let values = try? folder.appending(path: file).resourceValues(forKeys: [.fileSizeKey])
                 return values?.fileSize
+            },
+            recordings: { endpoint in
+                guard let engine = self.engine else { return [] }
+                return await Task.detached { engine.recordings(endpoint: endpoint) }.value
+            },
+            recording: { recording in
+                guard let engine = self.engine else { return nil }
+                return await Task.detached { engine.recording(recording: recording) }.value
+            },
+            removeRecording: { recording in
+                await self.edit { try $0.removeRecording(recording: recording) }
+            },
+            mockRecording: { recording, name in
+                await self.edit { try $0.mockRecording(recording: recording, name: name) }
+            },
+            createEndpoint: { method, path, response in
+                await self.create { try $0.createEndpoint(method: method, path: path, response: response) }
+            },
+            createResponse: { endpoint, response, answers in
+                await self.create {
+                    try $0.createResponse(endpoint: endpoint, response: response, answers: answers)
+                }
             }
         )
+    }
+
+    /// What goes wrong is said in the sheet, which an alert of the window would not reach.
+    private func create(
+        _ work: @escaping @Sendable (Engine) throws -> MockRef
+    ) async -> Result<MockRef, EditProblem> {
+        guard let engine else {
+            return .failure(EditProblem(message: String(localized: "The proxy is not running.")))
+        }
+        do {
+            let made = try await Task.detached { try work(engine) }.value
+            projectWasWritten()
+            return .success(made)
+        } catch {
+            return .failure(EditProblem(message: message(of: error)))
+        }
     }
 
     /// The type of the file goes in the `Content-Type` of the response.

@@ -83,6 +83,10 @@ struct InspectorView: View {
 
     /// Nil where the request cannot be sent again.
     var repeatRequest: (() -> Void)?
+    /// Records what the server sent. `nil` when there is nothing of the server to record.
+    var save: (() async -> Bool)?
+    /// The request that was just saved.
+    @State private var saved: TrafficRow.ID?
 
     @Binding var tab: InspectorTab
     @State private var call = NextCall()
@@ -174,9 +178,16 @@ struct InspectorView: View {
             HStack {
                 Button("Repeat") { repeatRequest?() }
                     .disabled(repeatRequest == nil)
-                // These come with what they lead to: recordings and rules.
-                Button("Save to project") {}
-                    .disabled(true)
+                Button(saved == row.id ? "Saved" : "Save to project") {
+                    let row = row.id
+                    Task {
+                        if await save?() == true {
+                            saved = row
+                        }
+                    }
+                }
+                .disabled(save == nil || saved == row.id)
+                // This comes with the screen of the rules.
                 Button("Create rule") {}
                     .disabled(true)
             }

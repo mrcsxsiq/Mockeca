@@ -6,7 +6,7 @@ use mockeca_core::{
     edit::Content,
     next::{Answer, Unusable},
     project::{
-        self, Chance, Choice, Endpoint, Failure, Match, MockBody, Project, Respond, RuleSet,
+        self, Chance, Choice, Endpoint, Failure, Match, Mock, MockBody, Project, Respond, RuleSet,
         Scenario, SequenceEnd, Step, Stops, Unmatched,
     },
 };
@@ -41,6 +41,21 @@ fn endpoint(path: &str) -> Endpoint {
     }
 }
 
+/// An empty JSON response.
+fn response(name: &str) -> Mock {
+    Mock {
+        id: String::new(),
+        name: name.to_owned(),
+        status: Some(200),
+        delay_ms: 0,
+        headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+        body: Some(MockBody::Text {
+            text: "{}".to_owned(),
+        }),
+        failure: None,
+    }
+}
+
 /// An endpoint with the responses `one` and `two`.
 fn project() -> Project {
     let mut project = Project::default();
@@ -48,7 +63,7 @@ fn project() -> Project {
         .endpoints
         .insert("get-orders".to_owned(), endpoint("/orders"));
     for name in ["One", "Two"] {
-        project.new_mock("get-orders", name).unwrap();
+        project.add_response("get-orders", response(name)).unwrap();
     }
     project
 }
@@ -161,9 +176,15 @@ fn what_is_gone_is_not_changed() {
     assert_eq!(project.remove_endpoint("nothing"), gone);
     assert_eq!(project.remove_mock("get-orders", "three"), gone);
     assert_eq!(project.set_answer("nothing", &Answer::Real), gone);
-    assert_eq!(project.new_mock("nothing", "One"), Err(Unusable::Gone));
+    assert_eq!(
+        project.add_response("nothing", response("One")),
+        Err(Unusable::Gone)
+    );
     // Two of one name are told apart.
-    assert_eq!(project.new_mock("get-orders", "One").unwrap(), "one-2");
+    assert_eq!(
+        project.add_response("get-orders", response("One")).unwrap(),
+        "one-2"
+    );
 }
 
 #[test]

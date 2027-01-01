@@ -44,6 +44,7 @@ use crate::{
     hosts::{HostAction, HostPolicy},
     next::{Next, Unusable},
     project::{self, Endpoint, Mock, Project, ProjectError, Unmatched},
+    recordings::{self, Recording},
     session::{Session, Source, Summary},
 };
 use certificates::Certificates;
@@ -348,6 +349,45 @@ impl RunningProxy {
         endpoints
             .map(|(id, endpoint)| (id.clone(), endpoint.clone()))
             .collect()
+    }
+
+    /// Saves what the server sent in the exchange `id`, with its secrets hidden, and returns
+    /// the ids of the endpoint and of the recording. The endpoint is added when the project
+    /// has none.
+    pub fn save_recording(&self, id: u64) -> Result<(String, String), ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        let record = self.record(id).ok_or(Unusable::Gone)?;
+        let mut session = self.shared.session();
+        // First what cannot be saved at all, so that no endpoint is added for nothing.
+        let recording = Recording::of(&record, &session.mask())?;
+        let mut project = session.project().clone();
+        let endpoint = project.endpoint_for(&record)?;
+        // Replacing the project when nothing changed would not do harm, but saving often must
+        // not start the sequences over.
+        if project != *session.project() {
+            project.save_changes(session.project(), &folder)?;
+            session.replace(project);
+        }
+        let saved = recordings::save(&folder, &endpoint, &recording)?;
+        Ok((endpoint, saved))
+    }
+
+    /// The recordings of an endpoint and their ids, the newest first.
+    pub fn recordings(&self, endpoint: &str) -> Vec<(String, Recording)> {
+        let folder = self.shared.folder().clone();
+        folder.map_or_else(Vec::new, |folder| recordings::list(&folder, endpoint))
+    }
+
+    pub fn recording(&self, endpoint: &str, id: &str) -> Option<Recording> {
+        let folder = self.shared.folder().clone()?;
+        recordings::read(&folder, endpoint, id)
+    }
+
+    pub fn remove_recording(&self, endpoint: &str, id: &str) -> Result<(), ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        Ok(recordings::remove(&folder, endpoint, id)?)
     }
 
     /// Copies a file into the open project, for a response to send it.

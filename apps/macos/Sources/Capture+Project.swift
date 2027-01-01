@@ -52,7 +52,7 @@ extension Capture {
 
     /// Writes to the project out of a request, asking for a folder when no project is open.
     @discardableResult
-    private func write<T: Sendable>(
+    func write<T: Sendable>(
         for row: TrafficRow,
         _ work: @escaping @Sendable (Engine, UInt64) throws -> T
     ) async -> T? {

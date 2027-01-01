@@ -118,3 +118,21 @@ A mock has `status` (200 when left out), `delayMs`, `headers` as pairs and a `bo
 
 - `choices` is by endpoint id: `"real"`, `{ "mock": "id" }`, `"serverError"`, `"noConnection"` or `"breakpoint"`. An endpoint left alone means the server.
 - `rules`: `"project"` (default), `"none"` or `{ "only": "rule-id" }`.
+
+## `.local/recordings/<endpoint>/<id>.json`
+
+A response of the server, saved on this computer. `.local` is in `.gitignore`: recordings are not shared with the project. Secrets are hidden before the file is written (SPEC section 9). At most 20 are kept for each endpoint, and the oldest go.
+
+| Key | Value |
+|---|---|
+| `version` | `1` |
+| `recordedAtMs` | when, in milliseconds since 1970 |
+| `status` | the status of the response |
+| `headers` | list of `[name, value]`, without those of the transfer |
+| `body` | text; left out when the response has none |
+| `request.method` | such as `GET` |
+| `request.target` | path and query |
+| `request.headers` | list of `[name, value]` |
+| `request.body` | text; left out when the request has none or it is not text |
+
+Only what is text can be recorded. Using a recording, or editing it, copies it into a mock of the endpoint.

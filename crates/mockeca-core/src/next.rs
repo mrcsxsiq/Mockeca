@@ -59,6 +59,10 @@ pub enum Unusable {
     Address,
     #[error("the project no longer has it")]
     Gone,
+    #[error("the response is a mock, and not what the server sent")]
+    NotFromServer,
+    #[error("there is already an endpoint for this method and path")]
+    Exists,
 }
 
 struct Asked {

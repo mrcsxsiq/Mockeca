@@ -26,6 +26,7 @@ mod details;
 mod endpoints;
 mod next;
 mod popup;
+mod recordings;
 
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
@@ -849,7 +850,7 @@ async fn forward(mut events: mpsc::UnboundedReceiver<Event>, listener: Arc<dyn T
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::endpoints::{NewContent, RespondMode, SequenceStep, Share};
+    use crate::endpoints::{NewContent, NewResponse, RespondMode, SequenceStep, Share, path_match};
     use mockeca_core::secrets::InMemory;
 
     #[test]
@@ -1087,6 +1088,138 @@ mod tests {
     }
 
     #[test]
+    fn a_response_of_the_server_is_saved_and_new_ones_are_written() {
+        use std::io::{Read, Write};
+
+        let folder = std::env::temp_dir().join(format!("mockeca-saved-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+
+        // A server on this computer, which answers one call.
+        let server = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let address = server.local_addr().unwrap();
+        let served = std::thread::spawn(move || {
+            let (mut stream, _) = server.accept().unwrap();
+            let mut asked = [0; 1024];
+            assert!(stream.read(&mut asked).unwrap() > 0);
+            let body = r#"{"total": 1, "access_token": "secret"}"#;
+            let answer = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
+                 content-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(answer.as_bytes()).unwrap();
+        });
+
+        let engine = Engine::new().unwrap();
+        let (sender, _events) = mpsc::unbounded_channel();
+        let mut hosts = HostPolicy::default();
+        hosts.set("127.0.0.1", HostAction::Read);
+        hosts.set("api.example.com", HostAction::Read);
+        let config = Config {
+            listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            hosts,
+            authority: CertificateAuthority::load_or_create(&InMemory::default()).unwrap(),
+            extra_roots: Vec::new(),
+        };
+        let proxy = engine
+            .runtime
+            .block_on(proxy::start(config, sender))
+            .unwrap();
+        let port = proxy.address().port();
+        *lock(&engine.proxy) = Some(proxy);
+        engine
+            .create_project(&folder.to_string_lossy(), Vec::new())
+            .unwrap();
+        lock(&engine.proxy)
+            .as_ref()
+            .unwrap()
+            .set_project(Project::load(&folder).unwrap(), folder.clone());
+
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let request = format!(
+            "GET http://{address}/v1/orders HTTP/1.1\r\nHost: {address}\r\n\
+             Connection: close\r\n\r\n"
+        );
+        stream.write_all(request.as_bytes()).unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        served.join().unwrap();
+
+        let saved = engine.save_recording(1).unwrap();
+        assert!(engine.save_recording(99).is_err());
+        let listed = engine.recordings(&saved.endpoint);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(
+            (listed[0].id.as_str(), listed[0].status),
+            (saved.recording.as_str(), 200)
+        );
+        let details = engine.recording(saved.clone()).unwrap();
+        assert!(details.request.starts_with("GET /v1/orders HTTP/1.1\n"));
+        assert!(details.body.as_ref().unwrap().contains("(hidden)"));
+        assert_eq!(engine.endpoints()[0].request.path, "/v1/orders");
+        let copy = engine.mock_recording(saved.clone(), "Copy").unwrap();
+        assert_eq!(engine.mock(copy).unwrap().body, details.body);
+        engine.remove_recording(saved.clone()).unwrap();
+        assert!(engine.recordings(&saved.endpoint).is_empty());
+        assert!(engine.mock_recording(saved, "Copy").is_err());
+
+        let response = NewResponse {
+            name: "With reviews".to_owned(),
+            status: 201,
+            delay_ms: 0,
+            headers: vec![NameValue {
+                name: "content-type".to_owned(),
+                value: "application/json".to_owned(),
+            }],
+            body: r#"{"store": "{{path.id}}"}"#.to_owned(),
+            content: NewContent::Json,
+        };
+        let made = engine
+            .create_endpoint("GET", "/v1/stores/:id", response.clone())
+            .unwrap();
+        let answer = ask(port, "/v1/stores/3");
+        assert!(answer.starts_with("HTTP/1.1 201"), "{answer}");
+        assert!(answer.ends_with(r#"{"store": "3"}"#), "{answer}");
+        assert!(
+            engine
+                .create_endpoint("GET", "/v1/stores/:id", response.clone())
+                .is_err()
+        );
+
+        let silent = NewResponse {
+            content: NewContent::Timeout,
+            ..response.clone()
+        };
+        let silent = engine
+            .create_response(&made.endpoint, silent, false)
+            .unwrap();
+        assert_eq!(
+            engine.mock(silent).unwrap().failure,
+            Some(FailureKind::Timeout)
+        );
+        let second = NewResponse {
+            name: "Second".to_owned(),
+            ..response
+        };
+        let second = engine
+            .create_response(&made.endpoint, second, true)
+            .unwrap();
+        let listed = engine.endpoints();
+        let endpoint = listed.iter().find(|item| item.id == made.endpoint).unwrap();
+        assert_eq!(endpoint.answer, NextAnswer::Mock { id: second.mock });
+
+        assert_eq!(
+            path_match("/v1/stores/:id", "/v1/stores/3?page=1"),
+            Some(vec![NameValue {
+                name: "id".to_owned(),
+                value: "3".to_owned()
+            }])
+        );
+        assert_eq!(path_match("/v1/stores/:id", "/v1/shops/3"), None);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
     fn the_endpoints_of_the_open_project_are_listed_and_edited() {
         let folder = std::env::temp_dir().join(format!("mockeca-endpoints-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
@@ -1119,7 +1252,15 @@ mod tests {
             .unwrap()
             .set_project(Project::load(&folder).unwrap(), folder.clone());
 
-        let mock = engine.new_mock("get-a", "Empty list").unwrap();
+        let empty = NewResponse {
+            name: "Empty list".to_owned(),
+            status: 200,
+            delay_ms: 0,
+            headers: Vec::new(),
+            body: "{}".to_owned(),
+            content: NewContent::Json,
+        };
+        let mock = engine.create_response("get-a", empty, false).unwrap();
         assert_eq!(mock.mock, "empty-list");
         engine
             .answer_endpoint(
