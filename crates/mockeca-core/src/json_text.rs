@@ -104,6 +104,34 @@ pub fn find(
     Some(found)
 }
 
+/// The value at a dotted way such as `items.0.price`, as it is written. A repeated key counts
+/// the last time, as most parsers have it.
+pub fn get<'a>(text: &'a str, way: &str) -> Option<&'a str> {
+    let span = span_of(text, way)?;
+    Some(&text[span])
+}
+
+/// Where the value at a dotted way is.
+pub fn span_of(text: &str, way: &str) -> Option<Range<usize>> {
+    let parts: Vec<&str> = way.split('.').collect();
+    let leads = |path: &[Segment], _| {
+        path.len() == parts.len()
+            && path
+                .iter()
+                .zip(&parts)
+                .all(|(segment, part)| match segment {
+                    Segment::Key(key) => key == part,
+                    Segment::Index(index) => part.parse() == Ok(*index),
+                })
+    };
+    find(text, leads)?.pop()
+}
+
+/// A value as text: what a string says, or the value as written.
+pub fn as_text(value: &str) -> String {
+    serde_json::from_str(value).unwrap_or_else(|_| value.to_owned())
+}
+
 /// `text` with each of `changes` in place of its span. The spans are in order.
 pub fn splice(text: &str, changes: &[(Range<usize>, String)]) -> String {
     let mut result = String::with_capacity(text.len());
@@ -191,6 +219,16 @@ mod tests {
         let text = format!("{}{}", "[".repeat(100), "]".repeat(100));
 
         assert_eq!(values(&text, |path, _| path.len() == 99), ["[]"]);
+    }
+
+    #[test]
+    fn a_value_is_read_by_its_dotted_way() {
+        let text = r#"{"order": {"items": [{"id": 1.50}]}, "name": "Ana", "name": "Bia"}"#;
+
+        assert_eq!(get(text, "order.items.0.id"), Some("1.50"));
+        assert_eq!(get(text, "name").map(as_text).as_deref(), Some("Bia"));
+        assert_eq!(get(text, "order.items.1.id"), None);
+        assert_eq!(get("not json", "order"), None);
     }
 
     #[test]

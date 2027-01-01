@@ -11,6 +11,7 @@ publish.workspace = true
 hudsucker = { version = "0.25", default-features = false, features = ["rcgen-ca", "rustls-client", "http2"] }
 percent-encoding = "2"
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "tls12", "aws-lc-rs"] }
+regex = "1"
 rcgen = { version = "0.14", features = ["x509-parser"] }
 rustls-pki-types = "1"
 rustls-platform-verifier = "0.7"

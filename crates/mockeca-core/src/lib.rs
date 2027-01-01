@@ -6,6 +6,7 @@ pub mod devices;
 pub mod hosts;
 mod json_text;
 pub mod mask;
+pub mod matching;
 pub mod project;
 pub mod proxy;
 pub mod secrets;
