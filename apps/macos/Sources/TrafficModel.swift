@@ -72,6 +72,8 @@ struct HeldRequest: Identifiable, Equatable {
     /// By a breakpoint set in the app, and not one of the project.
     var removable = true
     var gaveUp = false
+    /// Seconds the app waited before it gave up.
+    var waited = 0
 
     /// Where requests like this one stop before the server.
     var breakpoint: Breakpoint {
@@ -122,7 +124,7 @@ final class TrafficModel {
             case let .held(id, atResponse, removable):
                 hold(id, atResponse: atResponse, removable: removable, now: now)
             case let .gaveUp(id):
-                giveUp(id)
+                giveUp(id, now: now)
             case .answered, .dropped, .stalled:
                 simulate(event)
             case let .response(id, status):
@@ -252,10 +254,11 @@ final class TrafficModel {
         )
     }
 
-    private func giveUp(_ id: UInt64) {
+    private func giveUp(_ id: UInt64, now: Date) {
         finish(id, .gaveUp)
         guard let index = held.firstIndex(where: { $0.id == id }) else { return }
         held[index].gaveUp = true
+        held[index].waited = max(0, Int(now.timeIntervalSince(held[index].since).rounded()))
     }
 
     private func finish(_ id: UInt64, _ outcome: TrafficRow.Outcome) {

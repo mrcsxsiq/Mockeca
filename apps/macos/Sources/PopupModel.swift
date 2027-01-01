@@ -11,6 +11,8 @@ struct PopupActions {
     var change: (RequestChanges) -> Void
     var changeResponse: (ResponseChanges) -> Void
     var answer: (HeldAnswer) -> Void
+    /// Picks the response of the next try of a request the app gave up on.
+    var answerNext: (HeldAnswer) -> Void
     var abort: () -> Void
     var saveMock: (_ name: String, _ status: UInt16, _ headers: [NameValue], _ body: String) async -> Void
     var removeBreakpoint: () -> Void
@@ -35,6 +37,7 @@ final class PopupModel {
     var response: ResponseDraft?
     var removeBreakpoint = false
     var saveAsMock = false
+    private(set) var gaveUp = false
     private(set) var ready = ReadyAnswer.all(nil)
     private(set) var next: NextTime?
 
@@ -45,6 +48,11 @@ final class PopupModel {
     }
 
     func load() async {
+        defer {
+            if held.gaveUp {
+                appGaveUp()
+            }
+        }
         guard request == nil, answer == nil else { return }
         if let details = await actions.details(held.id) {
             if held.atResponse {
@@ -122,17 +130,51 @@ final class PopupModel {
     }
 
     func use(_ answer: ReadyAnswer) {
-        finish { actions.answer(answer.answer) }
+        decide(answer.answer)
+    }
+
+    /// The app is not waiting anymore. What was typed of the answer it will not get stays, to
+    /// be given to its next try.
+    func appGaveUp() {
+        guard !gaveUp else { return }
+        gaveUp = true
+        guard response == nil, let answer, let code = answer.code, answer.changes != nil else { return }
+        let typed = MockDetails(
+            id: "",
+            status: code,
+            headers: RequestDraft.values(answer.headers),
+            body: answer.body,
+            file: nil,
+            failure: false,
+            once: false
+        )
+        response = ResponseDraft(source: .typed, name: nil, response: typed)
+    }
+
+    /// To this request, or to its next try when the app gave up on this one.
+    private func decide(_ answer: HeldAnswer) {
+        finish {
+            if gaveUp {
+                actions.answerNext(answer)
+                actions.dismiss()
+            } else {
+                actions.answer(answer)
+            }
+        }
     }
 
     /// The main button: what is on screen goes on.
     func send() async {
         guard let response else {
-            goOn()
+            if gaveUp {
+                finish { actions.dismiss() }
+            } else {
+                goOn()
+            }
             return
         }
         guard let answer = response.answer, let code = response.code else { return }
-        finish { actions.answer(answer) }
+        decide(answer)
         if saveAsMock {
             let headers = RequestDraft.values(response.headers)
             await actions.saveMock(response.savedName(), code, headers, response.body)

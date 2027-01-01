@@ -37,7 +37,7 @@ Follow this order exactly. Each step writes one line to the Log.
 
 1. **Host policy** (Settings, Hosts): `read`, `pass through` (tunnel, never decrypted) or `block`. The rest applies only to `read`. A host that is not listed passes through: it appears in the traffic list with a button to start reading it.
 2. **Find the endpoint** with host, method, path pattern and the endpoint's match mode (section 4).
-3. **Request breakpoint**, if there is one and breakpoints are active. Wait for the user (section 6).
+3. **Request breakpoint**, if there is one and breakpoints are active. Wait for the user (section 6). A request that has a one-shot answer (4.1) is not stopped: it is already decided.
 4. **Choose who answers.** The first level that has a choice for this endpoint wins:
    1. A one-shot answer picked in the breakpoint popup.
    2. The scenario of this device, if the device has its own.
@@ -131,7 +131,7 @@ The reference algorithm is in `design/prototype/Rules.dc.html`, functions `glob`
 - A response typed at the popup is filled in like the body of a mock: its dynamic values (section 4) are those of the request that is held. An edited request goes as typed, and what was not edited goes byte for byte. The inspector then shows the headers and body that went on; the row keeps the method and path the app asked for, which are what the next call is matched by.
 - Footer option: "remove this breakpoint" (do not stop here again), or "save as mock" while editing an answer.
 - Several requests can wait at once. Show the oldest first, say how many are waiting, and offer "continue all". Holding one request must never block another.
-- **The app decides the timeout, not Mockeca.** If the app closes the connection, the popup changes to "the app gave up", keeps what the user typed so it can be saved for the next try, and explains how to raise the timeout: `timeoutIntervalForRequest` on iOS, `readTimeout` on OkHttp.
+- **The app decides the timeout, not Mockeca.** If the app closes the connection, the popup changes to "the app gave up", keeps what the user typed so it can be saved for the next try, lets the user pick the response of that next try, and explains how to raise the timeout: `timeoutIntervalForRequest` on iOS, `readTimeout` on OkHttp.
 - If Mockeca is not in front, send a macOS notification and show the blue dot on the menu bar icon.
 
 ## 7. Main window

@@ -24,7 +24,10 @@ use std::{
 };
 
 use hudsucker::{
-    Proxy, hyper::Method, rustls::ClientConfig, rustls::crypto::aws_lc_rs,
+    Proxy,
+    hyper::{Method, Uri},
+    rustls::ClientConfig,
+    rustls::crypto::aws_lc_rs,
     tokio_tungstenite::Connector as Websocket,
 };
 use rustls_pki_types::CertificateDer;
@@ -456,6 +459,29 @@ impl RunningProxy {
     }
 
     /// Adds or removes a breakpoint. It applies to the requests made from now on.
+    /// Picks the response of the next call like the exchange `id`, for that call only. It is
+    /// not stopped before the server, since it is already decided. `false` when the exchange is
+    /// not remembered.
+    pub fn answer_next(&self, id: u64, mock: Mock) -> bool {
+        let Some(record) = self.record(id) else {
+            return false;
+        };
+        let Ok(uri) = record.url.parse::<Uri>() else {
+            return false;
+        };
+        let Some(host) = uri.host() else {
+            return false;
+        };
+        let call = Breakpoint {
+            side: Side::Request,
+            method: record.method.to_string(),
+            host: host.to_owned(),
+            path: uri.path().to_owned(),
+        };
+        self.shared.one_shots().insert(call, mock);
+        true
+    }
+
     pub fn set_breakpoint(&self, breakpoint: Breakpoint, on: bool) {
         let breakpoints = &self.shared.breakpoints;
         let mut breakpoints = breakpoints.write().unwrap_or_else(PoisonError::into_inner);
@@ -533,6 +559,7 @@ pub async fn start(
         stopping: AtomicBool::new(true),
         breakpoints: RwLock::default(),
         held: Mutex::default(),
+        one_shots: Mutex::default(),
         captures: Mutex::default(),
         events,
         next_id: AtomicU64::new(1),
@@ -621,6 +648,8 @@ struct Shared {
     breakpoints: RwLock<HashSet<Breakpoint>>,
     /// One channel for each request held, so that none waits for another.
     held: Mutex<HashMap<u64, oneshot::Sender<Decision>>>,
+    /// The responses picked for one call that has not come yet.
+    one_shots: Mutex<HashMap<Breakpoint, Mock>>,
     /// What was said in each exchange, for the inspector.
     captures: Mutex<Captures>,
     events: UnboundedSender<Event>,
@@ -694,6 +723,22 @@ impl Shared {
 
     fn held(&self) -> MutexGuard<'_, HashMap<u64, oneshot::Sender<Decision>>> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn one_shots(&self) -> MutexGuard<'_, HashMap<Breakpoint, Mock>> {
+        self.one_shots
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The response picked for this call, which is used up.
+    fn one_shot(&self, method: &Method, host: &str, path: &str) -> Option<Mock> {
+        self.one_shots().remove(&Breakpoint {
+            side: Side::Request,
+            method: method.to_string(),
+            host: host.to_owned(),
+            path: path.to_owned(),
+        })
     }
 
     fn stops(&self, method: &Method, host: &str, path: &str, side: Side) -> bool {
