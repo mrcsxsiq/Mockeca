@@ -17,10 +17,19 @@
     "%@ ago" : {
 
     },
+    "%@ and its responses are removed from the project." : {
+
+    },
+    "%@ is removed from the project." : {
+
+    },
     "%@ KB" : {
 
     },
     "%@ MB" : {
+
+    },
+    "%@ project, saved automatically" : {
 
     },
     "%@ s" : {
@@ -116,6 +125,9 @@
 
     },
     "Back" : {
+
+    },
+    "Back to the server" : {
 
     },
     "Body" : {
@@ -223,6 +235,21 @@
     "Delay" : {
 
     },
+    "Delete" : {
+
+    },
+    "Delete Endpoint…" : {
+
+    },
+    "Delete Response…" : {
+
+    },
+    "Delete this endpoint?" : {
+
+    },
+    "Delete this response?" : {
+
+    },
     "Device" : {
 
     },
@@ -271,13 +298,22 @@
     "Enabled" : {
 
     },
+    "Endpoints are saved in a project." : {
+
+    },
     "Error status" : {
 
     },
     "Failed" : {
 
     },
+    "Field" : {
+
+    },
     "Filter" : {
+
+    },
+    "Fixed" : {
 
     },
     "Folder" : {
@@ -290,6 +326,9 @@
 
     },
     "Goes to the real server, unchanged." : {
+
+    },
+    "GraphQL operation" : {
 
     },
     "Headers" : {
@@ -311,6 +350,15 @@
 
     },
     "How long it applies" : {
+
+    },
+    "How to respond" : {
+
+    },
+    "In sequence" : {
+
+    },
+    "In use" : {
 
     },
     "Insert value" : {
@@ -359,7 +407,13 @@
     "Log" : {
 
     },
+    "Match by" : {
+
+    },
     "Method" : {
+
+    },
+    "Method and path" : {
 
     },
     "Mock" : {
@@ -379,6 +433,12 @@
 
     },
     "Mockeca, paused" : {
+
+    },
+    "Mocking: %@" : {
+
+    },
+    "Mocks" : {
 
     },
     "Mocks active" : {
@@ -406,6 +466,9 @@
 
     },
     "New project" : {
+
+    },
+    "New response" : {
 
     },
     "Next time" : {
@@ -444,6 +507,9 @@
     "No project" : {
 
     },
+    "No project open" : {
+
+    },
     "No request matches" : {
 
     },
@@ -451,6 +517,9 @@
 
     },
     "No response yet." : {
+
+    },
+    "No response yet. Add one with New response." : {
 
     },
     "No response yet. It is stopped at a breakpoint." : {
@@ -462,10 +531,16 @@
     "No response." : {
 
     },
+    "No saved endpoint" : {
+
+    },
     "No scenario" : {
 
     },
     "No URL parameters." : {
+
+    },
+    "None" : {
 
     },
     "Not listening" : {
@@ -501,6 +576,9 @@
     "Opens the popup and waits for you to continue." : {
 
     },
+    "Operation name" : {
+
+    },
     "Other status" : {
 
     },
@@ -520,6 +598,12 @@
 
     },
     "Path" : {
+
+    },
+    "Path and body field" : {
+
+    },
+    "Path and URL parameters" : {
 
     },
     "Path parameter" : {
@@ -619,6 +703,9 @@
 
     },
     "Response body" : {
+
+    },
+    "Response name" : {
 
     },
     "Response stopped" : {
@@ -753,6 +840,9 @@
     "Stopped here" : {
 
     },
+    "Stops at a breakpoint" : {
+
+    },
     "Syntax colors" : {
 
     },
@@ -849,6 +939,9 @@
     "This request has no body." : {
 
     },
+    "This response still has (hidden) values." : {
+
+    },
     "Time" : {
 
     },
@@ -885,7 +978,16 @@
     "URL parameter" : {
 
     },
+    "URL parameters" : {
+
+    },
     "Use Folder" : {
+
+    },
+    "Use Mock this response on a request of the traffic." : {
+
+    },
+    "Use this response" : {
 
     },
     "Valid JSON" : {

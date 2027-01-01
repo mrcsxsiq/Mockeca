@@ -1,52 +1,23 @@
 import SwiftUI
 
-/// The parts of the app, in the order of the sidebar.
-private enum Page: CaseIterable, Identifiable {
-    case traffic, liveMessages, endpoints, rules, scenarios, devices, log, settings
-
-    var id: Self {
-        self
-    }
-
-    var title: LocalizedStringKey {
-        switch self {
-        case .traffic: "Traffic"
-        case .liveMessages: "Live messages"
-        case .endpoints: "Saved endpoints"
-        case .rules: "Rules"
-        case .scenarios: "Scenarios"
-        case .devices: "Devices"
-        case .log: "Log"
-        case .settings: "Settings"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .traffic: "arrow.left.arrow.right"
-        case .liveMessages: "waveform.path.ecg"
-        case .endpoints: "bookmark"
-        case .rules: "arrow.triangle.branch"
-        case .scenarios: "square.3.layers.3d"
-        case .devices: "iphone"
-        case .log: "terminal"
-        case .settings: "slider.horizontal.3"
-        }
-    }
-}
-
 struct Sidebar: View {
     let capture: Capture
 
     var body: some View {
-        // Only the traffic has a screen so far; the others show what is coming.
-        List(selection: .constant(Page.traffic)) {
+        List(selection: Binding(
+            get: { capture.page },
+            set: { page in
+                if let page, page.ready {
+                    capture.page = page
+                }
+            }
+        )) {
             ForEach(Page.allCases) { page in
                 Label(page.title, systemImage: page.symbol)
                     .badge(badge(of: page))
                     .tag(page)
-                    .selectionDisabled(page != .traffic)
-                    .disabled(page != .traffic)
+                    .selectionDisabled(!page.ready)
+                    .disabled(!page.ready)
             }
         }
         .safeAreaInset(edge: .top) {

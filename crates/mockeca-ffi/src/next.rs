@@ -46,6 +46,8 @@ pub struct NextTime {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct MockDetails {
     pub id: String,
+    pub name: String,
+    pub delay_ms: u64,
     pub status: u16,
     pub headers: Vec<NameValue>,
     /// `None` when it has no text: no body, a file or a failure.
@@ -121,6 +123,8 @@ impl MockDetails {
         };
         Self {
             id: mock.id.clone(),
+            name: mock.name.clone(),
+            delay_ms: mock.delay_ms,
             status: mock.status.unwrap_or(200),
             headers: headers
                 .map(|(name, value)| NameValue {
@@ -135,7 +139,7 @@ impl MockDetails {
         }
     }
 
-    /// `mock` with what was edited here. Its name, delay and failure stay.
+    /// `mock` with what was edited here. Its failure stays, and its name if it was erased.
     pub fn applied_to(self, mock: &Mock) -> Mock {
         let text = self.body.filter(|text| !text.is_empty());
         let body = match (text, &mock.body) {
@@ -146,7 +150,14 @@ impl MockDetails {
         // A header with no name cannot be sent.
         let headers = self.headers.into_iter();
         let headers = headers.filter(|header| !header.name.trim().is_empty());
+        let name = self.name.trim();
         Mock {
+            name: if name.is_empty() {
+                mock.name.clone()
+            } else {
+                name.to_owned()
+            },
+            delay_ms: self.delay_ms,
             status: mock.failure.is_none().then_some(self.status),
             headers: headers.map(|header| (header.name, header.value)).collect(),
             body,
@@ -196,6 +207,15 @@ mod tests {
         assert_eq!(changed.status, Some(404));
         assert_eq!(changed.headers, [("x-a".to_owned(), "1".to_owned())]);
         assert_eq!((changed.body, changed.delay_ms), (mock.body.clone(), 5));
+        assert_eq!(changed.name, "A");
+
+        details.name = " Renamed ".to_owned();
+        details.delay_ms = 500;
+        let changed = details.clone().applied_to(&mock);
+        assert_eq!(
+            (changed.name, changed.delay_ms),
+            ("Renamed".to_owned(), 500)
+        );
 
         details.body = Some("{}".to_owned());
         let text = details.applied_to(&mock).body;

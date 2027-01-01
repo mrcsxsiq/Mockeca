@@ -24,6 +24,8 @@ struct ProjectViewsTests {
         actions.mock = { _ in
             MockDetails(
                 id: "copy",
+                name: "copy",
+                delayMs: 0,
                 status: 200,
                 headers: header,
                 body: body,

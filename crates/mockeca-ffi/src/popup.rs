@@ -103,6 +103,8 @@ pub fn server_error_response() -> MockDetails {
     let headers = mock.headers.into_iter();
     MockDetails {
         id: mock.id,
+        name: mock.name,
+        delay_ms: mock.delay_ms,
         status: mock.status.unwrap_or(500),
         headers: headers
             .map(|(name, value)| NameValue { name, value })

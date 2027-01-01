@@ -23,6 +23,7 @@ use mockeca_core::{
 use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 
 mod details;
+mod endpoints;
 mod next;
 mod popup;
 
@@ -602,11 +603,7 @@ impl Engine {
 
     /// Writes what was edited of a mock.
     pub fn change_mock(&self, endpoint: &str, changed: MockDetails) -> Result<(), EngineError> {
-        let proxy = lock(&self.proxy);
-        let proxy = proxy
-            .as_ref()
-            .ok_or_else(|| failed("the proxy is not running"))?;
-        let change = |project: &mut Project| {
+        self.edit(|project| {
             let mock = project.endpoints.get(endpoint);
             let mock = mock.and_then(|endpoint| endpoint.mock(&changed.id));
             let mock = mock.ok_or(Unusable::Gone)?;
@@ -615,8 +612,7 @@ impl Engine {
             let id = mock.id.clone();
             project.change_mock(endpoint, mock)?;
             project.set_once(endpoint, &id, once)
-        };
-        proxy.change_project(change).map_err(failed)
+        })
     }
 
     /// Sends a held request to the server. `false` when the app is no longer waiting.
@@ -732,6 +728,18 @@ impl Engine {
 
 impl Engine {
     /// Changes the open project out of what was said in the exchange `id`.
+    /// Changes the open project and writes it.
+    fn edit<T>(
+        &self,
+        change: impl FnOnce(&mut Project) -> Result<T, Unusable>,
+    ) -> Result<T, EngineError> {
+        let proxy = lock(&self.proxy);
+        let proxy = proxy
+            .as_ref()
+            .ok_or_else(|| failed("the proxy is not running"))?;
+        proxy.change_project(change).map_err(failed)
+    }
+
     fn change_for<T>(
         &self,
         id: u64,
@@ -1074,6 +1082,72 @@ mod tests {
         let card = project_card(&path).unwrap();
         assert_eq!(card.hosts, ["api.example.com", "*.example.org"]);
         assert_eq!((card.endpoints, card.rules), (0, 0));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn the_endpoints_of_the_open_project_are_listed_and_edited() {
+        let folder = std::env::temp_dir().join(format!("mockeca-endpoints-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let engine = Engine::new().unwrap();
+        assert_eq!(engine.endpoints(), []);
+
+        let (sender, _events) = mpsc::unbounded_channel();
+        let config = Config {
+            listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            hosts: HostPolicy::default(),
+            authority: CertificateAuthority::load_or_create(&InMemory::default()).unwrap(),
+            extra_roots: Vec::new(),
+        };
+        let proxy = engine
+            .runtime
+            .block_on(proxy::start(config, sender))
+            .unwrap();
+        *lock(&engine.proxy) = Some(proxy);
+
+        engine
+            .create_project(&folder.to_string_lossy(), Vec::new())
+            .unwrap();
+        std::fs::write(
+            folder.join("endpoints/get-a.json"),
+            r#"{"version":1,"method":"GET","path":"/a","match":{"by":"query","params":{"x":"1"}}}"#,
+        )
+        .unwrap();
+        lock(&engine.proxy)
+            .as_ref()
+            .unwrap()
+            .set_project(Project::load(&folder).unwrap(), folder.clone());
+
+        let mock = engine.new_mock("get-a", "Empty list").unwrap();
+        assert_eq!(mock.mock, "empty-list");
+        engine
+            .answer_endpoint(
+                "get-a",
+                NextAnswer::Mock {
+                    id: mock.mock.clone(),
+                },
+            )
+            .unwrap();
+        let mut request = engine.endpoints()[0].request.clone();
+        "/b".clone_into(&mut request.path);
+        request.stops_response = true;
+        engine.change_endpoint("get-a", request.clone()).unwrap();
+
+        let listed = engine.endpoints();
+        assert_eq!(listed[0].request, request);
+        assert_eq!(listed[0].mocks[0].name, "Empty list");
+        assert_eq!(listed[0].mocks[0].status, Some(200));
+
+        // A path that cannot be one is refused, and nothing changes.
+        "b".clone_into(&mut request.path);
+        assert!(engine.change_endpoint("get-a", request).is_err());
+        assert_eq!(engine.endpoints(), listed);
+
+        engine.remove_mock(mock).unwrap();
+        assert_eq!(engine.endpoints()[0].answer, NextAnswer::Unmatched);
+        engine.remove_endpoint("get-a").unwrap();
+        assert_eq!(engine.endpoints(), []);
+        assert!(!folder.join("endpoints/get-a.json").exists());
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

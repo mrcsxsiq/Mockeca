@@ -11,6 +11,8 @@ final class Capture {
     let projects = ProjectList()
     /// The folder of the open project.
     private(set) var projectFolder: URL?
+    /// The part of the app on screen.
+    var page = Page.traffic
     /// Whether the list of projects is on screen.
     var showingProjects = false
     private(set) var listeningPort: UInt16?

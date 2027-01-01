@@ -3,44 +3,22 @@ import SwiftUI
 struct MainView: View {
     @Bindable var capture: Capture
     @State private var view = TrafficViewState()
+    @State private var endpoints = EndpointsModel()
 
     var body: some View {
         NavigationSplitView {
             Sidebar(capture: capture)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 208, max: 280)
         } detail: {
-            let shown = view.shown(of: capture.traffic.rows)
-            VStack(spacing: 0) {
-                traffic(shown).frame(maxWidth: .infinity, maxHeight: .infinity)
-                Divider()
-                StatusBar(
-                    capture: capture,
-                    shown: view.filtering ? shown.count { !$0.method.isEmpty } : capture.traffic.requestCount
-                )
-            }
-            .navigationTitle("Traffic")
-            .navigationSubtitle(titled(subtitle))
-            .toolbar { MainToolbar(capture: capture, view: view) }
-            .searchable(text: $view.text, placement: .toolbar, prompt: "Filter")
-            .inspector(isPresented: inspecting) {
-                if let inspected {
-                    InspectorView(
-                        row: inspected,
-                        load: { await capture.details(of: $0) },
-                        close: { view.selected = nil },
-                        actions: capture.projectActions,
-                        revision: capture.revision,
-                        breakpoints: capture.traffic.breakpoints,
-                        setBreakpoint: { capture.setBreakpoint($0, enabled: $1) },
-                        repeatRequest: capture.paused || inspected.request == nil
-                            ? nil : { capture.repeatRequest(inspected) },
-                        tab: $view.tab
-                    )
-                    .inspectorColumnWidth(min: 380, ideal: 460, max: 720)
-                }
+            switch capture.page {
+            case .endpoints: savedEndpoints
+            default: traffic
             }
         }
-        .focusedSceneValue(\.requestMenu, capture.requestMenu(for: inspected, view: view))
+        .focusedSceneValue(
+            \.requestMenu,
+            capture.requestMenu(for: capture.page == .traffic ? inspected : nil, view: view)
+        )
         .frame(minWidth: 960, minHeight: 560)
         .sheet(item: .constant(capture.traffic.held.first)) { held in
             popup(for: held)
@@ -65,6 +43,66 @@ struct MainView: View {
         }
     }
 
+    @ViewBuilder private var traffic: some View {
+        let shown = view.shown(of: capture.traffic.rows)
+        VStack(spacing: 0) {
+            table(shown).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Divider()
+            StatusBar(
+                capture: capture,
+                shown: view.filtering ? shown.count { !$0.method.isEmpty } : capture.traffic.requestCount
+            )
+        }
+        .navigationTitle("Traffic")
+        .navigationSubtitle(titled(subtitle))
+        .toolbar { MainToolbar(capture: capture, view: view) }
+        .searchable(text: $view.text, placement: .toolbar, prompt: "Filter")
+        .inspector(isPresented: inspecting) {
+            if let inspected {
+                InspectorView(
+                    row: inspected,
+                    load: { await capture.details(of: $0) },
+                    close: { view.selected = nil },
+                    actions: capture.projectActions,
+                    revision: capture.revision,
+                    breakpoints: capture.traffic.breakpoints,
+                    setBreakpoint: { capture.setBreakpoint($0, enabled: $1) },
+                    repeatRequest: capture.paused || inspected.request == nil
+                        ? nil : { capture.repeatRequest(inspected) },
+                    tab: $view.tab
+                )
+                .inspectorColumnWidth(min: 380, ideal: 460, max: 720)
+            }
+        }
+    }
+
+    private var savedEndpoints: some View {
+        EndpointsView(
+            model: endpoints,
+            hasProject: capture.project != nil,
+            reload: "\(capture.projectFolder?.path ?? "") \(capture.revision)",
+            openProjects: { capture.showingProjects = true }
+        )
+        .onAppear { endpoints.actions = capture.endpointActions }
+        .navigationTitle("Saved endpoints")
+        .navigationSubtitle(subtitleOfProject)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Toggle("Mocks active", isOn: Binding(
+                    get: { capture.mocksActive },
+                    set: { capture.setMocksActive($0) }
+                ))
+                .toggleStyle(.checkbox)
+                .help("With the mocks off, everything goes to the server")
+            }
+        }
+    }
+
+    private var subtitleOfProject: Text {
+        guard let project = capture.project else { return Text("No project") }
+        return Text("\(project) project, saved automatically")
+    }
+
     private func popup(for held: HeldRequest) -> some View {
         BreakpointPopup(
             held: held,
@@ -84,7 +122,7 @@ struct MainView: View {
         Binding(get: { inspected != nil }, set: { if !$0 { view.selected = nil } })
     }
 
-    @ViewBuilder private func traffic(_ shown: [TrafficRow]) -> some View {
+    @ViewBuilder private func table(_ shown: [TrafficRow]) -> some View {
         if capture.traffic.rows.isEmpty {
             ContentUnavailableView {
                 VStack(spacing: 12) {
