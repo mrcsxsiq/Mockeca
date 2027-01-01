@@ -254,3 +254,27 @@ fn send_to(
 ) -> tokio::task::JoinHandle<reqwest::Result<reqwest::Response>> {
     tokio::spawn(client.get(url).send())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_response_can_be_picked_for_the_next_try_of_an_app_that_gave_up() {
+    let mut bench = bench().await;
+    bench.stop_at("POST", "/payments");
+    let sent = bench.send("POST", "/payments", ORDER);
+    let (id, _) = held(&mut bench).await;
+    sent.abort();
+    while !matches!(bench.next().await, Event::GaveUp { .. }) {}
+
+    assert!(bench.running.answer_next(id, mock("declined", 402, "{}")));
+    assert!(!bench.running.answer_next(999, mock("declined", 402, "{}")));
+
+    // The next try is not stopped: it was already decided.
+    let response = bench.send("POST", "/payments", ORDER).await.unwrap();
+    assert_eq!(response.unwrap().status().as_u16(), 402);
+    assert_eq!(bench.calls(), 0);
+
+    // And only that one.
+    let again = bench.send("POST", "/payments", ORDER);
+    let (id, _) = held(&mut bench).await;
+    bench.running.decide(id, Decision::Continue);
+    assert_eq!(again.await.unwrap().unwrap().status().as_u16(), 201);
+}

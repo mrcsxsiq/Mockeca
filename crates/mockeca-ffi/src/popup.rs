@@ -117,8 +117,19 @@ pub fn server_error_response() -> MockDetails {
 /// A mock made of what was typed.
 pub fn typed(name: String, status: u16, headers: Vec<NameValue>, body: String) -> Mock {
     let mut headers = pairs(headers);
-    // A header with no name cannot be sent.
-    headers.retain(|(name, _)| !name.trim().is_empty());
+    // A header with no name cannot be sent, and those that frame a body are not typed: a
+    // response that was captured brings its own.
+    let framing = [
+        "content-length",
+        "content-encoding",
+        "transfer-encoding",
+        "connection",
+        "x-mockeca",
+    ];
+    headers.retain(|(name, _)| {
+        let name = name.trim();
+        !name.is_empty() && !framing.iter().any(|own| name.eq_ignore_ascii_case(own))
+    });
     Mock {
         id: String::new(),
         name,

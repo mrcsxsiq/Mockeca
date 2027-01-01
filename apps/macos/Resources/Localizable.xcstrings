@@ -69,6 +69,9 @@
     "Add header" : {
 
     },
+    "after %lld s" : {
+
+    },
     "All devices" : {
 
     },
@@ -76,6 +79,12 @@
 
     },
     "Android Emulator" : {
+
+    },
+    "Android, OkHttpClient.Builder" : {
+
+    },
+    "Answer on the next attempt" : {
 
     },
     "Answer without calling the server" : {
@@ -276,7 +285,13 @@
     "iOS Simulator" : {
 
     },
+    "iOS, URLSessionConfiguration" : {
+
+    },
     "JSON of the answer" : {
+
+    },
+    "Keep %@" : {
 
     },
     "Let every request that waits go on" : {
@@ -479,7 +494,7 @@
     "Query" : {
 
     },
-    "Raise its timeout: timeoutIntervalForRequest on iOS, readTimeout on OkHttp." : {
+    "Raise the limit in the debug build to get more time at the breakpoint." : {
 
     },
     "Random" : {
@@ -665,6 +680,9 @@
     "Stopped at response" : {
 
     },
+    "Stopped here" : {
+
+    },
     "Syntax colors" : {
 
     },
@@ -674,7 +692,10 @@
     "The app closed the connection without an answer" : {
 
     },
-    "The app gave up" : {
+    "The app decides how long to wait" : {
+
+    },
+    "The app gave up waiting" : {
 
     },
     "The app gets a network error" : {

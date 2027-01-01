@@ -28,6 +28,9 @@ extension Capture {
             answer: { answer in
                 self.decide(held) { $0.answerWith(id: held.id, answer: answer) }
             },
+            answerNext: { answer in
+                _ = self.engine?.answerNext(id: held.id, answer: answer)
+            },
             abort: {
                 self.decide(held) { $0.abortRequest(id: held.id) }
             },

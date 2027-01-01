@@ -612,6 +612,21 @@ impl Engine {
         mock.is_some_and(|mock| self.decide(id, Decision::Mock(Box::new(mock))))
     }
 
+    /// Picks the response of the next call like the exchange `id`, which the app gave up on.
+    /// `false` when the exchange or the mock is gone.
+    pub fn answer_next(&self, id: u64, answer: HeldAnswer) -> bool {
+        let mock = answer.mock(|mock| {
+            let endpoint = lock(&self.proxy).as_ref()?.endpoint(&mock.endpoint)?;
+            endpoint.mock(&mock.mock).cloned()
+        });
+        let proxy = lock(&self.proxy);
+        mock.is_some_and(|mock| {
+            proxy
+                .as_ref()
+                .is_some_and(|proxy| proxy.answer_next(id, mock))
+        })
+    }
+
     /// The app gets a network error. `false` when it is no longer waiting.
     pub fn abort_request(&self, id: u64) -> bool {
         self.decide(id, Decision::Abort)

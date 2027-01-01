@@ -35,10 +35,10 @@ struct BreakpointPopup: View {
             Divider()
             HStack(alignment: .top, spacing: 12) {
                 Group {
-                    if gaveUp {
-                        gaveUpNote
-                    } else if model.response != nil {
+                    if model.response != nil {
                         ResponsePane(model: model)
+                    } else if gaveUp {
+                        GaveUpNote()
                     } else if held.atResponse {
                         AnswerPane(model: model)
                     } else {
@@ -48,7 +48,6 @@ struct BreakpointPopup: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 ReadyList(model: model)
                     .frame(width: 230)
-                    .disabled(gaveUp)
             }
             .padding(EdgeInsets(top: 14, leading: 20, bottom: 0, trailing: 12))
             footer
@@ -58,6 +57,7 @@ struct BreakpointPopup: View {
         .interactiveDismissDisabled()
         .onExitCommand { model.back() }
         .task { await model.load() }
+        .onChange(of: gaveUp) { model.appGaveUp() }
     }
 
     private var header: some View {
@@ -82,10 +82,10 @@ struct BreakpointPopup: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(Text(model.held.since, style: .relative)) ago")
+                    elapsed
                         .fontWeight(.semibold)
                         .monospacedDigit()
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(gaveUp ? Color.red : .blue)
                     if waiting > 0 {
                         Text("^[\(waiting) more request](inflect: true) waiting")
                             .foregroundStyle(.secondary)
@@ -98,7 +98,14 @@ struct BreakpointPopup: View {
         .background(.quaternary.opacity(0.5))
     }
 
+    private var elapsed: Text {
+        gaveUp ? Text("after \(held.waited) s") : Text("\(Text(held.since, style: .relative)) ago")
+    }
+
     private var subtitle: Text {
+        if gaveUp {
+            return Text("The app gave up waiting")
+        }
         let from = device ?? model.held.host
         return held.atResponse
             ? Text("\(from), before the response reaches the app")
@@ -121,7 +128,7 @@ struct BreakpointPopup: View {
                     .background(Capsule().fill(.blue.opacity(0.14)))
                     .help("The request already passed")
             } else {
-                stopped(Text("Stopped at request"))
+                stopped(gaveUp ? Text("Stopped here") : Text("Stopped at request"))
             }
             line(passed: held.atResponse)
             Text(verbatim: answerer.name)
@@ -178,18 +185,6 @@ struct BreakpointPopup: View {
         )
     }
 
-    private var gaveUpNote: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("The app gave up").font(.headline)
-                Text("Raise its timeout: timeoutIntervalForRequest on iOS, readTimeout on OkHttp.")
-                    .foregroundStyle(.secondary)
-            }
-        } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-        }
-    }
-
     private var footer: some View {
         HStack(spacing: 12) {
             if !gaveUp {
@@ -209,26 +204,24 @@ struct BreakpointPopup: View {
                     .help("Let every request that waits go on")
             }
             Button {
-                if gaveUp {
-                    actions.dismiss()
-                } else {
-                    Task { await model.send() }
-                }
+                Task { await model.send() }
             } label: {
                 primaryTitle
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
-            .disabled(!gaveUp && !model.canSend)
+            .disabled(!model.canSend)
         }
         .padding(EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20))
     }
 
     private var primaryTitle: Text {
-        if gaveUp {
-            Text("Close")
+        if let response = model.response, gaveUp {
+            Text("Keep \(response.status)")
         } else if let response = model.response {
             Text("Return \(response.status)")
+        } else if gaveUp {
+            Text("Close")
         } else if model.edited {
             Text("Continue with edits")
         } else {

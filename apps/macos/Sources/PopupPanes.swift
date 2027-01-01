@@ -182,6 +182,39 @@ private struct FixedNote: View {
     }
 }
 
+/// Why the app is gone, and how to make it wait longer.
+struct GaveUpNote: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("The app decides how long to wait")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Raise the limit in the debug build to get more time at the breakpoint.")
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 7)
+                setting(Text("iOS, URLSessionConfiguration"), "timeoutIntervalForRequest = 300")
+                setting(Text("Android, OkHttpClient.Builder"), "readTimeout(5, TimeUnit.MINUTES)")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func setting(_ title: Text, _ code: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            title.font(.caption.weight(.semibold))
+            Text(verbatim: code)
+                .monospaced()
+                .textSelection(.enabled)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        }
+        .padding(.bottom, 7)
+    }
+}
+
 /// The frame around the body and the headers, with the switch between them.
 private struct EditorCard<Content: View>: View {
     @Binding var headers: Bool
@@ -232,7 +265,10 @@ struct ReadyList: View {
     }
 
     private var title: Text {
-        model.held.atResponse ? Text("Replace the response with") : Text("Answer without calling the server")
+        if model.gaveUp {
+            return Text("Answer on the next attempt")
+        }
+        return model.held.atResponse ? Text("Replace the response with") : Text("Answer without calling the server")
     }
 
     private func row(_ answer: ReadyAnswer) -> some View {

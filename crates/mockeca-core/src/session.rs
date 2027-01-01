@@ -34,6 +34,8 @@ pub enum Reply {
 /// The level that made the choice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
+    /// A response picked for this one call at a popup.
+    Popup,
     DeviceScenario(String),
     Scenario(String),
     Endpoint,

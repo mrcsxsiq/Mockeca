@@ -200,6 +200,24 @@ impl Handler {
             },
         };
 
+        // A response picked for this call at the popup of one the app gave up on: it is not
+        // asked about again.
+        if let Some(mock) = shared.one_shot(&method, &host, path) {
+            let req = match buffered(req).await {
+                Ok((req, body)) => {
+                    exchange.facts.body = body;
+                    req
+                }
+                Err(reason) => {
+                    shared.send(Event::Failed { id, reason });
+                    return not_received();
+                }
+            };
+            shared.log(id, Step::Choice(Some(Source::Popup)));
+            drain(req).await;
+            return self.chosen_at_popup(exchange, mock).await;
+        }
+
         // 3. The request breakpoint. A rule that only looks at the request stops here too.
         let stops_here = endpoint
             .as_ref()
