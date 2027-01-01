@@ -14,3 +14,8 @@ struct MainView: View {
 #Preview {
     MainView()
 }
+
+func probeFunction()  {
+    let value:Any = 1
+    print(value as! Int)
+}

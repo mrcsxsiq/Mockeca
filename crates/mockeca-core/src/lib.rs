@@ -15,3 +15,5 @@ mod tests {
         assert!(parts.iter().all(|part| part.parse::<u64>().is_ok()));
     }
 }
+
+pub fn probe( v: &Vec<u8>)->bool{ v.len() == 0 }
