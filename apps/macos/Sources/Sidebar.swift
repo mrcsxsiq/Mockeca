@@ -86,12 +86,23 @@ struct Sidebar: View {
     }
 }
 
-/// The open project, and how to open another until the project screens exist.
+/// The open project, and how to open another.
 private struct ProjectMenu: View {
     let capture: Capture
 
     var body: some View {
-        Menu {
+        @Bindable var capture = capture
+        return Menu {
+            ForEach(capture.projects.entries.prefix(8)) { entry in
+                Toggle(isOn: Binding(
+                    get: { capture.projectFolder?.path == entry.id },
+                    set: { _ in capture.openProject(at: entry.folder) }
+                )) {
+                    Text(verbatim: entry.name)
+                }
+            }
+            Divider()
+            Button("All Projects…") { capture.showingProjects = true }
             Button("Open Project…") { capture.chooseProject() }
             Button("Close Project") { capture.closeProject() }
                 .disabled(capture.project == nil)
@@ -106,6 +117,17 @@ private struct ProjectMenu: View {
         .fontWeight(.semibold)
         .frame(maxWidth: .infinity, alignment: .leading)
         .disabled(capture.listeningPort == nil)
+        // On the menu, and not on the window, which already shows the popup as a sheet.
+        .sheet(isPresented: $capture.showingProjects) {
+            ProjectsView(
+                projects: capture.projects,
+                open: capture.projectFolder,
+                card: { await capture.card(of: $0) },
+                choose: { capture.openProject(at: $0) },
+                create: { await capture.create($0) },
+                close: { capture.showingProjects = false }
+            )
+        }
     }
 }
 

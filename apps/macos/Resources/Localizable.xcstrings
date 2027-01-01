@@ -51,6 +51,16 @@
     "%lld s" : {
 
     },
+    "^[%lld endpoint](inflect: true), ^[%lld rule](inflect: true)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%1$lld endpoint](inflect: true), ^[%2$lld rule](inflect: true)"
+          }
+        }
+      }
+    },
     "^[%lld mocked endpoint](inflect: true)" : {
 
     },
@@ -78,6 +88,9 @@
     "All devices" : {
 
     },
+    "All Projects…" : {
+
+    },
     "Always" : {
 
     },
@@ -99,6 +112,9 @@
     "App" : {
 
     },
+    "App name" : {
+
+    },
     "Back" : {
 
     },
@@ -112,6 +128,9 @@
 
     },
     "Breakpoints, %lld" : {
+
+    },
+    "Cancel" : {
 
     },
     "Capture" : {
@@ -183,6 +202,9 @@
     "Copy of %@" : {
 
     },
+    "Create project" : {
+
+    },
     "Create rule" : {
 
     },
@@ -216,6 +238,9 @@
     "DNS" : {
 
     },
+    "Done" : {
+
+    },
     "Download" : {
 
     },
@@ -226,6 +251,9 @@
 
     },
     "Duration" : {
+
+    },
+    "Each project is a folder of JSON files. You can version it in Git and share it with your team." : {
 
     },
     "Edit" : {
@@ -252,6 +280,9 @@
     "Filter" : {
 
     },
+    "Folder" : {
+
+    },
     "Format" : {
 
     },
@@ -270,7 +301,13 @@
     "Hide details" : {
 
     },
+    "Hide tokens and cookies when saving" : {
+
+    },
     "Host" : {
+
+    },
+    "Hosts" : {
 
     },
     "How long it applies" : {
@@ -368,6 +405,9 @@
     "Never answered, on purpose" : {
 
     },
+    "New project" : {
+
+    },
     "Next time" : {
 
     },
@@ -452,6 +492,9 @@
     "Only what you save" : {
 
     },
+    "Open now" : {
+
+    },
     "Open Project…" : {
 
     },
@@ -495,6 +538,9 @@
 
     },
     "Preview with sample values" : {
+
+    },
+    "Projects" : {
 
     },
     "Protocol" : {
@@ -615,6 +661,9 @@
 
     },
     "Scenarios" : {
+
+    },
+    "Secrets are always hidden before anything is saved" : {
 
     },
     "Send" : {
@@ -749,6 +798,9 @@
     "The mock %@" : {
 
     },
+    "The project cannot be made now." : {
+
+    },
     "The project has no mock for it" : {
 
     },
@@ -770,6 +822,9 @@
     "The server was not called" : {
 
     },
+    "There is a project with this name already." : {
+
+    },
     "This body is no longer kept, or is too large to keep." : {
 
     },
@@ -777,6 +832,9 @@
 
     },
     "This endpoint has no mock in use. Turn the response you are viewing into an editable mock." : {
+
+    },
+    "This folder is gone or cannot be read" : {
 
     },
     "This Mac" : {

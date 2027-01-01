@@ -74,7 +74,7 @@ extension Capture {
         panel.message = String(localized: "Mocks are saved in a project folder. Choose one, or make a new one.")
         panel.prompt = String(localized: "Use Folder")
         guard let engine, panel.runModal() == .OK, let folder = panel.url else { return false }
-        let made: Void? = await perform { try engine.createProject(folder: folder.path) }
+        let made: Void? = await perform { try engine.createProject(folder: folder.path, hosts: []) }
         guard made != nil else { return false }
         await open(folder)
         return project != nil

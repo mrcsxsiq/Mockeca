@@ -8,6 +8,11 @@ final class Capture {
     nonisolated static let port: UInt16 = 9090
 
     let traffic = TrafficModel()
+    let projects = ProjectList()
+    /// The folder of the open project.
+    private(set) var projectFolder: URL?
+    /// Whether the list of projects is on screen.
+    var showingProjects = false
     private(set) var listeningPort: UInt16?
     /// Names of the devices connected.
     private(set) var devices: [String] = []
@@ -105,6 +110,8 @@ final class Capture {
         let opened: Void? = await perform { try engine.openProject(folder: folder.path) }
         if opened != nil {
             project = folder.deletingPathExtension().lastPathComponent
+            projectFolder = URL(filePath: folder.path, directoryHint: .isDirectory)
+            projects.opened(folder)
             // The engine starts a project with no scenario.
             scenario = nil
             refreshSummary()
@@ -114,6 +121,7 @@ final class Capture {
     func closeProject() {
         engine?.closeProject()
         project = nil
+        projectFolder = nil
         scenario = nil
         refreshSummary()
     }
@@ -268,7 +276,7 @@ final class Capture {
         problem = String(localized: "Some settings could not be restored. Run these yourself:\n\(commands)")
     }
 
-    private func message(of error: any Error) -> String {
+    func message(of error: any Error) -> String {
         if case let EngineError.Failed(message) = error {
             return message
         }

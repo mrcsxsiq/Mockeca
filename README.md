@@ -47,7 +47,7 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 
 The tag at the left of a request stops the next ones with the same method, host and path, before they reach the server. A popup lets you continue, or answer with a JSON of your own, which the app receives byte for byte.
 
-File > Open Project… opens a [project folder](docs/PROJECT-FORMAT.md), and its mocks, rules and scenarios then answer; "Answered by" names the one that did. The window does not edit them yet: change the files, and the app reads them again.
+File > All Projects… lists and creates [project folders](docs/PROJECT-FORMAT.md), and File > Open Project… opens any other. The mocks, rules and scenarios of the open project then answer; "Answered by" names the one that did. The window does not edit them yet: change the files, and the app reads them again.
 
 This is a first version of the windows in the images above.
 

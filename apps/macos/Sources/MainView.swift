@@ -47,6 +47,12 @@ struct MainView: View {
                 // A request can be held twice: before the server and with its answer.
                 .id("\(held.id) \(held.atResponse)")
         }
+        // A stopped request has to be answered now: the list of projects gives way to it.
+        .onChange(of: capture.traffic.held.first?.id) { _, id in
+            if id != nil {
+                capture.showingProjects = false
+            }
+        }
         .alert("Something went wrong", isPresented: shows(\.problem), presenting: capture.problem) { _ in
             Button("OK") {}
         } message: { problem in
