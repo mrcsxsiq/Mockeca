@@ -331,3 +331,24 @@ fn a_rule_that_cannot_run_is_refused() {
     assert!(expression.contains("cannot be read"), "{expression}");
     assert!(status.contains("42, which is not one"), "{status}");
 }
+
+#[test]
+fn the_order_of_headers_and_repeated_names_survive_saving() {
+    let folder = Folder::new("headers");
+    let mut project = project();
+    let headers: Vec<(String, String)> = [
+        ("Set-Cookie", "theme=light"),
+        ("Cache-Control", "no-store"),
+        ("set-cookie", "page=2"),
+        ("Set-Cookie", "theme=light"),
+    ]
+    .map(|(name, value)| (name.to_owned(), value.to_owned()))
+    .into();
+    let endpoint = project.endpoints.get_mut("get-products").unwrap();
+    endpoint.mocks[0].headers.clone_from(&headers);
+
+    project.save(folder.path()).unwrap();
+    let loaded = Project::load(folder.path()).unwrap();
+
+    assert_eq!(loaded.endpoints["get-products"].mocks[0].headers, headers);
+}

@@ -51,6 +51,9 @@
     "^[%lld request](inflect: true)" : {
 
     },
+    "Add header" : {
+
+    },
     "All devices" : {
 
     },
@@ -236,7 +239,13 @@
     "Move %@ up" : {
 
     },
+    "Name" : {
+
+    },
     "Never answered, on purpose" : {
+
+    },
+    "No headers." : {
 
     },
     "No mock" : {
@@ -315,6 +324,9 @@
 
     },
     "Read from now on" : {
+
+    },
+    "Remove %@" : {
 
     },
     "Remove breakpoint from %@" : {
@@ -447,6 +459,12 @@
 
     },
     "Valid JSON" : {
+
+    },
+    "Value" : {
+
+    },
+    "Value of %@" : {
 
     },
     "Waiting" : {
