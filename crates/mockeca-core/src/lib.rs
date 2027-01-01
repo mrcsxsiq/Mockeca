@@ -1,6 +1,8 @@
 //! The Mockeca engine. It never depends on user interface code.
 
 pub mod ca;
+pub mod hosts;
+pub mod proxy;
 pub mod secrets;
 
 /// Version of the engine, as declared by the workspace.
