@@ -9,8 +9,8 @@ use flate2::{Compression, read::GzEncoder};
 use mockeca_core::{
     hosts::HostAction,
     project::{
-        Action, Condition, Endpoint, Failure, Field, Join, Match, Mock, MockBody, Op, Project,
-        Respond, Rule, Settings, Stops, Unmatched, VERSION,
+        Action, Choice, Condition, Endpoint, Failure, Field, Join, Match, Mock, MockBody, Op,
+        Project, Respond, Rule, RuleSet, Scenario, Settings, Stops, Unmatched, VERSION,
     },
     proxy::{By, Decision, Event, Origin, Side, Step},
     session::Source,
@@ -789,4 +789,133 @@ async fn a_rule_can_wait_and_drop_and_does_not_touch_what_the_popup_answered() {
     let response = request.await.unwrap().unwrap();
     assert_eq!(response.status(), 200);
     assert_eq!(response.text().await.unwrap(), "{}");
+}
+
+/// Two endpoints with a mock each, and two scenarios that choose otherwise.
+async fn switched() -> Bench {
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    let mut orders = endpoint("/orders", fixed(false));
+    orders.mocks.push(Mock {
+        id: "late".to_owned(),
+        name: "Late".to_owned(),
+        ..mock("", "[]")
+    });
+    let products = endpoint("/products", fixed(false));
+    let scenario = |name: &str, choices: &[(&str, Choice)], unmatched, rules| Scenario {
+        name: name.to_owned(),
+        choices: choices
+            .iter()
+            .map(|(id, choice)| ((*id).to_owned(), choice.clone()))
+            .collect(),
+        unmatched,
+        rules,
+    };
+    let project = Project {
+        endpoints: BTreeMap::from([
+            ("orders".to_owned(), orders),
+            ("products".to_owned(), products),
+        ]),
+        rules: vec![rule(
+            "Gone",
+            Vec::new(),
+            vec![Action::SetStatus { status: 410 }],
+        )],
+        scenarios: vec![
+            scenario(
+                "Everything down",
+                &[
+                    ("orders", Choice::ServerError),
+                    ("products", Choice::NoConnection),
+                ],
+                Unmatched::Error { status: 501 },
+                RuleSet::None,
+            ),
+            scenario(
+                "Late",
+                &[
+                    ("orders", Choice::Mock("late".to_owned())),
+                    ("products", Choice::Breakpoint),
+                ],
+                Unmatched::Pass,
+                RuleSet::Only("Gone".to_owned()),
+            ),
+        ],
+        ..Project::default()
+    };
+    bench.running.set_project(project, PathBuf::new());
+    bench
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_active_scenario_chooses_for_every_endpoint() {
+    let mut bench = switched().await;
+    assert!(!bench.running.set_scenario(Some("Missing")));
+    assert!(bench.running.set_scenario(Some("Everything down")));
+
+    let orders = get(&bench, "/orders").await;
+    let products = bench.send("GET", "/products", "").await.unwrap();
+    let other = get(&bench, "/other").await;
+
+    assert_eq!(orders.status(), 500);
+    assert_eq!(orders.headers()["x-mockeca"], "Everything down");
+    assert_eq!(
+        orders.text().await.unwrap(),
+        r#"{"error":"server_error","message":"Simulated server error."}"#
+    );
+    assert!(products.is_err(), "{products:?}");
+    // Its own policy for what has no endpoint, and none of the rules.
+    assert_eq!(other.status(), 501);
+    assert_eq!(bench.calls(), 0);
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Answered {
+            id: 1,
+            status: 500,
+            by: By::Scenario("Everything down".to_owned())
+        }
+    );
+
+    // Off again: the endpoint's own choice, and the project's rules.
+    assert!(bench.running.set_scenario(None));
+    assert_eq!(get(&bench, "/orders").await.status(), 410);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_scenario_of_a_device_wins_over_the_active_one() {
+    let mut bench = switched().await;
+    let device = "127.0.0.1".parse().unwrap();
+    bench.running.set_scenario(Some("Everything down"));
+    assert!(bench.running.set_device_scenario(device, Some("Late")));
+
+    // Its mock, and the one rule the scenario keeps.
+    let orders = get(&bench, "/orders").await;
+    assert_eq!(orders.status(), 410);
+    assert_eq!(orders.headers()["x-mockeca"], "Gone");
+    assert_eq!(orders.text().await.unwrap(), "[]");
+    assert!(
+        bench
+            .steps()
+            .await
+            .contains(&Step::Choice(Some(Source::DeviceScenario(
+                "Late".to_owned()
+            ))))
+    );
+
+    // Its choice to stop.
+    let request = bench.send("GET", "/products", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Held {
+            id: 2,
+            side: Side::Request,
+            origin: Origin::Scenario
+        }
+    );
+    assert!(bench.running.decide(2, Decision::Continue));
+    assert_eq!(request.await.unwrap().unwrap().status(), 410);
+
+    bench.running.set_device_scenario(device, None);
+    assert_eq!(get(&bench, "/orders").await.status(), 500);
 }

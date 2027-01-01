@@ -2,6 +2,7 @@
 
 use std::{
     error::Error,
+    net::IpAddr,
     sync::{Arc, atomic::Ordering},
     time::{Duration, SystemTime},
 };
@@ -23,8 +24,11 @@ use crate::{
     mock,
     project::{Action, Failure, Mock, RuleSet, Unmatched},
     rules::{self, Seen},
-    session::{InForce, Reply},
+    session::{InForce, Reply, Source},
 };
+
+/// What the "server error" choice of a scenario answers, with the status 500.
+const SERVER_ERROR: &str = r#"{"error":"server_error","message":"Simulated server error."}"#;
 
 /// What is left to do with a request once something answers it.
 #[derive(Clone)]
@@ -66,7 +70,12 @@ impl Handler {
     }
 
     /// A request to a host that is read.
-    async fn read(&mut self, req: Request<Body>, host: String) -> RequestOrResponse {
+    async fn read(
+        &mut self,
+        req: Request<Body>,
+        host: String,
+        device: IpAddr,
+    ) -> RequestOrResponse {
         let shared = self.shared.clone();
         let id = shared.next_id.fetch_add(1, Ordering::Relaxed);
         let method = req.method().clone();
@@ -77,12 +86,21 @@ impl Handler {
 
         let breakpoints = shared.breakpoints_active();
         let mocks = shared.mocks_active();
+        let (own, active) = {
+            let scenarios = shared.in_force();
+            let own = scenarios.devices.get(&device.to_canonical()).cloned();
+            (own, scenarios.project.clone())
+        };
+        let in_force = InForce {
+            device: own.as_deref(),
+            active: active.as_deref(),
+        };
         // The body is taken in only when choosing the endpoint, or a rule, needs it. With the
         // mocks off, the scenario is skipped too, and rules are only there to stop.
         let (set, needs_body) = {
             let session = shared.session();
             let set = if mocks {
-                session.rule_set(InForce::default())
+                session.rule_set(in_force)
             } else {
                 RuleSet::Project
             };
@@ -186,7 +204,7 @@ impl Handler {
         // 4. Who answers. With the mocks off, the server, and no delay either.
         let chosen = mocks.then(|| {
             let mut session = shared.session();
-            session.choose(endpoint_id.as_deref(), InForce::default())
+            session.choose(endpoint_id.as_deref(), in_force)
         });
         let (reply, source) = match chosen {
             Some((reply, source)) => (reply, Some(source)),
@@ -199,9 +217,30 @@ impl Handler {
             let stops = breakpoints && endpoint.breakpoint.response;
             exchange.stop_response = stops.then_some(Origin::Project);
         }
+        // A choice that stops, of the policy or of a scenario. Nothing is asked twice: not
+        // after the breakpoint of the request.
+        let asks = match reply {
+            Reply::Breakpoint => Some(Origin::Scenario),
+            Reply::Unmatched(Unmatched::Breakpoint) => Some(Origin::Unmatched),
+            _ => None,
+        }
+        .filter(|_| breakpoints && !stopped);
+        let scenario = match &source {
+            Some(Source::DeviceScenario(name) | Source::Scenario(name)) => name.clone(),
+            _ => String::new(),
+        };
         shared.log(id, Step::Choice(source));
 
         // 5. The response.
+        if let Some(origin) = asks {
+            return match shared.hold(id, Side::Request, origin).await {
+                Decision::Answer { status, body } => {
+                    let answer = given(status, body);
+                    self.deliver(exchange, answer, Some(By::Popup)).await.into()
+                }
+                Decision::Continue => self.forward(exchange, req),
+            };
+        }
         match reply {
             Reply::Mock(mock) => {
                 exchange.delay_ms += mock.delay_ms;
@@ -225,18 +264,22 @@ impl Handler {
             Reply::Unmatched(Unmatched::Drop) => {
                 self.close(id, exchange.delay_ms, By::NoMock).await.into()
             }
-            // Asked once for each request: not again after the breakpoint of the request.
-            Reply::Unmatched(Unmatched::Breakpoint) if breakpoints && !stopped => {
-                match shared.hold(id, Side::Request, Origin::Unmatched).await {
-                    Decision::Answer { status, body } => {
-                        let answer = given(status, body);
-                        self.deliver(exchange, answer, Some(By::Popup)).await.into()
-                    }
-                    Decision::Continue => self.forward(exchange, req),
-                }
+            Reply::ServerError => {
+                let error = mock::json(500, SERVER_ERROR.to_owned());
+                let response = mock::marked(error, &scenario);
+                self.finish(exchange, response, Some(By::Scenario(scenario)))
+                    .await
+                    .into()
             }
-            // The choices of a scenario come with their own change.
-            _ => self.forward(exchange, req),
+            Reply::NoConnection => self
+                .close(id, exchange.delay_ms, By::Scenario(scenario))
+                .await
+                .into(),
+            Reply::Server
+            | Reply::Breakpoint
+            | Reply::Unmatched(Unmatched::Pass | Unmatched::Breakpoint) => {
+                self.forward(exchange, req)
+            }
         }
     }
 
@@ -416,11 +459,7 @@ impl Handler {
 }
 
 impl HttpHandler for Handler {
-    async fn handle_request(
-        &mut self,
-        _ctx: &HttpContext,
-        req: Request<Body>,
-    ) -> RequestOrResponse {
+    async fn handle_request(&mut self, ctx: &HttpContext, req: Request<Body>) -> RequestOrResponse {
         self.current = None;
         let Some(host) = req.uri().host().map(str::to_owned) else {
             // Someone opened the address of the proxy as if it were a site.
@@ -442,7 +481,7 @@ impl HttpHandler for Handler {
             }
             // The request that opens a tunnel says nothing; those inside it come next.
             HostAction::Read if req.method() == Method::CONNECT => req.into(),
-            HostAction::Read => self.read(req, host).await,
+            HostAction::Read => self.read(req, host, ctx.client_addr.ip()).await,
         }
     }
 

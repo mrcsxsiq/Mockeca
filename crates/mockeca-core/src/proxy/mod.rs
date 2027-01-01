@@ -9,7 +9,7 @@ mod handler;
 
 use std::{
     collections::{HashMap, HashSet},
-    net::SocketAddr,
+    net::{IpAddr, SocketAddr},
     path::PathBuf,
     sync::{
         Arc, Mutex, MutexGuard, PoisonError, RwLock,
@@ -79,6 +79,8 @@ pub enum Origin {
     Unmatched,
     /// A rule.
     Rule,
+    /// The choice of a scenario.
+    Scenario,
 }
 
 /// Who answered, when it was not the server.
@@ -90,6 +92,8 @@ pub enum By {
     Mock(String),
     /// A rule that changed or dropped the answer, by name.
     Rule(String),
+    /// A choice of a scenario that is not a mock, by the name of the scenario.
+    Scenario(String),
     /// The unmatched policy.
     NoMock,
 }
@@ -232,6 +236,30 @@ impl RunningProxy {
         self.shared.hosts().change(|hosts| hosts.of_project.clear());
         *self.shared.folder() = None;
         *self.shared.session() = Session::default();
+        *self.shared.in_force() = Scenarios::default();
+    }
+
+    /// Makes a scenario of the project the active one, or none. `false` when there is no such
+    /// scenario, and then nothing changes.
+    pub fn set_scenario(&self, name: Option<&str>) -> bool {
+        let known = self.shared.knows(name);
+        if known {
+            self.shared.in_force().project = name.map(str::to_owned);
+        }
+        known
+    }
+
+    /// Gives the device at an address a scenario of its own, which wins over the active one.
+    pub fn set_device_scenario(&self, device: IpAddr, name: Option<&str>) -> bool {
+        let known = self.shared.knows(name);
+        if known {
+            let devices = &mut self.shared.in_force().devices;
+            match name {
+                Some(name) => devices.insert(device.to_canonical(), name.to_owned()),
+                None => devices.remove(&device.to_canonical()),
+            };
+        }
+        known
     }
 
     /// With the mocks off, mocks, scenarios, rules and the unmatched policy are skipped and
@@ -316,6 +344,7 @@ pub async fn start(
         folder: Mutex::default(),
         paused: AtomicBool::new(false),
         mocks: AtomicBool::new(true),
+        scenarios: Mutex::default(),
         stopping: AtomicBool::new(true),
         breakpoints: RwLock::default(),
         held: Mutex::default(),
@@ -378,6 +407,7 @@ struct Shared {
     session: Mutex<Session>,
     /// The folder of the project in use.
     folder: Mutex<Option<PathBuf>>,
+    scenarios: Mutex<Scenarios>,
     paused: AtomicBool,
     /// Whether the mocks are active.
     mocks: AtomicBool,
@@ -390,7 +420,30 @@ struct Shared {
     next_id: AtomicU64,
 }
 
+/// The scenarios that are on, by name.
+#[derive(Default)]
+struct Scenarios {
+    /// The active one of the project.
+    project: Option<String>,
+    /// Those of the devices that have their own, by their address.
+    devices: HashMap<IpAddr, String>,
+}
+
 impl Shared {
+    fn in_force(&self) -> MutexGuard<'_, Scenarios> {
+        self.scenarios
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn knows(&self, name: Option<&str>) -> bool {
+        name.is_none_or(|name| {
+            let session = self.session();
+            let mut scenarios = session.project().scenarios.iter();
+            scenarios.any(|scenario| scenario.name == name)
+        })
+    }
+
     fn hosts(&self) -> MutexGuard<'_, Hosts> {
         self.hosts.lock().unwrap_or_else(PoisonError::into_inner)
     }
