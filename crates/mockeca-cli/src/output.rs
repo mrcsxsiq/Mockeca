@@ -39,8 +39,12 @@ impl Lines {
                 .map(|request| format!("{request} failed: {reason}")),
             Event::PassedThrough { host, .. } => Some(format!("{host} passed through")),
             Event::Blocked { host } => Some(format!("{host} blocked")),
-            // The command line sets no breakpoint.
-            Event::Held { .. } | Event::GaveUp { .. } | Event::Answered { .. } => None,
+            Event::Answered { id, status, .. } => self
+                .0
+                .remove(&id)
+                .map(|request| format!("{request} {status} mocked")),
+            // The command line sets no breakpoint, and the steps are for the log screen.
+            Event::Held { .. } | Event::GaveUp { .. } | Event::Log { .. } => None,
         }
     }
 }
