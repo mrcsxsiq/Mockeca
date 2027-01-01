@@ -208,11 +208,6 @@ final class Capture {
         traffic.release(held.id)
     }
 
-    func answer(_ held: HeldRequest, status: UInt16, json: String) {
-        _ = engine?.answerRequest(id: held.id, status: status, body: json)
-        traffic.release(held.id)
-    }
-
     /// Closes the popup of a request the app gave up on.
     func dismiss(_ held: HeldRequest) {
         traffic.release(held.id)

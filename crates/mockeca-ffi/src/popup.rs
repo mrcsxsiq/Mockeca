@@ -20,6 +20,14 @@ pub struct RequestChanges {
     pub stop_response: Option<bool>,
 }
 
+/// What was changed of a held answer. What is `None` goes as it came.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct ResponseChanges {
+    pub status: Option<u16>,
+    pub headers: Option<Vec<NameValue>>,
+    pub body: Option<String>,
+}
+
 /// A response picked at the popup.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum HeldAnswer {
@@ -38,9 +46,21 @@ pub enum HeldAnswer {
     },
 }
 
+impl From<ResponseChanges> for Changes {
+    fn from(changes: ResponseChanges) -> Self {
+        Self {
+            status: changes.status,
+            headers: changes.headers.map(pairs),
+            body: changes.body,
+            ..Self::default()
+        }
+    }
+}
+
 impl From<RequestChanges> for Changes {
     fn from(changes: RequestChanges) -> Self {
         Self {
+            status: None,
             method: changes.method,
             target: changes.target,
             headers: changes.headers.map(pairs),

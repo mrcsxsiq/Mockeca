@@ -63,6 +63,7 @@ async fn what_is_edited_goes_to_the_server() {
         ]),
         body: Some(r#"{"amount": 1}"#.to_owned()),
         stop_response: None,
+        status: None,
     };
     let response = decide(&mut bench, Decision::Change(Box::new(changes)))
         .await
@@ -150,4 +151,72 @@ async fn a_mock_with_no_connection_drops_it() {
     let answer = decide(&mut bench, Decision::Mock(Box::new(none))).await;
     assert!(failed(answer).await);
     assert_eq!(bench.calls(), 0);
+}
+
+/// Holds the answer of the server, decides on it, and returns what the app got.
+async fn decide_on_the_answer(
+    bench: &mut Bench,
+    decision: Decision,
+) -> reqwest::Result<reqwest::Response> {
+    let mut stop = common::breakpoint("POST", "/payments");
+    stop.side = Side::Response;
+    bench.running.set_breakpoint(stop, true);
+    let sent = bench.send("POST", "/payments", ORDER);
+    let (id, side) = held(bench).await;
+    assert_eq!(side, Side::Response);
+    let waiting = bench.running.record(id).unwrap().held.unwrap();
+    assert_eq!(waiting.status, 201);
+    assert_eq!(waiting.message.text(), Text::Text(ORDER.to_owned()));
+    assert!(bench.running.decide(id, decision));
+    let answer = sent.await.unwrap();
+    assert!(bench.running.record(id).unwrap().held.is_none());
+    answer
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_edited_answer_is_what_the_app_gets() {
+    let mut bench = bench().await;
+    let changes = Changes {
+        status: Some(409),
+        headers: Some(vec![("x-mine".to_owned(), "yes".to_owned())]),
+        body: Some(r#"{"paid": "total {{body.amount}}"}"#.to_owned()),
+        ..Changes::default()
+    };
+    let response = decide_on_the_answer(&mut bench, Decision::Change(Box::new(changes)))
+        .await
+        .unwrap();
+
+    assert_eq!(response.status().as_u16(), 409);
+    assert_eq!(response.headers()["x-mine"], "yes");
+    assert_eq!(response.headers()["x-mockeca"], "breakpoint");
+    // Its dynamic values are those of the request.
+    let text = response.text().await.unwrap();
+    assert!(text.starts_with(r#"{"paid": "total 58.9"#), "{text}");
+    // The inspector still has what the server sent.
+    let record = bench.running.record(1).unwrap();
+    assert_eq!(record.server.unwrap().status, 201);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_with_nothing_changed_is_the_one_of_the_server() {
+    let mut bench = bench().await;
+    let response = decide_on_the_answer(&mut bench, Decision::Change(Box::default()))
+        .await
+        .unwrap();
+    assert!(!response.headers().contains_key("x-mockeca"));
+    assert_eq!(response.text().await.unwrap(), ORDER);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_can_be_swapped_for_a_mock_or_aborted() {
+    let mut bench = bench().await;
+    let chosen = Box::new(mock("declined", 402, "{}"));
+    let response = decide_on_the_answer(&mut bench, Decision::Mock(chosen))
+        .await
+        .unwrap();
+    assert_eq!(response.status().as_u16(), 402);
+    assert_eq!(bench.calls(), 1);
+
+    let mut bench = common::Bench::start("localhost", HostAction::Read).await;
+    assert!(failed(decide_on_the_answer(&mut bench, Decision::Abort).await).await);
 }

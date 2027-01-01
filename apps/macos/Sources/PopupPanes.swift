@@ -26,10 +26,7 @@ struct RequestPane: View {
                     if headers {
                         HeadersEditor(headers: field(\.headers, of: draft))
                     } else if draft.fixedBody != nil {
-                        Text("The body is not text or is too large to show. It goes as it is.")
-                            .foregroundStyle(.secondary)
-                            .padding(12)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        FixedNote(text: Text("The body is not text or is too large to show. It goes as it is."))
                     } else {
                         JSONEditor(text: field(\.body, of: draft), label: String(localized: "Request body"))
                     }
@@ -55,13 +52,49 @@ struct RequestPane: View {
     }
 }
 
+/// The answer held for the app, to edit.
+struct AnswerPane: View {
+    let model: PopupModel
+
+    @State private var headers = false
+
+    var body: some View {
+        if let draft = model.answer {
+            VStack(alignment: .leading, spacing: 10) {
+                StatusPicker(status: field(\.status, of: draft))
+                EditorCard(headers: $headers) {
+                    if headers {
+                        HeadersEditor(headers: field(\.headers, of: draft))
+                    } else if draft.fixedBody != nil {
+                        FixedNote(text: Text("The body is not text or is too large to show. It goes as it is."))
+                    } else {
+                        JSONEditor(
+                            text: field(\.body, of: draft),
+                            label: String(localized: "Response body"),
+                            offersValues: true
+                        )
+                    }
+                }
+            }
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func field<Value>(_ path: WritableKeyPath<AnswerDraft, Value>, of draft: AnswerDraft) -> Binding<Value> {
+        Binding(
+            get: { (model.answer ?? draft)[keyPath: path] },
+            set: { model.answer?[keyPath: path] = $0 }
+        )
+    }
+}
+
 /// A response being edited before it is returned.
 struct ResponsePane: View {
     let model: PopupModel
 
     @State private var headers = false
-
-    private static let codes = ["200", "400", "401", "404", "500"]
 
     var body: some View {
         if let draft = model.response {
@@ -85,15 +118,12 @@ struct ResponsePane: View {
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
                 }
-                status(draft)
+                StatusPicker(status: field(\.status, of: draft))
                 EditorCard(headers: $headers) {
                     if headers {
                         HeadersEditor(headers: field(\.headers, of: draft))
                     } else if let file = draft.file {
-                        Text("This mock sends the file \(file).")
-                            .foregroundStyle(.secondary)
-                            .padding(12)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        FixedNote(text: Text("This mock sends the file \(file)."))
                     } else {
                         JSONEditor(
                             text: field(\.body, of: draft),
@@ -106,22 +136,6 @@ struct ResponsePane: View {
         }
     }
 
-    private func status(_ draft: ResponseDraft) -> some View {
-        HStack(spacing: 6) {
-            Picker("Status", selection: field(\.status, of: draft)) {
-                ForEach(Self.codes, id: \.self) { Text(verbatim: $0).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            TextField("Status", text: field(\.status, of: draft))
-                .textFieldStyle(.roundedBorder)
-                .monospacedDigit()
-                .multilineTextAlignment(.center)
-                .frame(width: 56)
-                .accessibilityLabel("Other status")
-        }
-    }
-
     private func field<Value>(
         _ path: WritableKeyPath<ResponseDraft, Value>,
         of draft: ResponseDraft
@@ -130,6 +144,41 @@ struct ResponsePane: View {
             get: { (model.response ?? draft)[keyPath: path] },
             set: { model.response?[keyPath: path] = $0 }
         )
+    }
+}
+
+/// The usual status codes, and a field for any other.
+private struct StatusPicker: View {
+    @Binding var status: String
+
+    private static let codes = ["200", "400", "401", "404", "500"]
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Picker("Status", selection: $status) {
+                ForEach(Self.codes, id: \.self) { Text(verbatim: $0).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            TextField("Status", text: $status)
+                .textFieldStyle(.roundedBorder)
+                .monospacedDigit()
+                .multilineTextAlignment(.center)
+                .frame(width: 56)
+                .accessibilityLabel("Other status")
+        }
+    }
+}
+
+/// What stands where an editor cannot.
+private struct FixedNote: View {
+    let text: Text
+
+    var body: some View {
+        text
+            .foregroundStyle(.secondary)
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -157,14 +206,14 @@ private struct EditorCard<Content: View>: View {
     }
 }
 
-/// The responses that go to the app without calling the server.
+/// The responses that can be given to the app with one click.
 struct ReadyList: View {
     let model: PopupModel
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Answer without calling the server")
+                title
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
@@ -180,6 +229,10 @@ struct ReadyList: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    private var title: Text {
+        model.held.atResponse ? Text("Replace the response with") : Text("Answer without calling the server")
     }
 
     private func row(_ answer: ReadyAnswer) -> some View {

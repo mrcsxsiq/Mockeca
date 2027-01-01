@@ -87,9 +87,12 @@ pub enum Decision {
     Abort,
 }
 
-/// What was changed of a held request. What is `None` goes as it came, byte for byte.
+/// What was changed of a held request, or of the answer held for it. What is `None` goes as it
+/// came, byte for byte.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Changes {
+    /// Of an answer only.
+    pub status: Option<u16>,
     pub method: Option<String>,
     /// The path and the query.
     pub target: Option<String>,

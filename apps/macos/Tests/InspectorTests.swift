@@ -37,6 +37,7 @@ struct InspectorTests {
                 AnswerDetails(status: $0, message: MessageDetails(headers: [], body: .binary, size: size))
             },
             server: nil,
+            held: nil,
             protocol: used,
             serverIp: serverIP,
             phases: [],

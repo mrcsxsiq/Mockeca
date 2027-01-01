@@ -9,6 +9,7 @@ struct PopupActions {
     var serverError: () -> MockDetails
     var resume: () -> Void
     var change: (RequestChanges) -> Void
+    var changeResponse: (ResponseChanges) -> Void
     var answer: (HeldAnswer) -> Void
     var abort: () -> Void
     var saveMock: (_ name: String, _ status: UInt16, _ headers: [NameValue], _ body: String) async -> Void
@@ -17,7 +18,7 @@ struct PopupActions {
     var dismiss: () -> Void
 }
 
-/// The popup of a request stopped before it goes to the server.
+/// The popup of a request stopped at a breakpoint, before the server or with its answer.
 @MainActor @Observable
 final class PopupModel {
     let held: HeldRequest
@@ -26,7 +27,9 @@ final class PopupModel {
 
     /// Nil until it is read.
     var request: RequestDraft?
-    /// The response being edited, when one is.
+    /// The held answer, on the response side. Nil until it is read.
+    var answer: AnswerDraft?
+    /// The response being edited to take the place of the server's, when one is.
     var response: ResponseDraft?
     var removeBreakpoint = false
     var saveAsMock = false
@@ -40,17 +43,37 @@ final class PopupModel {
     }
 
     func load() async {
-        guard request == nil else { return }
+        guard request == nil, answer == nil else { return }
         if let details = await actions.details(held.id) {
-            request = RequestDraft(held: held, details: details, stopAtResponse: stopsAtResponse)
+            if held.atResponse {
+                answer = details.held.map(AnswerDraft.init)
+            } else {
+                request = RequestDraft(held: held, details: details, stopAtResponse: stopsAtResponse)
+            }
         }
         next = await actions.next(held.id)
         ready = ReadyAnswer.all(next)
     }
 
-    /// Who answers when the request goes on.
+    /// Whether what goes on is not what came.
+    var edited: Bool {
+        held.atResponse ? answer?.changes != nil : request?.edited == true
+    }
+
+    /// Whether the main button can be used: a status that is being typed is not one.
+    var canSend: Bool {
+        if let response {
+            return response.code != nil
+        }
+        return answer.map { $0.code != nil } ?? true
+    }
+
+    /// Who answers when the request goes on, or who did, once the answer is held.
     var answerer: (name: String, mocked: Bool) {
         let server = (String(localized: "Server"), false)
+        if held.atResponse {
+            return answer?.mockedBy.map { ($0, true) } ?? server
+        }
         guard let next else { return server }
         switch next.answer {
         case let .mock(id):
@@ -103,14 +126,7 @@ final class PopupModel {
     /// The main button: what is on screen goes on.
     func send() async {
         guard let response else {
-            let changes = request?.changes
-            finish {
-                if let changes {
-                    actions.change(changes)
-                } else {
-                    actions.resume()
-                }
-            }
+            goOn()
             return
         }
         guard let answer = response.answer, let code = response.code else { return }
@@ -123,6 +139,22 @@ final class PopupModel {
 
     func abort() {
         finish { actions.abort() }
+    }
+
+    /// Lets the held request, or the held answer, go on.
+    private func goOn() {
+        guard canSend else { return }
+        let changes = request?.changes
+        let edits = answer?.changes
+        finish {
+            if let changes {
+                actions.change(changes)
+            } else if let edits {
+                actions.changeResponse(edits)
+            } else {
+                actions.resume()
+            }
+        }
     }
 
     private func finish(_ decide: () -> Void) {

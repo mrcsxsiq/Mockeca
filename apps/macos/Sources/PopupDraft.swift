@@ -66,6 +66,56 @@ struct RequestDraft: Equatable {
     }
 }
 
+/// A held answer while it is edited. Only what changed goes back to the engine, so that what
+/// was not touched is delivered byte for byte.
+struct AnswerDraft: Equatable {
+    var status: String
+    var headers: [HeaderLine]
+    var body: String
+    /// Why the body cannot be edited, when it cannot.
+    let fixedBody: BodyText?
+    /// What marks the answer as simulated, when it is.
+    let mockedBy: String?
+
+    private let original: ResponseChanges
+
+    init(_ held: AnswerDetails) {
+        status = String(held.status)
+        let message = held.message
+        headers = message.headers.map { HeaderLine(name: $0.name, value: $0.value) }
+        mockedBy = message.headers
+            .first { $0.name.lowercased() == "x-mockeca" }
+            .map { $0.value.removingPercentEncoding ?? $0.value }
+        switch message.body {
+        case let .text(text):
+            body = text
+            fixedBody = nil
+        case .empty:
+            body = ""
+            fixedBody = nil
+        case .binary, .notKept:
+            body = ""
+            fixedBody = message.body
+        }
+        original = ResponseChanges(status: held.status, headers: message.headers, body: body)
+    }
+
+    var code: UInt16? {
+        UInt16(status).flatMap { (100 ... 599).contains($0) ? $0 : nil }
+    }
+
+    /// Nil when nothing was changed. A status still being typed changes nothing.
+    var changes: ResponseChanges? {
+        let headers = RequestDraft.values(headers)
+        let changes = ResponseChanges(
+            status: code == original.status ? nil : code,
+            headers: headers == original.headers ? nil : headers,
+            body: body == original.body ? nil : body
+        )
+        return changes == ResponseChanges(status: nil, headers: nil, body: nil) ? nil : changes
+    }
+}
+
 /// A response while it is edited at the popup, to be returned this one time.
 struct ResponseDraft: Equatable {
     enum Source: Equatable {
