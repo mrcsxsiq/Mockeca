@@ -11,10 +11,10 @@ result = PrRules.check(
 
 # Also printed as annotations: a pull request from a fork gets a read-only token and no comment.
 result.errors.each do |message|
-  puts "::error::#{message}"
+  $stdout.write("::error::#{message}\n")
   failure message
 end
 result.warnings.each do |message|
-  puts "::warning::#{message}"
+  $stdout.write("::warning::#{message}\n")
   warn message
 end
