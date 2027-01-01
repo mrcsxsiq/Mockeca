@@ -1252,7 +1252,7 @@ dependencies = [
 
 [[package]]
 name = "mockeca-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mockeca-core",
  "reqwest",
@@ -1263,7 +1263,7 @@ dependencies = [
 
 [[package]]
 name = "mockeca-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "brotli-decompressor",
  "flate2",
@@ -1293,7 +1293,7 @@ dependencies = [
 
 [[package]]
 name = "mockeca-ffi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mockeca-core",
  "thiserror",
