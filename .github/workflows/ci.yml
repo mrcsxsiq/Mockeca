@@ -166,7 +166,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo test --workspace --locked
+      # The release itself, checked against its checksum.
+      - name: Install cargo-llvm-cov
+        env:
+          VERSION: "0.9.4"
+          SHA256: d01fe75620737e7319bedcee93cd3a44d312ed0c0702cff6d4ea3e1a1f98b482
+        run: |
+          archive="$RUNNER_TEMP/cargo-llvm-cov.tar.gz"
+          curl --proto '=https' -fsSL -o "$archive" "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v$VERSION/cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$HOME/.cargo/bin" cargo-llvm-cov
+          rustup component add llvm-tools-preview
+      - name: Test, measuring what the tests run
+        run: cargo llvm-cov --workspace --locked --lcov --output-path rust.lcov
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-rust
+          path: rust.lcov
 
   app:
     name: App (macOS)
@@ -181,7 +197,60 @@ jobs:
       - run: brew install xcodegen
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
-      - run: make test
+      - run: make test TEST_FLAGS="-enableCodeCoverage YES -resultBundlePath build/Tests.xcresult"
+      - name: Export the coverage of the app
+        run: xcrun xccov view --archive --json build/Tests.xcresult >swift.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-swift
+          path: swift.json
+
+  # One comment per run with how much of the code the tests run (scripts/coverage.rb). It only informs:
+  # neither `CI` nor a rule of `main` depends on it.
+  coverage:
+    name: Coverage
+    needs: [engine, app]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # The commit a pull request is tested as, and the one before it: the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: build/coverage
+          merge-multiple: true
+      - name: Write the report
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --unified=0 --no-color HEAD^1 HEAD >build/coverage/changes.diff
+          ruby scripts/coverage.rb build/coverage >build/coverage/comment.md
+          cat build/coverage/comment.md >>"$GITHUB_STEP_SUMMARY"
+      # A pull request from a fork or from Dependabot gets no secrets: its report stays in the summary.
+      - name: Token of the review app
+        id: review-app
+        if: >-
+          vars.REVIEW_APP_CLIENT_ID != '' && github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.REVIEW_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Comment on the pull request
+        if: steps.review-app.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.review-app.outputs.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -F body=@build/coverage/comment.md --silent
 
   # The only check that `main` requires. It always reports, whatever happens to the jobs above.
   ci:

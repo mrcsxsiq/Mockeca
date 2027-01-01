@@ -14,7 +14,7 @@ build: project
 
 test: project
 	cargo test --workspace
-	$(XCODEBUILD) test
+	$(XCODEBUILD) test $(TEST_FLAGS)
 	scripts/check-strings.sh
 
 run: build
