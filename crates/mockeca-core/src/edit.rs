@@ -4,7 +4,8 @@ use crate::{
     next::{Answer, Unusable, free_id},
     project::{
         Action, Chance, Choice, Condition, Endpoint, Failure, Field, Join, Match, Mock, MockBody,
-        Op, Project, Respond, Rule, RuleSet, SequenceEnd, Step, Stops, VERSION,
+        Op, Project, Respond, Rule, RuleSet, Scenario, SequenceEnd, Step, Stops, Unmatched,
+        VERSION,
     },
     recordings::Recording,
 };
@@ -96,6 +97,70 @@ impl Project {
     fn rule_place(&self, id: &str) -> Result<usize, Unusable> {
         let place = self.rules.iter().position(|rule| rule.id == id);
         place.ok_or(Unusable::Gone)
+    }
+
+    /// Adds a scenario that leaves every endpoint to the server. Returns its name, which is
+    /// `name` or else one made of it that no other has.
+    pub fn new_scenario(&mut self, name: &str) -> String {
+        let name = self.free_name(name);
+        self.scenarios.push(Scenario {
+            name: name.clone(),
+            choices: Default::default(),
+            unmatched: Unmatched::default(),
+            rules: RuleSet::default(),
+        });
+        name
+    }
+
+    /// Puts a copy of a scenario after it, under `name` or else one made of it.
+    pub fn duplicate_scenario(&mut self, of: &str, name: &str) -> Result<String, Unusable> {
+        let place = self.scenario_place(of)?;
+        let mut copy = self.scenarios[place].clone();
+        copy.name = self.free_name(name);
+        let name = copy.name.clone();
+        self.scenarios.insert(place + 1, copy);
+        Ok(name)
+    }
+
+    /// Changes the scenario called `name`, its name too.
+    pub fn set_scenario(&mut self, name: &str, mut changed: Scenario) -> Result<(), Unusable> {
+        let place = self.scenario_place(name)?;
+        changed.name = changed.name.trim().to_owned();
+        if changed.name.is_empty() {
+            return Err(Unusable::NoName);
+        }
+        let mut others = self.scenarios.iter().enumerate();
+        if others.any(|(index, known)| index != place && known.name == changed.name) {
+            return Err(Unusable::Named(changed.name));
+        }
+        // An endpoint left alone means the server, and is not written.
+        changed.choices.retain(|_, choice| *choice != Choice::Real);
+        self.scenarios[place] = changed;
+        Ok(())
+    }
+
+    pub fn remove_scenario(&mut self, name: &str) -> Result<(), Unusable> {
+        let place = self.scenario_place(name)?;
+        self.scenarios.remove(place);
+        Ok(())
+    }
+
+    fn scenario_place(&self, name: &str) -> Result<usize, Unusable> {
+        let mut scenarios = self.scenarios.iter();
+        let place = scenarios.position(|scenario| scenario.name == name);
+        place.ok_or(Unusable::Gone)
+    }
+
+    /// `name`, or `name` with the first number after it that makes it one no scenario has.
+    fn free_name(&self, name: &str) -> String {
+        let taken = |name: &str| self.scenarios.iter().any(|known| known.name == name);
+        let mut free = name.to_owned();
+        let mut number = 2;
+        while taken(&free) {
+            free = format!("{name} {number}");
+            number += 1;
+        }
+        free
     }
 
     /// Adds an endpoint that the server may not have, which `response` answers. Returns the

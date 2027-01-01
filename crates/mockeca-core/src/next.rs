@@ -65,6 +65,10 @@ pub enum Unusable {
     Exists,
     #[error("the scenario `{0}` uses this rule")]
     InScenario(String),
+    #[error("there is already a scenario named `{0}`")]
+    Named(String),
+    #[error("a scenario needs a name")]
+    NoName,
 }
 
 struct Asked {

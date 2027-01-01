@@ -5,6 +5,7 @@ struct MainView: View {
     @State private var view = TrafficViewState()
     @State private var endpoints = EndpointsModel()
     @State private var rules = RulesModel()
+    @State private var scenarios = ScenariosModel()
 
     var body: some View {
         NavigationSplitView {
@@ -14,6 +15,7 @@ struct MainView: View {
             switch capture.page {
             case .endpoints: savedEndpoints
             case .rules: rulesPage
+            case .scenarios: scenariosPage
             default: traffic
             }
         }
@@ -130,6 +132,28 @@ struct MainView: View {
             ToolbarItemGroup(placement: .primaryAction) {
                 MocksToggle(capture: capture)
                 Button("New Rule") { Task { await rules.add() } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(capture.project == nil)
+            }
+        }
+    }
+
+    private var scenariosPage: some View {
+        ScenariosView(
+            model: scenarios,
+            folder: capture.projectFolder,
+            active: capture.scenario,
+            reload: "\(capture.projectFolder?.path ?? "") \(capture.revision)",
+            openProjects: { capture.showingProjects = true }
+        )
+        .onAppear { scenarios.actions = capture.scenarioActions }
+        .navigationTitle("Scenarios")
+        .navigationSubtitle("Each column turns on several mocks at once")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Turn Off Scenario") { capture.choose(scenario: nil) }
+                    .disabled(capture.scenario == nil)
+                Button("New Scenario") { Task { await scenarios.add() } }
                     .buttonStyle(.borderedProminent)
                     .disabled(capture.project == nil)
             }

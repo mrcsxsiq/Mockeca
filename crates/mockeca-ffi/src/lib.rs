@@ -28,6 +28,7 @@ mod next;
 mod popup;
 mod recordings;
 mod rules;
+mod scenarios;
 
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
@@ -1139,6 +1140,49 @@ mod tests {
         assert_eq!(engine.try_rule(rule, 99), None);
         engine.remove_rule(&first).unwrap();
         assert_eq!(engine.rules().len(), 1);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_scenario_that_is_on_stays_on_when_it_is_renamed() {
+        let folder = std::env::temp_dir().join(format!("mockeca-scenarios-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let engine = Engine::new().unwrap();
+        let (sender, _events) = mpsc::unbounded_channel();
+        let config = Config {
+            listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            hosts: HostPolicy::default(),
+            authority: CertificateAuthority::load_or_create(&InMemory::default()).unwrap(),
+            extra_roots: Vec::new(),
+        };
+        let proxy = engine
+            .runtime
+            .block_on(proxy::start(config, sender))
+            .unwrap();
+        *lock(&engine.proxy) = Some(proxy);
+        engine
+            .create_project(&folder.to_string_lossy(), Vec::new())
+            .unwrap();
+        lock(&engine.proxy)
+            .as_ref()
+            .unwrap()
+            .set_project(Project::load(&folder).unwrap(), folder.clone());
+
+        let name = engine.create_scenario("Offline").unwrap();
+        assert!(engine.set_scenario(Some(name.clone())));
+        let mut scenario = engine.scenarios().remove(0);
+        scenario.name = "Down".to_owned();
+        scenario.rules = scenarios::ScenarioRules::Off;
+        scenario.unmatched = UnmatchedPolicy::Drop;
+        engine.change_scenario(&name, scenario.clone()).unwrap();
+
+        // The policy of the scenario that is on is the one in force.
+        assert_eq!(engine.summary().unmatched, UnmatchedPolicy::Drop);
+        assert_eq!(engine.scenarios(), [scenario]);
+        let copy = engine.duplicate_scenario("Down", "Down (copy)").unwrap();
+        engine.remove_scenario(&copy).unwrap();
+        engine.remove_scenario("Down").unwrap();
+        assert!(Project::load(&folder).unwrap().scenarios.is_empty());
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

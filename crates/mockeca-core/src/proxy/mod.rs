@@ -43,7 +43,7 @@ use crate::{
     capture::{Captures, Record},
     hosts::{HostAction, HostPolicy},
     next::{Next, Unusable},
-    project::{self, Endpoint, Mock, Project, ProjectError, Rule, Unmatched},
+    project::{self, Endpoint, Mock, Project, ProjectError, Rule, Scenario, Unmatched},
     recordings::{self, Recording},
     rules::{self, Trial},
     session::{Session, Source, Summary},
@@ -459,6 +459,25 @@ impl RunningProxy {
         *self.shared.folder() = None;
         *self.shared.session() = Session::default();
         *self.shared.in_force() = Scenarios::default();
+    }
+
+    /// The scenarios of the open project, in its order.
+    pub fn scenarios(&self) -> Vec<Scenario> {
+        self.shared.session().project().scenarios.clone()
+    }
+
+    /// Changes a scenario and writes it. One that is on stays on under its new name.
+    pub fn change_scenario(&self, name: &str, changed: Scenario) -> Result<(), ChangeError> {
+        let renamed = changed.name.trim().to_owned();
+        self.change_project(|project| project.set_scenario(name, changed))?;
+        let mut in_force = self.shared.in_force();
+        let Scenarios { project, devices } = &mut *in_force;
+        for on in project.iter_mut().chain(devices.values_mut()) {
+            if on == name {
+                renamed.clone_into(on);
+            }
+        }
+        Ok(())
     }
 
     /// Makes a scenario of the project the active one, or none. `false` when there is no such
