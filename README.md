@@ -102,7 +102,7 @@ Progress is tracked in the issues and milestones of this repository.
 
 ## Contributions
 
-Outside code contributions are not accepted for now.
+Outside code contributions are not accepted for now. How branches and releases work is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 

@@ -30,6 +30,15 @@ When the spec and a screen disagree about behaviour, the spec wins. For layout, 
 - A change to the interface also updates `design/`.
 - Target: macOS 15 or later, Apple Silicon. Bundle identifier: `app.mockeca`.
 
+## Branches and releases
+
+The flow is in `CONTRIBUTING.md`. In short:
+
+- Work goes on `feature/<issue>-<short-name>` from `develop`, with a pull request into `develop`, squashed. `develop` is the default branch.
+- `main` holds only released code. Only `release/X.Y.Z` and `hotfix/X.Y.Z` go into it, with a merge commit, and `main` is then merged back into `develop`.
+- A release is the tag `vX.Y.Z` on `main`. The Release workflow waits for the approval of a maintainer: never give it in their name.
+- Never push straight to `main` or `develop`, and never move a `v*` tag.
+
 ## Not decided yet: ask the maintainer
 
 The signing team for release builds. Do not invent it.

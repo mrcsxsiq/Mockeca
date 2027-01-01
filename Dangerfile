@@ -6,7 +6,10 @@ require File.expand_path('scripts/pr_rules', Dir.pwd)
 result = PrRules.check(
   title: github.pr_title,
   body: github.pr_body.to_s,
-  files: git.modified_files.to_a + git.added_files.to_a + git.deleted_files.to_a
+  files: git.modified_files.to_a + git.added_files.to_a + git.deleted_files.to_a,
+  base: github.branch_for_base,
+  head: github.branch_for_head,
+  own: github.pr_json['head']['repo']&.[]('full_name') == github.pr_json['base']['repo']['full_name']
 )
 
 # Also printed as annotations: a pull request from a fork gets a read-only token and no comment.

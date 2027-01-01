@@ -1,7 +1,7 @@
 name: Approvals
 
 # Publishes the required check "Approvals" on each open pull request and lets the review bot approve what
-# passed (scripts/approvals.rb). It runs the code on main: nothing of a pull request is checked out or run.
+# passed (scripts/approvals.rb). It runs the code on the default branch: nothing of a pull request is checked out or run.
 # A new commit has no check until its workflows end, and a required check that is missing blocks the merge.
 on:
   workflow_run:
