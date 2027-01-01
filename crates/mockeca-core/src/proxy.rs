@@ -8,10 +8,10 @@ use std::{
     error::Error,
     net::SocketAddr,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, PoisonError, RwLock, RwLockReadGuard,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use hudsucker::{
@@ -57,6 +57,7 @@ pub enum Event {
         port: Option<u16>,
         /// Path and query.
         target: String,
+        at: SystemTime,
     },
     Response {
         id: u64,
@@ -70,6 +71,8 @@ pub enum Event {
     /// A host that is not read. Nothing else is known about the traffic.
     PassedThrough {
         host: String,
+        /// The user listed it as pass through, so there is nothing to offer.
+        listed: bool,
     },
     Blocked {
         host: String,
@@ -88,6 +91,7 @@ pub enum ProxyError {
 
 pub struct RunningProxy {
     address: SocketAddr,
+    hosts: Arc<RwLock<HostPolicy>>,
     stop: oneshot::Sender<()>,
     task: JoinHandle<Result<(), hudsucker::Error>>,
 }
@@ -95,6 +99,12 @@ pub struct RunningProxy {
 impl RunningProxy {
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// Lists a host. It applies to the connections made from now on.
+    pub fn set_host(&self, pattern: &str, action: HostAction) {
+        let mut hosts = self.hosts.write().unwrap_or_else(PoisonError::into_inner);
+        hosts.set(pattern, action);
     }
 
     /// Stops taking connections. Those still open after a moment are dropped.
@@ -132,6 +142,7 @@ pub async fn start(
         .build();
 
     let listener = TcpListener::bind(config.listen).await?;
+    let hosts = Arc::new(RwLock::new(config.hosts));
     let address = listener.local_addr()?;
     let (stop, stopped) = oneshot::channel::<()>();
     let proxy = Proxy::builder()
@@ -145,7 +156,7 @@ pub async fn start(
         .with_websocket_connector(Connector::Rustls(Arc::new(upstream)))
         .with_http_handler(Handler {
             shared: Arc::new(Shared {
-                hosts: config.hosts,
+                hosts: hosts.clone(),
                 events,
                 next_id: AtomicU64::new(1),
             }),
@@ -158,6 +169,7 @@ pub async fn start(
 
     Ok(RunningProxy {
         address,
+        hosts,
         stop,
         task: tokio::spawn(proxy.start()),
     })
@@ -197,12 +209,17 @@ impl Issuer for Certificates {
 }
 
 struct Shared {
-    hosts: HostPolicy,
+    /// The user can change it while the proxy runs.
+    hosts: Arc<RwLock<HostPolicy>>,
     events: UnboundedSender<Event>,
     next_id: AtomicU64,
 }
 
 impl Shared {
+    fn policy(&self) -> RwLockReadGuard<'_, HostPolicy> {
+        self.hosts.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn send(&self, event: Event) {
         // Nobody listening is fine: traffic must flow anyway.
         let _ = self.events.send(event);
@@ -228,12 +245,16 @@ impl HttpHandler for Handler {
             return plain(StatusCode::BAD_REQUEST, "This is the Mockeca proxy.\n").into();
         };
 
-        match self.shared.hosts.action(&host) {
+        let action = self.shared.policy().action(&host);
+        match action {
             HostAction::Block => {
                 self.shared.send(Event::Blocked { host });
                 return plain(StatusCode::FORBIDDEN, "Blocked by Mockeca.\n").into();
             }
-            HostAction::PassThrough => self.shared.send(Event::PassedThrough { host }),
+            HostAction::PassThrough => {
+                let listed = self.shared.policy().is_listed(&host);
+                self.shared.send(Event::PassedThrough { host, listed });
+            }
             // The request that opens a tunnel says nothing; those inside it come next.
             HostAction::Read if req.method() == Method::CONNECT => {}
             HostAction::Read => {
@@ -268,7 +289,7 @@ impl HttpHandler for Handler {
     async fn should_intercept_connect(&mut self, _ctx: &HttpContext, req: &Request<Body>) -> bool {
         req.uri()
             .host()
-            .is_some_and(|host| self.shared.hosts.action(host) == HostAction::Read)
+            .is_some_and(|host| self.shared.policy().action(host) == HostAction::Read)
     }
 }
 
@@ -282,6 +303,7 @@ fn request_event(id: u64, method: &Method, uri: &Uri, host: String) -> Event {
         target: uri
             .path_and_query()
             .map_or_else(|| "/".to_owned(), ToString::to_string),
+        at: SystemTime::now(),
     }
 }
 

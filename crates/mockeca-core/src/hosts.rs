@@ -37,6 +37,15 @@ impl HostPolicy {
 
     /// A host written in full wins over a wildcard, and a longer wildcard over a shorter one.
     pub fn action(&self, host: &str) -> HostAction {
+        self.listing(host).unwrap_or(HostAction::PassThrough)
+    }
+
+    /// Whether `host` is listed, as itself or through a wildcard.
+    pub fn is_listed(&self, host: &str) -> bool {
+        self.listing(host).is_some()
+    }
+
+    fn listing(&self, host: &str) -> Option<HostAction> {
         let host = normalized(host);
         let exact = self.listed.iter().find(|(pattern, _)| *pattern == host);
         let wildcard = || {
@@ -51,9 +60,7 @@ impl HostPolicy {
                 .max_by_key(|(pattern, _)| pattern.len())
         };
 
-        exact
-            .or_else(wildcard)
-            .map_or(HostAction::PassThrough, |(_, action)| *action)
+        exact.or_else(wildcard).map(|(_, action)| *action)
     }
 }
 
@@ -74,6 +81,8 @@ mod tests {
         let policy = HostPolicy::default();
 
         assert_eq!(policy.action("api.example.com"), HostAction::PassThrough);
+        assert!(!policy.is_listed("api.example.com"));
+        assert!(policy.is_listed("gs.apple.com"));
     }
 
     #[test]

@@ -1,12 +1,8 @@
 mod command;
 #[cfg(target_os = "macos")]
-mod emulators;
-#[cfg(target_os = "macos")]
 mod output;
 #[cfg(target_os = "macos")]
 mod run;
-#[cfg(target_os = "macos")]
-mod simulators;
 
 use std::process::ExitCode;
 

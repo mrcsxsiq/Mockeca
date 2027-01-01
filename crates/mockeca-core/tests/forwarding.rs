@@ -44,8 +44,12 @@ async fn a_listed_host_is_decrypted_and_its_requests_reported() {
     assert_eq!(response.status(), 201);
     // Untouched, byte for byte.
     assert_eq!(response.bytes().await.unwrap(), sent.as_bytes());
+    let request = bench.next().await;
+    let Event::Request { at, .. } = request else {
+        panic!("{request:?}");
+    };
     assert_eq!(
-        bench.next().await,
+        request,
         Event::Request {
             id: 1,
             method: "POST".to_owned(),
@@ -53,6 +57,7 @@ async fn a_listed_host_is_decrypted_and_its_requests_reported() {
             host: "localhost".to_owned(),
             port: Some(bench.origin.port()),
             target: "/users?page=2".to_owned(),
+            at,
         }
     );
     assert_eq!(bench.next().await, Event::Response { id: 1, status: 201 });
@@ -74,9 +79,26 @@ async fn an_unlisted_host_is_tunnelled() {
     assert_eq!(
         bench.next().await,
         Event::PassedThrough {
-            host: "localhost".to_owned()
+            host: "localhost".to_owned(),
+            listed: false
         }
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_can_be_read_while_the_proxy_runs() {
+    let mut bench = Bench::start("example.com", HostAction::Read).await;
+
+    bench.running.set_host("localhost", HostAction::Read);
+    let response = bench
+        .client(bench.proxy_ca.clone())
+        .get(bench.https("localhost", "/users"))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), 201);
+    assert!(matches!(bench.next().await, Event::Request { .. }));
 }
 
 #[tokio::test(flavor = "multi_thread")]
