@@ -9,7 +9,10 @@ use hudsucker::{
     hyper::{
         Response, StatusCode,
         body::Bytes,
-        header::{CONTENT_TYPE, HeaderName, HeaderValue},
+        header::{
+            CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HeaderName, HeaderValue,
+            TRANSFER_ENCODING,
+        },
     },
 };
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
@@ -112,6 +115,24 @@ pub fn json(status: u16, body: String) -> Response<Body> {
 pub fn no_mock(status: u16) -> Response<Body> {
     let body = r#"{"error":"no_mock","message":"No mock for this endpoint."}"#;
     marked(json(status, body.to_owned()), "no mock")
+}
+
+/// Puts `text` in place of the body of an answer. It goes uncompressed, with its length, and
+/// as JSON when that is what it is.
+pub fn replace_body(response: &mut Response<Body>, text: String) {
+    let headers = response.headers_mut();
+    for name in [CONTENT_ENCODING, CONTENT_LENGTH, TRANSFER_ENCODING] {
+        headers.remove(name);
+    }
+    headers.insert(CONTENT_LENGTH, HeaderValue::from(text.len()));
+    let says_json = headers
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.contains("json"));
+    if !says_json && serde_json::from_str::<serde::de::IgnoredAny>(&text).is_ok() {
+        headers.insert(CONTENT_TYPE, JSON);
+    }
+    *response.body_mut() = Body::from(text);
 }
 
 /// No answer at all. The body fails before anything is written, so the connection is closed

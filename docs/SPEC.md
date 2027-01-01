@@ -57,7 +57,7 @@ Details that are easy to get wrong:
 - When "Mocks active" is off, mocks, scenarios, rules and the unmatched policy are all skipped and everything goes to the server. Breakpoints still work, including rules that stop at a breakpoint, because breakpoints have their own switch.
 - A mock can be valid "always" or "only once". After one use, it returns to *no mock*.
 - When capture is paused, traffic still flows straight to the server. It is not recorded, mocked or stopped.
-- A mocked response carries the header `X-Mockeca: <mock name>`. A real response never does. Percent-encode names that are not ASCII. **(proposal for the encoding)**
+- A mocked response carries the header `X-Mockeca: <mock name>`, and one that a rule changed carries the name of the rule. A real response that nothing changed never does. Percent-encode names that are not ASCII. **(proposal for the encoding)**
 - In a scenario, an endpoint left alone means "real server". The scenario has its own row for the unmatched policy and one for rules: the project's own, none, or one specific rule.
 
 ### Unmatched policy

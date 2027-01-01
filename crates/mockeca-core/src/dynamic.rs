@@ -198,6 +198,7 @@ mod tests {
             body: r#"{"order": 9007199254740993, "items": [{"id": "a\"b"}], "paid": true}"#
                 .to_owned(),
             call: 3,
+            ..Facts::default()
         }
     }
 

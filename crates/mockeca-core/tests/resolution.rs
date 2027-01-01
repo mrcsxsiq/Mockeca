@@ -2,14 +2,15 @@
 
 mod common;
 
-use std::{collections::BTreeMap, path::PathBuf, time::Instant};
+use std::{collections::BTreeMap, io::Read, path::PathBuf, time::Instant};
 
 use common::Bench;
+use flate2::{Compression, read::GzEncoder};
 use mockeca_core::{
     hosts::HostAction,
     project::{
-        Endpoint, Failure, Match, Mock, MockBody, Project, Respond, Settings, Stops, Unmatched,
-        VERSION,
+        Action, Condition, Endpoint, Failure, Field, Join, Match, Mock, MockBody, Op, Project,
+        Respond, Rule, Settings, Stops, Unmatched, VERSION,
     },
     proxy::{By, Decision, Event, Origin, Side, Step},
     session::Source,
@@ -605,4 +606,187 @@ async fn an_answer_that_never_ends_arrives_in_pieces() {
     let first = tokio::time::timeout(common::SOON, response.chunk()).await;
 
     assert_eq!(first.unwrap().unwrap().unwrap(), "data: 1\n\n");
+}
+
+/// A rule for every request, named after its first action.
+fn rule(id: &str, conditions: Vec<Condition>, actions: Vec<Action>) -> Rule {
+    Rule {
+        id: id.to_owned(),
+        name: id.to_owned(),
+        enabled: true,
+        method: None,
+        path: "*".to_owned(),
+        conditions,
+        actions,
+    }
+}
+
+fn condition(field: Field, op: Op, value: &str) -> Condition {
+    Condition {
+        join: Join::And,
+        field,
+        name: None,
+        op,
+        value: value.to_owned(),
+    }
+}
+
+/// A bench whose project has only these rules.
+async fn ruled(rules: Vec<Rule>) -> Bench {
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    let project = Project {
+        rules,
+        ..Project::default()
+    };
+    bench.running.set_project(project, PathBuf::new());
+    bench
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_changes_one_field_of_a_compressed_answer() {
+    let change = Action::ChangeField {
+        path: "price".to_owned(),
+        value: "null".to_owned(),
+    };
+    let on_status = condition(Field::ResponseBody, Op::Contains, "8.90");
+    let mut bench = ruled(vec![rule("No price", vec![on_status], vec![change])]).await;
+    let mut compressed = Vec::new();
+    GzEncoder::new(TEXT.as_bytes(), Compression::default())
+        .read_to_end(&mut compressed)
+        .unwrap();
+
+    let response = bench
+        .client(bench.proxy_ca.clone())
+        .post(bench.https("localhost", "/product"))
+        .header("x-encoding", "gzip")
+        .body(compressed)
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), 201);
+    assert_eq!(response.headers()["x-mockeca"], "No price");
+    assert!(!response.headers().contains_key("content-encoding"));
+    assert_eq!(response.text().await.unwrap(), TEXT.replace("8.90", "null"));
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Answered {
+            id: 1,
+            status: 201,
+            by: By::Rule("No price".to_owned())
+        }
+    );
+    assert!(
+        bench
+            .steps()
+            .await
+            .contains(&Step::Rule(Some("No price".to_owned())))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_first_enabled_rule_that_matches_runs() {
+    let status = |status| vec![Action::SetStatus { status }];
+    let mut off = rule("off", Vec::new(), status(500));
+    off.enabled = false;
+    let third = condition(Field::Call, Op::Is, "3");
+    let bench = ruled(vec![
+        off,
+        rule("third", vec![third], status(401)),
+        rule("rest", Vec::new(), status(503)),
+        rule("never", Vec::new(), status(504)),
+    ])
+    .await;
+
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        seen.push(get(&bench, "/token").await.status().as_u16());
+    }
+
+    assert_eq!(seen, [503, 503, 401, 503]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_that_only_reads_the_request_stops_it_before_the_server() {
+    let path = condition(Field::RequestBody, Op::Contains, "card");
+    let stop = rule("Card", vec![path], vec![Action::Breakpoint]);
+    let mut bench = ruled(vec![stop]).await;
+
+    let request = bench.send("POST", "/pay", "card");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Held {
+            id: 1,
+            side: Side::Request,
+            origin: Origin::Rule
+        }
+    );
+    assert_eq!(bench.calls(), 0);
+    assert!(bench.running.decide(1, Decision::Continue));
+    // Not held again with the answer.
+    assert_eq!(request.await.unwrap().unwrap().status(), 201);
+    assert!(matches!(bench.next().await, Event::Response { .. }));
+
+    bench.running.set_breakpoints_active(false);
+    let passed = bench.send("POST", "/pay", "card");
+    assert_eq!(passed.await.unwrap().unwrap().status(), 201);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_that_reads_the_answer_stops_it_after_the_server() {
+    let ok = condition(Field::Status, Op::Is, "201");
+    let actions = vec![Action::SetStatus { status: 500 }, Action::Breakpoint];
+    let mut bench = ruled(vec![rule("Broken", vec![ok], actions)]).await;
+    // With the mocks off the rule changes nothing, and still stops.
+    bench.running.set_mocks_active(false);
+
+    let request = bench.send("GET", "/orders", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Held {
+            id: 1,
+            side: Side::Response,
+            origin: Origin::Rule
+        }
+    );
+    assert_eq!(bench.calls(), 1);
+    assert!(bench.running.decide(1, Decision::Continue));
+
+    let response = request.await.unwrap().unwrap();
+    assert_eq!(response.status(), 201);
+    assert!(!response.headers().contains_key("x-mockeca"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_can_wait_and_drop_and_does_not_touch_what_the_popup_answered() {
+    let actions = vec![Action::Wait { seconds: 1 }, Action::Drop];
+    let mut bench = ruled(vec![rule("Down", Vec::new(), actions)]).await;
+    let started = Instant::now();
+
+    assert!(bench.send("GET", "/down", "").await.unwrap().is_err());
+    assert!(started.elapsed().as_millis() >= 1000);
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Dropped {
+            id: 1,
+            by: By::Rule("Down".to_owned())
+        }
+    );
+
+    bench.stop_at("GET", "/down");
+    let request = bench.send("GET", "/down", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert!(matches!(bench.next().await, Event::Held { .. }));
+    let typed = Decision::Answer {
+        status: 200,
+        body: "{}".to_owned(),
+    };
+    assert!(bench.running.decide(2, typed));
+    let response = request.await.unwrap().unwrap();
+    assert_eq!(response.status(), 200);
+    assert_eq!(response.text().await.unwrap(), "{}");
 }

@@ -311,3 +311,23 @@ fn a_new_endpoint_gets_an_id_that_is_free() {
         "get-v1-orders-id-2"
     );
 }
+
+#[test]
+fn a_rule_that_cannot_run_is_refused() {
+    let rules = |when: &str, status: u16| {
+        format!(
+            r#"{{"version": 1, "rules": [{{"id": "r", "name": "R", "path": "*",
+                 "when": [{when}], "then": [{{"do": "setStatus", "status": {status}}}]}}]}}"#
+        )
+    };
+    let expression = rules(
+        r#"{"field": "query", "name": "page", "op": "matches", "value": "("}"#,
+        500,
+    );
+
+    let expression = error_of("expression", &[("rules.json", &expression)]);
+    let status = error_of("status", &[("rules.json", &rules("", 42))]);
+
+    assert!(expression.contains("cannot be read"), "{expression}");
+    assert!(status.contains("42, which is not one"), "{status}");
+}

@@ -77,6 +77,8 @@ pub enum Origin {
     Project,
     /// The unmatched policy.
     Unmatched,
+    /// A rule.
+    Rule,
 }
 
 /// Who answered, when it was not the server.
@@ -86,6 +88,8 @@ pub enum By {
     Popup,
     /// A mock of the project, by name.
     Mock(String),
+    /// A rule that changed or dropped the answer, by name.
+    Rule(String),
     /// The unmatched policy.
     NoMock,
 }

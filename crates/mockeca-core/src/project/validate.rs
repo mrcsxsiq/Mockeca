@@ -7,9 +7,11 @@ use hudsucker::hyper::{
     header::{HeaderName, HeaderValue},
 };
 
+use crate::rules;
+
 use super::{
-    Choice, Endpoint, Mock, MockBody, Project, ProjectError, REAL, RULES, Respond, RuleSet,
-    SCENARIOS, SETTINGS, VERSION, endpoint_file, file_path,
+    Action, Choice, Endpoint, Mock, MockBody, Op, Project, ProjectError, REAL, RULES, Respond,
+    RuleSet, SCENARIOS, SETTINGS, VERSION, endpoint_file, file_path,
 };
 
 pub fn version(file: &str, version: u32) -> Result<(), ProjectError> {
@@ -61,6 +63,25 @@ impl Project {
                     "a condition of the rule `{}` needs a name",
                     rule.id
                 ));
+            }
+            let unread = rule.conditions.iter().any(|condition| {
+                condition.op == Op::Matches && rules::expression(condition).is_none()
+            });
+            if unread {
+                return Err(format!(
+                    "the rule `{}` has a regular expression that cannot be read",
+                    rule.id
+                ));
+            }
+            for action in &rule.actions {
+                if let Action::SetStatus { status } = action
+                    && StatusCode::from_u16(*status).is_err()
+                {
+                    return Err(format!(
+                        "the rule `{}` sets the status {status}, which is not one",
+                        rule.id
+                    ));
+                }
             }
         }
         Ok(())

@@ -1,0 +1,326 @@
+{
+  "rules": [
+    {
+      "id": "r6",
+      "name": "Force app update",
+      "enabled": true,
+      "path": "/v1/*",
+      "when": [
+        {
+          "field": "requestHeader",
+          "name": "X-App-Version",
+          "op": "is",
+          "value": "3.1.0"
+        },
+        {
+          "join": "or",
+          "field": "requestHeader",
+          "name": "X-App-Version",
+          "op": "notExists"
+        }
+      ],
+      "then": [
+        {
+          "do": "setStatus",
+          "status": 426
+        },
+        {
+          "do": "replaceBody",
+          "text": "{\n  \"error\": \"outdated_version\",\n  \"message\": \"Update the app to continue.\"\n}"
+        }
+      ]
+    },
+    {
+      "id": "r1",
+      "name": "Catalog down",
+      "enabled": true,
+      "method": "GET",
+      "path": "/v1/products*",
+      "when": [
+        {
+          "field": "status",
+          "op": "is",
+          "value": "200"
+        }
+      ],
+      "then": [
+        {
+          "do": "setStatus",
+          "status": 500
+        },
+        {
+          "do": "replaceBody",
+          "text": "{\n  \"error\": \"internal\",\n  \"message\": \"Try again in a moment.\"\n}"
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "name": "Token expires on 3rd call",
+      "enabled": true,
+      "method": "POST",
+      "path": "/v1/auth/refresh",
+      "when": [
+        {
+          "field": "call",
+          "op": "is",
+          "value": "3"
+        }
+      ],
+      "then": [
+        {
+          "do": "setStatus",
+          "status": 401
+        },
+        {
+          "do": "replaceBody",
+          "text": "{\n  \"error\": \"token_expired\"\n}"
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "name": "Product without price",
+      "enabled": false,
+      "method": "GET",
+      "path": "/v1/products*",
+      "when": [
+        {
+          "field": "status",
+          "op": "is",
+          "value": "200"
+        }
+      ],
+      "then": [
+        {
+          "do": "changeField",
+          "path": "items.0.price",
+          "value": "null"
+        }
+      ]
+    },
+    {
+      "id": "r4",
+      "name": "Slow card payment",
+      "enabled": false,
+      "method": "POST",
+      "path": "/v1/payments",
+      "when": [
+        {
+          "field": "requestBody",
+          "op": "contains",
+          "value": "card"
+        }
+      ],
+      "then": [
+        {
+          "do": "wait",
+          "seconds": 8
+        }
+      ]
+    },
+    {
+      "id": "r5",
+      "name": "API under maintenance",
+      "enabled": false,
+      "path": "/v1/*",
+      "when": [],
+      "then": [
+        {
+          "do": "setStatus",
+          "status": 503
+        }
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "name": "GET /v1/orders/1042, app 3.1.0",
+      "method": "GET",
+      "path": "/v1/orders/1042",
+      "status": 200,
+      "call": 1,
+      "headers": {
+        "x-app-version": "3.1.0",
+        "authorization": "Bearer"
+      },
+      "query": "",
+      "request": "",
+      "body": "{\n  \"id\": 1042,\n  \"status\": \"preparing\"\n}"
+    },
+    {
+      "name": "GET /v1/products, 200",
+      "method": "GET",
+      "path": "/v1/products",
+      "status": 200,
+      "call": 1,
+      "headers": {
+        "x-app-version": "3.2.0"
+      },
+      "query": "page=1",
+      "request": "",
+      "body": "{\n  \"page\": 1,\n  \"items\": [\n    {\n      \"id\": 7,\n      \"name\": \"Roma tomato\",\n      \"price\": 8.9\n    },\n    {\n      \"id\": 12,\n      \"name\": \"Cheese bread\",\n      \"price\": 14\n    }\n  ]\n}"
+    },
+    {
+      "name": "GET /v1/products, 404",
+      "method": "GET",
+      "path": "/v1/products",
+      "status": 404,
+      "call": 2,
+      "headers": {
+        "x-app-version": "3.2.0"
+      },
+      "query": "",
+      "request": "",
+      "body": "{\n  \"error\": \"not_found\"\n}"
+    },
+    {
+      "name": "POST /v1/auth/refresh, 3rd call",
+      "method": "POST",
+      "path": "/v1/auth/refresh",
+      "status": 200,
+      "call": 3,
+      "headers": {
+        "x-app-version": "3.2.0"
+      },
+      "query": "",
+      "request": "",
+      "body": "{\n  \"expires_in\": 3600\n}"
+    },
+    {
+      "name": "POST /v1/payments, 200",
+      "method": "POST",
+      "path": "/v1/payments",
+      "status": 200,
+      "call": 1,
+      "headers": {
+        "x-app-version": "3.2.0"
+      },
+      "query": "",
+      "request": "{\n  \"order\": 1042,\n  \"method\": \"card\"\n}",
+      "body": "{\n  \"id\": \"pay_881\",\n  \"status\": \"approved\"\n}"
+    }
+  ],
+  "verdicts": [
+    [
+      {
+        "why": "",
+        "status": "426",
+        "body": "{\n  \"error\": \"outdated_version\",\n  \"message\": \"Update the app to continue.\"\n}"
+      },
+      {
+        "why": "the path is /v1/orders/1042"
+      },
+      {
+        "why": "the method is GET"
+      },
+      {
+        "why": "the path is /v1/orders/1042"
+      },
+      {
+        "why": "the method is GET"
+      },
+      {
+        "why": "",
+        "status": "503",
+        "body": "{\n  \"id\": 1042,\n  \"status\": \"preparing\"\n}"
+      }
+    ],
+    [
+      {
+        "why": "the header X-App-Version does not match"
+      },
+      {
+        "why": "",
+        "status": "500",
+        "body": "{\n  \"error\": \"internal\",\n  \"message\": \"Try again in a moment.\"\n}"
+      },
+      {
+        "why": "the method is GET"
+      },
+      {
+        "why": "",
+        "status": "200",
+        "body": "{\n  \"page\": 1,\n  \"items\": [\n    {\n      \"id\": 7,\n      \"name\": \"Roma tomato\",\n      \"price\": null\n    },\n    {\n      \"id\": 12,\n      \"name\": \"Cheese bread\",\n      \"price\": 14\n    }\n  ]\n}"
+      },
+      {
+        "why": "the method is GET"
+      },
+      {
+        "why": "",
+        "status": "503",
+        "body": "{\n  \"page\": 1,\n  \"items\": [\n    {\n      \"id\": 7,\n      \"name\": \"Roma tomato\",\n      \"price\": 8.9\n    },\n    {\n      \"id\": 12,\n      \"name\": \"Cheese bread\",\n      \"price\": 14\n    }\n  ]\n}"
+      }
+    ],
+    [
+      {
+        "why": "the header X-App-Version does not match"
+      },
+      {
+        "why": "the status is 404"
+      },
+      {
+        "why": "the method is GET"
+      },
+      {
+        "why": "the status is 404"
+      },
+      {
+        "why": "the method is GET"
+      },
+      {
+        "why": "",
+        "status": "503",
+        "body": "{\n  \"error\": \"not_found\"\n}"
+      }
+    ],
+    [
+      {
+        "why": "the header X-App-Version does not match"
+      },
+      {
+        "why": "the method is POST"
+      },
+      {
+        "why": "",
+        "status": "401",
+        "body": "{\n  \"error\": \"token_expired\"\n}"
+      },
+      {
+        "why": "the method is POST"
+      },
+      {
+        "why": "the path is /v1/auth/refresh"
+      },
+      {
+        "why": "",
+        "status": "503",
+        "body": "{\n  \"expires_in\": 3600\n}"
+      }
+    ],
+    [
+      {
+        "why": "the header X-App-Version does not match"
+      },
+      {
+        "why": "the method is POST"
+      },
+      {
+        "why": "the path is /v1/payments"
+      },
+      {
+        "why": "the method is POST"
+      },
+      {
+        "why": "",
+        "status": "200 after 8 s",
+        "body": "{\n  \"id\": \"pay_881\",\n  \"status\": \"approved\"\n}"
+      },
+      {
+        "why": "",
+        "status": "503",
+        "body": "{\n  \"id\": \"pay_881\",\n  \"status\": \"approved\"\n}"
+      }
+    ]
+  ]
+}

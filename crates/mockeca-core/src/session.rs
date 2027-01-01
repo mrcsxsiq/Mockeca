@@ -7,9 +7,10 @@ use crate::{
     dynamic,
     matching::{Call, Found, Matcher},
     project::{
-        Chance, Choice, Endpoint, Mock, Project, REAL, Respond, Scenario, SequenceEnd, Step,
-        Unmatched,
+        Chance, Choice, Endpoint, Mock, Project, REAL, Respond, RuleSet, Scenario, SequenceEnd,
+        Step, Unmatched,
     },
+    rules::Rules,
 };
 
 /// What answers a request, short of an answer given at a breakpoint.
@@ -50,6 +51,7 @@ pub struct InForce<'a> {
 pub struct Session {
     project: Project,
     matcher: Matcher,
+    rules: Rules,
     /// How many calls each endpoint, or path without one, has had.
     calls: HashMap<String, u32>,
     /// Mocks meant for one use that have had it, as endpoint and mock.
@@ -75,11 +77,26 @@ impl Session {
         self.used.retain(|(id, _)| same(id));
         self.steps.retain(|id, _| same(id));
         self.matcher = Matcher::new(&project.endpoints);
+        self.rules = Rules::new(&project.rules);
         self.project = project;
     }
 
     pub fn project(&self) -> &Project {
         &self.project
+    }
+
+    pub fn rules(&self) -> &Rules {
+        &self.rules
+    }
+
+    /// The rules that are on: those the scenario in force asks for, or else the project's.
+    pub fn rule_set(&self, in_force: InForce) -> RuleSet {
+        let scenarios = &self.project.scenarios;
+        [in_force.device, in_force.active]
+            .into_iter()
+            .flatten()
+            .find_map(|name| scenarios.iter().find(|scenario| scenario.name == name))
+            .map_or(RuleSet::Project, |scenario| scenario.rules.clone())
     }
 
     pub fn endpoint(&self, id: &str) -> Option<&Endpoint> {

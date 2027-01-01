@@ -6,10 +6,11 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use http_body_util::{BodyExt, Full};
+use http_body_util::{BodyExt, Full, StreamBody};
 use hudsucker::{
     Body, HttpContext, HttpHandler, RequestOrResponse,
-    hyper::{Method, Request, Response, StatusCode, Uri},
+    futures::stream,
+    hyper::{Method, Request, Response, StatusCode, Uri, body::Frame, header::CONTENT_TYPE},
     hyper_util::client::legacy,
 };
 
@@ -20,7 +21,8 @@ use crate::{
     hosts::HostAction,
     matching::Call,
     mock,
-    project::{Failure, Mock, Unmatched},
+    project::{Action, Failure, Mock, RuleSet, Unmatched},
+    rules::{self, Seen},
     session::{InForce, Reply},
 };
 
@@ -32,6 +34,20 @@ struct Exchange {
     delay_ms: u64,
     stop_response: Option<Origin>,
     facts: Facts,
+    rules: Ruling,
+    /// A rule asks for the connection to be dropped instead of delivering.
+    drop_by: Option<By>,
+}
+
+/// What the rules may do to one request.
+#[derive(Clone)]
+struct Ruling {
+    set: RuleSet,
+    /// Off with the mocks: only their breakpoints count then.
+    changes: bool,
+    breakpoints: bool,
+    /// The rule that stopped the request, by id.
+    stopped: Option<String>,
 }
 
 /// `hudsucker` clones it for each request, so `current` pairs a response with its request.
@@ -59,8 +75,25 @@ impl Handler {
         shared.send(request_event(id, &method, &uri, host.clone()));
         shared.log(id, Step::Host);
 
-        // The body is taken in only when choosing the endpoint needs it.
-        let needs_body = shared.session().needs_body(method.as_str(), &host, path);
+        let breakpoints = shared.breakpoints_active();
+        let mocks = shared.mocks_active();
+        // The body is taken in only when choosing the endpoint, or a rule, needs it. With the
+        // mocks off, the scenario is skipped too, and rules are only there to stop.
+        let (set, needs_body) = {
+            let session = shared.session();
+            let set = if mocks {
+                session.rule_set(InForce::default())
+            } else {
+                RuleSet::Project
+            };
+            let for_rules = (mocks || breakpoints)
+                && session
+                    .rules()
+                    .need_request_body(&set, method.as_str(), path);
+            let needs = for_rules || session.needs_body(method.as_str(), &host, path);
+            (set, needs)
+        };
+        let headers = req.headers().clone();
         let (req, body) = if needs_body {
             match buffered(req).await {
                 Ok(read) => read,
@@ -100,7 +133,17 @@ impl Handler {
             id,
             delay_ms: 0,
             stop_response: None,
+            drop_by: None,
+            rules: Ruling {
+                set,
+                changes: mocks,
+                breakpoints,
+                stopped: None,
+            },
             facts: Facts {
+                method: method.to_string(),
+                path: path.to_owned(),
+                headers,
                 query: query.to_owned(),
                 params: found.map(|found| found.params).unwrap_or_default(),
                 body,
@@ -108,17 +151,27 @@ impl Handler {
             },
         };
 
-        // 3. The request breakpoint.
-        let breakpoints = shared.breakpoints_active();
+        // 3. The request breakpoint. A rule that only looks at the request stops here too.
         let stops_here = endpoint
             .as_ref()
             .is_some_and(|endpoint| endpoint.breakpoint.request);
+        if breakpoints {
+            let session = shared.session();
+            let rule = session
+                .rules()
+                .before_response(&exchange.rules.set, &exchange.facts);
+            exchange.rules.stopped = rule
+                .filter(|rule| rule.actions.contains(&Action::Breakpoint))
+                .map(|rule| rule.id.clone());
+        }
         let origin = if !breakpoints {
             None
         } else if shared.stops(&method, &host, path) {
             Some(Origin::App)
+        } else if stops_here {
+            Some(Origin::Project)
         } else {
-            stops_here.then_some(Origin::Project)
+            exchange.rules.stopped.is_some().then_some(Origin::Rule)
         };
         let stopped = origin.is_some();
         shared.log(id, Step::RequestBreakpoint(stopped));
@@ -131,7 +184,7 @@ impl Handler {
         }
 
         // 4. Who answers. With the mocks off, the server, and no delay either.
-        let chosen = shared.mocks_active().then(|| {
+        let chosen = mocks.then(|| {
             let mut session = shared.session();
             session.choose(endpoint_id.as_deref(), InForce::default())
         });
@@ -169,7 +222,9 @@ impl Handler {
                     .await
                     .into()
             }
-            Reply::Unmatched(Unmatched::Drop) => self.close(exchange, By::NoMock).await.into(),
+            Reply::Unmatched(Unmatched::Drop) => {
+                self.close(id, exchange.delay_ms, By::NoMock).await.into()
+            }
             // Asked once for each request: not again after the breakpoint of the request.
             Reply::Unmatched(Unmatched::Breakpoint) if breakpoints && !stopped => {
                 match shared.hold(id, Side::Request, Origin::Unmatched).await {
@@ -188,7 +243,9 @@ impl Handler {
     async fn mocked(&self, exchange: Exchange, mock: Mock) -> RequestOrResponse {
         let by = By::Mock(mock.name.clone());
         match mock.failure {
-            Some(Failure::NoConnection) => self.close(exchange, by).await.into(),
+            Some(Failure::NoConnection) => {
+                self.close(exchange.id, exchange.delay_ms, by).await.into()
+            }
             Some(Failure::Timeout) => self.stall(exchange, by).await,
             None => {
                 let folder = self.shared.folder().clone();
@@ -226,24 +283,99 @@ impl Handler {
     }
 
     /// Closes the connection with no answer, after the delay.
-    async fn close(&self, exchange: Exchange, by: By) -> Response<Body> {
-        let Exchange { id, delay_ms, .. } = exchange;
+    async fn close(&self, id: u64, delay_ms: u64, by: By) -> Response<Body> {
         wait(delay_ms).await;
         self.shared.send(Event::Dropped { id, by });
         self.shared.log(id, Step::Delivered { delay_ms });
         mock::dropped()
     }
 
-    /// Steps 6 and 7, on the answer of the server or of a mock.
+    /// Step 6: the first rule that matches acts on the answer, and `by` then says so.
+    async fn rule(
+        &self,
+        exchange: &mut Exchange,
+        response: Response<Body>,
+        by: &mut Option<By>,
+    ) -> Result<Response<Body>, String> {
+        let Exchange {
+            id, rules, facts, ..
+        } = exchange;
+        let reads = (rules.changes || rules.breakpoints)
+            && self.shared.session().rules().need_response_body(
+                &rules.set,
+                &facts.method,
+                &facts.path,
+            );
+        let (mut response, body) = if reads {
+            read_answer(response).await?
+        } else {
+            (response, None)
+        };
+        let seen = Seen {
+            status: response.status().as_u16(),
+            body: body.as_deref(),
+        };
+        let rule = (rules.changes || rules.breakpoints)
+            .then(|| {
+                let session = self.shared.session();
+                session.rules().first(&rules.set, facts, seen).cloned()
+            })
+            .flatten();
+        let Some(rule) = rule else {
+            self.shared.log(*id, Step::Rule(None));
+            return Ok(response);
+        };
+
+        let outcome = rules::run(&rule, seen.status, seen.body);
+        // A rule that stopped the request does not stop its answer.
+        let stops = outcome.stop && rules.breakpoints && rules.stopped.as_deref() != Some(&rule.id);
+        // With the mocks off, only its breakpoint counts.
+        let named = (rules.changes || stops).then(|| rule.name.clone());
+        self.shared.log(*id, Step::Rule(named));
+        if stops {
+            exchange.stop_response.get_or_insert(Origin::Rule);
+        }
+        if !rules.changes {
+            return Ok(response);
+        }
+
+        exchange.delay_ms = exchange.delay_ms.saturating_add(outcome.wait_ms);
+        if outcome.drop {
+            exchange.drop_by = Some(By::Rule(rule.name));
+            return Ok(response);
+        }
+        let changed = outcome.status.is_some() || outcome.body.is_some();
+        if let Some(status) = outcome.status
+            && let Ok(status) = StatusCode::from_u16(status)
+        {
+            *response.status_mut() = status;
+        }
+        if let Some(text) = outcome.body {
+            mock::replace_body(&mut response, text);
+        }
+        if changed {
+            response = mock::marked(response, &rule.name);
+            *by = Some(By::Rule(rule.name));
+        }
+        Ok(response)
+    }
+
+    /// Steps 6 to 8, on the answer of the server or of a mock.
     async fn finish(
         &self,
-        exchange: Exchange,
-        mut response: Response<Body>,
+        mut exchange: Exchange,
+        response: Response<Body>,
         mut by: Option<By>,
     ) -> Response<Body> {
         let id = exchange.id;
-        // 6. The rules, which come with their own change.
-        self.shared.log(id, Step::Rule(None));
+        let mut response = match self.rule(&mut exchange, response, &mut by).await {
+            Ok(response) => response,
+            Err(reason) => {
+                self.shared.send(Event::Failed { id, reason });
+                let text = "The answer of the server did not arrive.\n";
+                return plain(StatusCode::BAD_GATEWAY, text);
+            }
+        };
 
         // 7. The response breakpoint.
         self.shared.log(
@@ -256,8 +388,12 @@ impl Handler {
         {
             response = given(status, body);
             by = Some(By::Popup);
+            exchange.drop_by = None;
         }
-        self.deliver(exchange, response, by).await
+        match exchange.drop_by.take() {
+            Some(by) => self.close(id, exchange.delay_ms, by).await,
+            None => self.deliver(exchange, response, by).await,
+        }
     }
 
     /// Step 8: the delay, then the app gets it.
@@ -353,6 +489,34 @@ async fn wait(delay_ms: u64) {
     if delay_ms > 0 {
         tokio::time::sleep(Duration::from_millis(delay_ms)).await;
     }
+}
+
+/// Takes in the body of an answer for the rules to look at; what goes on is the same bytes. A
+/// stream of events has no end to wait for, and is left alone.
+async fn read_answer(response: Response<Body>) -> Result<(Response<Body>, Option<String>), String> {
+    let events = response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.starts_with("text/event-stream"));
+    if events {
+        return Ok((response, None));
+    }
+    let (parts, body) = response.into_parts();
+    let collected = body.collect().await.map_err(|error| with_causes(&error))?;
+    let trailers = collected.trailers().cloned();
+    let bytes = collected.to_bytes();
+    let text = encoding::decoded(&parts.headers, &bytes)
+        .and_then(|plain| String::from_utf8(plain.into_owned()).ok());
+    let body = match trailers {
+        Some(trailers) => {
+            let frames = [Frame::data(bytes), Frame::trailers(trailers)];
+            let stream = stream::iter(frames.map(Ok::<_, hudsucker::Error>));
+            Body::from(StreamBody::new(stream))
+        }
+        None => Body::from(Full::new(bytes)),
+    };
+    Ok((Response::from_parts(parts, body), text))
 }
 
 /// Reads the whole body, and gives back the request with the same bytes and what they say.
