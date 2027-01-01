@@ -43,15 +43,11 @@ private extension InspectorView {
         String(localized: "Mock")
     }
 
-    var copyName: String {
-        String(localized: "Copy of \(row.timeText)")
-    }
-
     var mockThis: (() -> Void)? {
         guard response != nil else { return nil }
         return {
             Task {
-                if await call.mockResponse(named: copyName, ofServer: showsServer) {
+                if await call.mockResponse(named: row.mockName, ofServer: showsServer) {
                     tab = .mock
                 }
             }
@@ -85,7 +81,10 @@ struct InspectorView: View {
     var breakpoints: Set<Breakpoint> = []
     var setBreakpoint: (Breakpoint, Bool) -> Void = { _, _ in }
 
-    @State var tab = InspectorTab.response
+    /// Nil where the request cannot be sent again.
+    var repeatRequest: (() -> Void)?
+
+    @Binding var tab: InspectorTab
     @State private var call = NextCall()
     @State private var requestPart = Part.body
     @State private var responsePart = Part.body
@@ -158,6 +157,7 @@ struct InspectorView: View {
                     Text(verbatim: "\(row.method) \(row.path)")
                         .font(.headline)
                         .lineLimit(3)
+                        .accessibilityAddTraits(.isHeader)
                     Text(verbatim: [row.host, row.deviceText, row.timeText].compactMap(\.self).joined(separator: ", "))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -171,13 +171,15 @@ struct InspectorView: View {
                 .buttonStyle(.borderless)
                 .help("Hide details")
             }
-            // These come with what they lead to: repeating, recordings and rules.
             HStack {
-                Button("Repeat") {}
+                Button("Repeat") { repeatRequest?() }
+                    .disabled(repeatRequest == nil)
+                // These come with what they lead to: recordings and rules.
                 Button("Save to project") {}
+                    .disabled(true)
                 Button("Create rule") {}
+                    .disabled(true)
             }
-            .disabled(true)
         }
         .padding(12)
     }

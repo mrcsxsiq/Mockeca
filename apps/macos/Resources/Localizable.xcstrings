@@ -147,10 +147,16 @@
     "Copy" : {
 
     },
+    "Copy as cURL" : {
+
+    },
     "Copy of %@" : {
 
     },
     "Create rule" : {
+
+    },
+    "Create rule from this one" : {
 
     },
     "cURL command" : {
@@ -467,10 +473,16 @@
     "Remove breakpoint from %@" : {
 
     },
+    "Remove from list" : {
+
+    },
     "Remove this breakpoint" : {
 
     },
     "Repeat" : {
+
+    },
+    "Repeat request" : {
 
     },
     "Replace the answer" : {
@@ -500,7 +512,13 @@
     "Rules" : {
 
     },
+    "Save and edit" : {
+
+    },
     "Save everything that passes" : {
+
+    },
+    "Save request and response" : {
 
     },
     "Save to project" : {
@@ -567,6 +585,18 @@
 
     },
     "Stop at breakpoint" : {
+
+    },
+    "Stop at request" : {
+
+    },
+    "Stop at request of %@" : {
+
+    },
+    "Stop at response" : {
+
+    },
+    "Stop at response of %@" : {
 
     },
     "Stopped at a breakpoint" : {

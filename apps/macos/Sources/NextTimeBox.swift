@@ -37,7 +37,9 @@ struct NextTimeBox: View {
             HStack(spacing: 6) {
                 Text("Stop at")
                 Toggle("Request", isOn: stop(atResponse: false))
+                    .accessibilityLabel("Stop at request")
                 Toggle("Response", isOn: stop(atResponse: true))
+                    .accessibilityLabel("Stop at response")
                 Spacer()
                 Picker("Delay", selection: delay) {
                     ForEach(Delays.all(including: call.next?.delayMs ?? 0), id: \.self) { milliseconds in

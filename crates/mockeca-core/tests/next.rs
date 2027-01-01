@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use common::Bench;
+use common::{Bench, failed};
 use mockeca_core::{
     capture::{Kept, Message, Record},
     hosts::HostAction,
@@ -125,7 +125,7 @@ async fn who_answers_and_the_delay_are_chosen_from_a_request() {
     assert_eq!(next.answer, Answer::Mock("server-error".to_owned()));
     assert_eq!(call(&mut bench, "/pay", "{}").await.0, 500);
     choose(&bench, &Answer::NoConnection);
-    assert!(bench.send("POST", "/pay", "{}").await.unwrap().is_err());
+    assert!(failed(bench.send("POST", "/pay", "{}").await.unwrap()).await);
     let next = choose(&bench, &Answer::ServerError);
     assert_eq!(next.mocks.len(), 2);
 

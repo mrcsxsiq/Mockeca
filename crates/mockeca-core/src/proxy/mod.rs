@@ -8,6 +8,9 @@ mod certificates;
 mod connector;
 mod handler;
 mod measured;
+mod repeat;
+
+pub use repeat::CannotRepeat;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -274,6 +277,22 @@ impl RunningProxy {
     /// remembered.
     pub fn record(&self, id: u64) -> Option<Record> {
         self.shared.captures().get(id).cloned()
+    }
+
+    /// Forgets what was said in the exchange `id`.
+    pub fn forget(&self, id: u64) {
+        self.shared.captures().remove(id);
+    }
+
+    /// Sends the request of the exchange `id` again. The returned future does it, and ends when
+    /// the answer is all there: spawn it.
+    pub fn repeat(&self, id: u64) -> Result<impl Future<Output = ()> + use<>, CannotRepeat> {
+        let request = repeat::request(&self.record(id).ok_or(CannotRepeat::Gone)?)?;
+        let address = self.address;
+        Ok(async move {
+            // A failure is also told by the events: a dropped connection is what a mock may do.
+            let _ = repeat::send(address, request).await;
+        })
     }
 
     /// The request of the exchange `id` as a `curl` command, with its secrets hidden.

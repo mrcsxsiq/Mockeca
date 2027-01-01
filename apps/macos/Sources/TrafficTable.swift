@@ -13,6 +13,7 @@ struct TrafficTable: NSViewRepresentable {
     let onRead: (String) -> Void
     var selected: TrafficRow.ID?
     var onSelect: (TrafficRow.ID?) -> Void = { _ in }
+    var menu: (TrafficRow) -> RequestMenu = { RequestMenu(row: $0) }
 
     func makeCoordinator() -> TrafficTableController {
         TrafficTableController()
@@ -28,6 +29,7 @@ struct TrafficTable: NSViewRepresentable {
         controller.onToggle = onToggle
         controller.onRead = onRead
         controller.onSelect = onSelect
+        controller.menu = menu
         controller.show(layout)
         controller.show(rows, breakpoints: breakpoints)
         controller.select(selected)
@@ -56,6 +58,7 @@ final class TrafficTableController: NSObject {
     var onToggle: (Breakpoint) -> Void = { _ in }
     var onRead: (String) -> Void = { _ in }
     var onSelect: (TrafficRow.ID?) -> Void = { _ in }
+    var menu: (TrafficRow) -> RequestMenu = { RequestMenu(row: $0) }
     /// The row whose details are open, kept selected as rows come and go.
     private(set) var selected: TrafficRow.ID?
     /// True while the controller changes the rows or the selection itself.
@@ -73,6 +76,7 @@ final class TrafficTableController: NSObject {
         addColumns()
         table.dataSource = self
         table.delegate = self
+        addRowMenu()
 
         scrollView.documentView = table
         scrollView.hasVerticalScroller = true
@@ -184,6 +188,19 @@ final class TrafficTableController: NSObject {
 
 /// A click on the row that is already selected clears the selection, which closes its details.
 final class RequestsTableView: NSTableView {
+    /// The delete key was typed on the selected row.
+    var onDelete: (Int) -> Void = { _ in }
+
+    override func keyDown(with event: NSEvent) {
+        let deletes = event.specialKey == .delete || event.specialKey == .deleteForward
+        let alone = event.modifierFlags.isDisjoint(with: [.command, .option, .control])
+        if deletes, alone, selectedRow >= 0 {
+            onDelete(selectedRow)
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+
     override func mouseDown(with event: NSEvent) {
         let clicked = row(at: convert(event.locationInWindow, from: nil))
         click(clicked) { super.mouseDown(with: event) }

@@ -140,6 +140,21 @@ final class TrafficModel {
         return rows[index]
     }
 
+    /// Takes one row out. A host that is not read shows again with its next connection.
+    func remove(_ id: TrafficRow.ID) {
+        guard let index = place(of: id) else { return }
+        let row = rows.remove(at: index)
+        if !row.method.isEmpty {
+            requestCount -= 1
+        }
+        waiting = waiting.filter { $0.value != id }
+        receiving = receiving.filter { $0.value != id }
+        unread = unread.filter { $0.value != id }
+        if row.deviceText != nil {
+            devices = Set(rows.compactMap(\.deviceText))
+        }
+    }
+
     func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {
         if enabled {
             breakpoints.insert(breakpoint)
@@ -248,10 +263,20 @@ final class TrafficModel {
         return row.id
     }
 
-    /// Ids grow by one with each row, so the place of a row follows from the first one.
+    /// Ids only grow, so the rows are in their order, with a gap where one was removed.
     private func place(of id: Int?) -> Int? {
-        guard let id, let first = rows.first?.id, id >= first else { return nil }
-        return id - first
+        guard let id else { return nil }
+        var low = 0
+        var high = rows.count
+        while low < high {
+            let middle = (low + high) / 2
+            if rows[middle].id < id {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        return low < rows.count && rows[low].id == id ? low : nil
     }
 
     private func update(_ id: Int?, to outcome: TrafficRow.Outcome) {

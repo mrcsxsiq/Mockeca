@@ -117,8 +117,13 @@ extension TrafficTableController: NSMenuDelegate {
         onLayout(chosen)
     }
 
-    /// The menu of the header: what to show.
+    /// The menu of a row, and that of the header: what to show.
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === table.menu {
+            // Opened by VoiceOver, no row was clicked: it is of the selected one.
+            fill(menu, row: table.clickedRow >= 0 ? table.clickedRow : table.selectedRow)
+            return
+        }
         menu.removeAllItems()
         for column in layout.columns {
             let item = NSMenuItem(title: column.id.title, action: #selector(toggleColumn), keyEquivalent: "")

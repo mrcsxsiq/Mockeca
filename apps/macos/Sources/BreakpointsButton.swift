@@ -66,7 +66,9 @@ struct BreakpointList: View {
                 .help(place.host + place.path)
             Spacer()
             Toggle("Request", isOn: side(of: place, atResponse: false))
+                .accessibilityLabel("Stop at request of \(place.path)")
             Toggle("Response", isOn: side(of: place, atResponse: true))
+                .accessibilityLabel("Stop at response of \(place.path)")
             Button("Remove breakpoint from \(place.path)", systemImage: "xmark") {
                 // Removes both sides.
                 capture.toggleBreakpoint(place)
