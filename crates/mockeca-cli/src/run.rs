@@ -21,7 +21,7 @@ use tokio::{
     sync::mpsc,
 };
 
-use crate::{command::Options, emulators, output::Lines};
+use crate::{command::Options, emulators, output::Lines, simulators};
 
 /// Prints the certificate that devices must trust.
 pub fn certificate() -> Result<(), Box<dyn Error>> {
@@ -104,6 +104,10 @@ fn change_settings(
 
     if options.emulator {
         emulators::connect(&mut changes, port, certificate)?;
+    }
+    // Before the system proxy: a simulator that does not trust the certificate yet would fail.
+    if options.simulator {
+        simulators::trust(certificate)?;
     }
     if options.system_proxy {
         let plan = Plan::for_port(&MacNetwork, port)?;

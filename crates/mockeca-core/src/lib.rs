@@ -5,6 +5,7 @@ pub mod ca;
 pub mod hosts;
 pub mod proxy;
 pub mod secrets;
+pub mod simulator;
 pub mod system_proxy;
 pub mod undo;
 
