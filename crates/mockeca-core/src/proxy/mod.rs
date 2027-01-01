@@ -5,6 +5,7 @@
 //! was: whoever saves, copies or prints them must mask it first (SPEC section 9).
 
 mod certificates;
+mod connector;
 mod handler;
 mod measured;
 
@@ -16,14 +17,13 @@ use std::{
         Arc, Mutex, MutexGuard, PoisonError, RwLock,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use hudsucker::{
-    Proxy, hyper::Method, hyper_util::client::legacy::connect::HttpConnector, rustls::ClientConfig,
-    rustls::crypto::aws_lc_rs, tokio_tungstenite::Connector,
+    Proxy, hyper::Method, rustls::ClientConfig, rustls::crypto::aws_lc_rs,
+    tokio_tungstenite::Connector as Websocket,
 };
-use hyper_rustls::HttpsConnector;
 use rustls_pki_types::CertificateDer;
 use rustls_platform_verifier::Verifier;
 use tokio::{
@@ -34,11 +34,13 @@ use tokio::{
 
 use crate::{
     ca::CertificateAuthority,
+    capture::{Captures, Record},
     hosts::{HostAction, HostPolicy},
     project::{self, Project, ProjectError, Unmatched},
     session::{Session, Source, Summary},
 };
 use certificates::Certificates;
+use connector::Connector;
 use handler::Handler;
 
 /// How long [`RunningProxy::stop`] waits for open connections.
@@ -239,7 +241,7 @@ pub struct RunningProxy {
 /// What a port of the proxy is made of, to open another.
 struct Server {
     certificates: Certificates,
-    connector: HttpsConnector<HttpConnector>,
+    connector: Connector,
     upstream: Arc<ClientConfig>,
 }
 
@@ -252,6 +254,23 @@ struct Listening {
 impl RunningProxy {
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// What was said in the exchange `id`, as far as it went. `None` when it is not
+    /// remembered.
+    pub fn record(&self, id: u64) -> Option<Record> {
+        self.shared.captures().get(id).cloned()
+    }
+
+    /// The request of the exchange `id` as a `curl` command, with its secrets hidden.
+    pub fn curl(&self, id: u64) -> Option<String> {
+        let mask = self.shared.session().mask();
+        Some(self.record(id)?.curl(&mask))
+    }
+
+    /// Forgets what was said in every exchange.
+    pub fn clear_records(&self) {
+        self.shared.captures().clear();
     }
 
     /// Lists a host. It applies to the connections made from now on, over what the project
@@ -416,12 +435,7 @@ pub async fn start(
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth();
-    let connector = hyper_rustls::HttpsConnectorBuilder::new()
-        .with_tls_config(upstream.clone())
-        .https_or_http()
-        .enable_http1()
-        .enable_http2()
-        .build();
+    let connector = Connector::new(upstream.clone());
 
     let listener = TcpListener::bind(config.listen).await?;
     let shared = Arc::new(Shared {
@@ -434,6 +448,7 @@ pub async fn start(
         stopping: AtomicBool::new(true),
         breakpoints: RwLock::default(),
         held: Mutex::default(),
+        captures: Mutex::default(),
         events,
         next_id: AtomicU64::new(1),
     });
@@ -465,7 +480,7 @@ fn serve(
         .with_listener(listener)
         .with_ca(server.certificates.clone())
         .with_http_connector(server.connector.clone())
-        .with_websocket_connector(Connector::Rustls(server.upstream.clone()))
+        .with_websocket_connector(Websocket::Rustls(server.upstream.clone()))
         .with_http_handler(Handler::new(shared, via))
         .with_graceful_shutdown(async {
             let _ = stopped.await;
@@ -521,6 +536,8 @@ struct Shared {
     breakpoints: RwLock<HashSet<Breakpoint>>,
     /// One channel for each request held, so that none waits for another.
     held: Mutex<HashMap<u64, oneshot::Sender<Decision>>>,
+    /// What was said in each exchange, for the inspector.
+    captures: Mutex<Captures>,
     events: UnboundedSender<Event>,
     next_id: AtomicU64,
 }
@@ -559,6 +576,10 @@ impl Shared {
 
     fn folder(&self) -> MutexGuard<'_, Option<PathBuf>> {
         self.folder.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn captures(&self) -> MutexGuard<'_, Captures> {
+        self.captures.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn paused(&self) -> bool {
@@ -606,8 +627,12 @@ impl Shared {
         self.held().insert(id, decide);
         let _waiting = Waiting { shared: self, id };
         self.send(Event::Held { id, side, origin });
+        let since = Instant::now();
         // The sender stays in the map until it is used, so this does not fail.
-        decided.await.unwrap_or(Decision::Continue)
+        let decision = decided.await.unwrap_or(Decision::Continue);
+        self.captures()
+            .change(id, |record| record.marks.held += since.elapsed());
+        decision
     }
 }
 

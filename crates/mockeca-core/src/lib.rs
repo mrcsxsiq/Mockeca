@@ -2,6 +2,7 @@
 
 pub mod android;
 pub mod ca;
+pub mod capture;
 pub mod devices;
 mod dynamic;
 pub mod editor;

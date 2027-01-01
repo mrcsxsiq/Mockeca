@@ -6,6 +6,15 @@ extension TrafficTableController: NSTableViewDataSource, NSTableViewDelegate {
         rows.count
     }
 
+    /// A host that is not read is not a request: it has nothing to open.
+    func tableView(_: NSTableView, shouldSelectRow index: Int) -> Bool {
+        rows.indices.contains(index) && !rows[index].method.isEmpty
+    }
+
+    func tableViewSelectionDidChange(_: Notification) {
+        selectionChanged()
+    }
+
     func tableView(_: NSTableView, viewFor column: NSTableColumn?, row index: Int) -> NSView? {
         guard let column, rows.indices.contains(index) else { return nil }
         let row = rows[index]

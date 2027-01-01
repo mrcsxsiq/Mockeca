@@ -28,16 +28,6 @@ use crate::{
 const MOCKED: HeaderName = HeaderName::from_static("x-mockeca");
 const JSON: HeaderValue = HeaderValue::from_static("application/json; charset=utf-8");
 
-/// Whether the answer of a mock depends on the body of the request.
-pub fn needs_body(mock: &Mock) -> bool {
-    let in_body = matches!(&mock.body, Some(MockBody::Text { text }) if dynamic::uses_body(text));
-    in_body
-        || mock
-            .headers
-            .iter()
-            .any(|(_, value)| dynamic::uses_body(value))
-}
-
 /// The answer a mock describes, with its dynamic values filled in. The files of file mocks are
 /// in `folder`, and are sent as they are.
 ///

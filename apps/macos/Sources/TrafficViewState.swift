@@ -19,6 +19,8 @@ final class TrafficViewState {
     var text = ""
     /// Shows only the requests of the device with this name; none shows all.
     var device: String?
+    /// The row whose details are open.
+    var selected: TrafficRow.ID?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

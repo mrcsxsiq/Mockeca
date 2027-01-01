@@ -22,6 +22,16 @@ struct MainView: View {
             .navigationSubtitle(titled(subtitle))
             .toolbar { MainToolbar(capture: capture, view: view) }
             .searchable(text: $view.text, placement: .toolbar, prompt: "Filter")
+            .inspector(isPresented: inspecting) {
+                if let inspected {
+                    InspectorView(
+                        row: inspected,
+                        load: { await capture.details(of: $0) },
+                        close: { view.selected = nil }
+                    )
+                    .inspectorColumnWidth(min: 380, ideal: 460, max: 720)
+                }
+            }
         }
         .frame(minWidth: 960, minHeight: 560)
         .sheet(item: .constant(capture.traffic.held.first)) { held in
@@ -39,6 +49,15 @@ struct MainView: View {
         } message: { notice in
             Text(notice)
         }
+    }
+
+    /// The request whose details are open.
+    private var inspected: TrafficRow? {
+        view.selected.flatMap(capture.traffic.row)
+    }
+
+    private var inspecting: Binding<Bool> {
+        Binding(get: { inspected != nil }, set: { if !$0 { view.selected = nil } })
     }
 
     @ViewBuilder private func traffic(_ shown: [TrafficRow]) -> some View {
@@ -67,7 +86,9 @@ struct MainView: View {
                 layout: view.layout,
                 onLayout: { view.layout = $0 },
                 onToggle: { capture.setBreakpoint($0, enabled: !capture.traffic.breakpoints.contains($0)) },
-                onRead: { capture.read(host: $0) }
+                onRead: { capture.read(host: $0) },
+                selected: view.selected,
+                onSelect: { view.selected = $0 }
             )
             .overlay {
                 if shown.isEmpty {

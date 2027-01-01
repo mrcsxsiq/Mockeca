@@ -23,6 +23,8 @@ struct TrafficRow: Identifiable, Equatable {
     }
 
     var id: Int
+    /// What the engine calls this request. A host that is not read has none.
+    var request: UInt64?
     let time: Date
     let method: String
     let host: String
@@ -96,6 +98,7 @@ final class TrafficModel {
             switch event {
             case let .request(id, method, _, host, _, target, via, time):
                 var row = TrafficRow(id: 0, time: time, method: method, host: host, path: target, outcome: .waiting)
+                row.request = id
                 row.via = via
                 row.device = names[via]
                 let place = append(row)
@@ -122,6 +125,12 @@ final class TrafficModel {
             }
         }
         trim()
+    }
+
+    /// The row with this id, while the table has it.
+    func row(_ id: TrafficRow.ID) -> TrafficRow? {
+        guard let index = place(of: id), rows.indices.contains(index) else { return nil }
+        return rows[index]
     }
 
     func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {

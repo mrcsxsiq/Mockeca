@@ -116,6 +116,12 @@ impl Rules {
             .any(|compiled| compiled.rule.actions.contains(&Action::Breakpoint))
     }
 
+    /// Whether one of them may change or hold an answer.
+    pub fn may_act(&self, set: &RuleSet, method: &str, path: &str) -> bool {
+        self.in_scope(set, method, path)
+            .any(|compiled| !compiled.rule.actions.is_empty())
+    }
+
     /// Whether it takes the body of the response.
     pub fn need_response_body(&self, set: &RuleSet, method: &str, path: &str) -> bool {
         self.in_scope(set, method, path).any(|compiled| {

@@ -20,6 +20,12 @@ use mockeca_core::{
 };
 use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 
+mod details;
+
+pub use details::{
+    AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
+};
+
 uniffi::setup_scaffolding!();
 
 /// Events are handed over together, about this often, so that a burst does not flood the app.
@@ -456,6 +462,24 @@ impl Engine {
         if let Some(proxy) = lock(&self.proxy).as_ref() {
             let breakpoint = Breakpoint { method, host, path };
             proxy.set_breakpoint(breakpoint, on);
+        }
+    }
+
+    /// What was said in the exchange `id`. `None` when it is not remembered.
+    pub fn details(&self, id: u64) -> Option<ExchangeDetails> {
+        let (record, curl) = {
+            let proxy = lock(&self.proxy);
+            let proxy = proxy.as_ref()?;
+            (proxy.record(id)?, proxy.curl(id)?)
+        };
+        // Read outside the lock: a large body takes a moment to decompress.
+        Some(ExchangeDetails::of(&record, curl))
+    }
+
+    /// Forgets what was said in every exchange.
+    pub fn clear_details(&self) {
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.clear_records();
         }
     }
 

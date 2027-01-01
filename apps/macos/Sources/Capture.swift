@@ -153,6 +153,18 @@ final class Capture {
         summary = engine.summary()
     }
 
+    /// What was said in a request, read away from the main thread: a large body takes a moment.
+    func details(of row: TrafficRow) async -> ExchangeDetails? {
+        guard let engine, let request = row.request else { return nil }
+        return await Task.detached { engine.details(id: request) }.value
+    }
+
+    /// Empties the table and forgets what was said.
+    func clear() {
+        traffic.clear()
+        engine?.clearDetails()
+    }
+
     func read(host: String) {
         engine?.readHost(host: host)
         traffic.markRead(host: host)

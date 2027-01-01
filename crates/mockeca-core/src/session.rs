@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{
     dynamic,
+    mask::Mask,
     matching::{Call, Found, Matcher},
     project::{
         Chance, Choice, Endpoint, Mock, Project, REAL, Respond, RuleSet, Scenario, SequenceEnd,
@@ -150,6 +151,11 @@ impl Session {
 
     pub fn endpoint(&self, id: &str) -> Option<&Endpoint> {
         self.project.endpoints.get(id)
+    }
+
+    /// What is hidden when something leaves the memory, with the names the project adds.
+    pub fn mask(&self) -> Mask {
+        Mask::with(&self.project.settings.mask)
     }
 
     pub fn needs_body(&self, method: &str, host: &str, path: &str) -> bool {

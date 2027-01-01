@@ -51,6 +51,9 @@
     "^[%lld request](inflect: true)" : {
 
     },
+    "<1 ms" : {
+
+    },
     "Add header" : {
 
     },
@@ -67,6 +70,9 @@
 
     },
     "Answered by" : {
+
+    },
+    "Body" : {
 
     },
     "Breakpoints" : {
@@ -114,6 +120,9 @@
     "Conditional breakpoint" : {
 
     },
+    "Connect" : {
+
+    },
     "Connect a simulator or an emulator, then open your app." : {
 
     },
@@ -126,10 +135,25 @@
     "Continue" : {
 
     },
+    "Copied" : {
+
+    },
+    "Copy" : {
+
+    },
+    "Create rule" : {
+
+    },
+    "cURL command" : {
+
+    },
     "Current date and time" : {
 
     },
     "Decrypt %@ from its next connection on" : {
+
+    },
+    "Delay" : {
 
     },
     "Device" : {
@@ -142,6 +166,12 @@
 
     },
     "Disconnect All" : {
+
+    },
+    "DNS" : {
+
+    },
+    "Download" : {
 
     },
     "Drop connection" : {
@@ -177,13 +207,22 @@
     "Goes to the real server, unchanged." : {
 
     },
+    "Headers" : {
+
+    },
     "Held" : {
+
+    },
+    "Hide details" : {
 
     },
     "Host" : {
 
     },
     "Insert value" : {
+
+    },
+    "Inspect" : {
 
     },
     "Invalid JSON on line %lld" : {
@@ -245,6 +284,9 @@
     "Never answered, on purpose" : {
 
     },
+    "No body" : {
+
+    },
     "No headers." : {
 
     },
@@ -260,7 +302,22 @@
     "No requests" : {
 
     },
+    "No response yet." : {
+
+    },
+    "No response yet. It is stopped at a breakpoint." : {
+
+    },
+    "No response: the request is kept waiting, on purpose." : {
+
+    },
+    "No response." : {
+
+    },
     "No scenario" : {
+
+    },
+    "No URL parameters." : {
 
     },
     "Not listening" : {
@@ -290,6 +347,12 @@
     "Opens the popup and waits for you to continue." : {
 
     },
+    "Part of the request" : {
+
+    },
+    "Part of the response" : {
+
+    },
     "Pass through" : {
 
     },
@@ -314,6 +377,12 @@
     "Preview with sample values" : {
 
     },
+    "Protocol" : {
+
+    },
+    "Query" : {
+
+    },
     "Raise its timeout: timeoutIntervalForRequest on iOS, readTimeout on OkHttp." : {
 
     },
@@ -326,6 +395,15 @@
     "Read from now on" : {
 
     },
+    "Read only" : {
+
+    },
+    "Received" : {
+
+    },
+    "Received request" : {
+
+    },
     "Remove %@" : {
 
     },
@@ -335,13 +413,22 @@
     "Remove this breakpoint" : {
 
     },
+    "Repeat" : {
+
+    },
     "Replace the answer" : {
+
+    },
+    "Request" : {
 
     },
     "Request field" : {
 
     },
     "Requests" : {
+
+    },
+    "Response" : {
 
     },
     "Restore default" : {
@@ -359,6 +446,9 @@
     "Save everything that passes" : {
 
     },
+    "Save to project" : {
+
+    },
     "Saved endpoints" : {
 
     },
@@ -368,7 +458,16 @@
     "Scenarios" : {
 
     },
+    "Send" : {
+
+    },
+    "Sent" : {
+
+    },
     "Server" : {
+
+    },
+    "Server IP" : {
 
     },
     "Set by the scenario %@." : {
@@ -401,7 +500,13 @@
     "Stop at breakpoint" : {
 
     },
+    "Stopped at a breakpoint" : {
+
+    },
     "Syntax colors" : {
+
+    },
+    "The app closed the connection before there was an answer." : {
 
     },
     "The app closed the connection without an answer" : {
@@ -413,7 +518,16 @@
     "The app gets a network error." : {
 
     },
+    "The body is still arriving." : {
+
+    },
     "The connection was closed with no answer, on purpose" : {
+
+    },
+    "The connection was closed with no answer, on purpose." : {
+
+    },
+    "The details of this request are no longer kept." : {
 
     },
     "The JSON you typed" : {
@@ -428,22 +542,46 @@
     "The project was not read again, so what was read before stays.\n%@" : {
 
     },
+    "The response came back with no body." : {
+
+    },
     "The rule %@" : {
 
     },
     "The scenario %@" : {
 
     },
+    "The server was not called" : {
+
+    },
+    "This body is no longer kept, or is too large to keep." : {
+
+    },
+    "This body is not text: %@." : {
+
+    },
     "This Mac" : {
 
     },
+    "This request has no body." : {
+
+    },
     "Time" : {
+
+    },
+    "Timing" : {
+
+    },
+    "TLS" : {
 
     },
     "To read HTTPS, install the certificate once: search for \"CA certificate\" in the Settings of the emulator and pick mockeca-ca.crt in Downloads." : {
 
     },
     "Today’s date" : {
+
+    },
+    "Total" : {
 
     },
     "Traffic" : {
@@ -467,11 +605,23 @@
     "Value of %@" : {
 
     },
+    "Wait" : {
+
+    },
     "Waiting" : {
 
     },
     "Waiting for the first request" : {
       "comment" : "Title of the empty traffic list."
+    },
+    "What the app received" : {
+
+    },
+    "What the server sent" : {
+
+    },
+    "Which response to view" : {
+
     },
     "With the mocks off, everything goes to the server" : {
 

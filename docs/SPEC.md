@@ -146,7 +146,7 @@ Reference: `design/screens/02-main-window.png`.
 - **Inspector:** Repeat, Save to project, Create rule. A "Next time" box chooses who answers the next call, where to stop and the delay. Tabs: Request, Response, Timing, cURL, Mock. When a rule changed the response, the Response tab switches between "what the app received" and "what the server sent".
 - **"Mock this response"** copies the visible response into a new mock, selects it for the endpoint and opens it for editing.
 - **Context menu:** save request and response ⌘S, edit saved response ⌘E, mock this response ⌘M, stop at request ⌘B, stop at response, create rule from this one, repeat ⌘R, copy as cURL, remove from list ⌫.
-- **Timing** phases: DNS, connect, TLS, send, wait, download. For a mock: Mockeca, delay.
+- **Timing** phases: DNS, connect, TLS, send, wait, download. For a mock: Mockeca, delay. Time waiting at a breakpoint is its own phase, and a connection that was already open has no DNS, connect or TLS.
 
 The table must stay smooth with 10,000 rows while traffic arrives.
 
@@ -189,7 +189,7 @@ mockeca/
 - **State lives in Rust.** Swift sends commands and receives events. Batch traffic events (about every 250 ms) so a burst does not flood the main thread, and let the table hold new rows for up to two seconds while the user scrolls it. Fetch bodies only when a row is opened.
 - **Breakpoints:** each held request waits on its own one-shot channel. Also watch the client connection, to detect that the app gave up.
 - **Bodies:** keep the original bytes. Decompress gzip, br and zstd only to display. If the user edits, send it uncompressed and correct `Content-Length` and `Content-Encoding`.
-- **Large bodies:** stream them. Keep up to 10 MB in memory for display and spill the rest to a temporary file.
+- **Large bodies:** stream them. Keep up to 10 MB of each body in memory for display, and 256 MB of bodies in all: past that, the oldest are let go. What is captured is not written to disk, so nothing is spilled to a temporary file.
 - **UI:** SwiftUI, `@Observable` state. Try SwiftUI `Table` with column customization first; move to `NSTableView` if it fails the 10,000 row target. The code editor should be an `NSTextView` wrapper.
 - **Distribution:** Developer ID and notarization, outside the Mac App Store, downloaded from GitHub releases. The sandbox gets in the way of changing the system proxy and of calling `simctl` and `adb`.
 
