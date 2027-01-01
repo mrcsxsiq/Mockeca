@@ -12,7 +12,7 @@ use mockeca_core::{
     ca::CertificateAuthority,
     devices::{self, Devices},
     hosts::{HostAction, HostPolicy},
-    project::{Project, Snapshot},
+    project::{Project, Snapshot, Unmatched},
     proxy::{self, Breakpoint, By, Config, Decision, Event, Origin, RunningProxy, Side},
     undo,
 };
@@ -80,6 +80,8 @@ pub enum TrafficEvent {
         id: u64,
         by: AnsweredBy,
     },
+    /// The files of the open project changed and were read again.
+    ProjectChanged,
     /// The open project changed and cannot be read. The version read before stays in use.
     ProjectProblem {
         reason: String,
@@ -95,6 +97,52 @@ pub enum TrafficEvent {
     Blocked {
         host: String,
     },
+}
+
+/// [`mockeca_core::project::Unmatched`] as the app sees it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum UnmatchedPolicy {
+    #[default]
+    Pass,
+    Error {
+        status: u16,
+    },
+    Drop,
+    Breakpoint,
+}
+
+impl From<Unmatched> for UnmatchedPolicy {
+    fn from(unmatched: Unmatched) -> Self {
+        match unmatched {
+            Unmatched::Pass => Self::Pass,
+            Unmatched::Error { status } => Self::Error { status },
+            Unmatched::Drop => Self::Drop,
+            Unmatched::Breakpoint => Self::Breakpoint,
+        }
+    }
+}
+
+impl From<UnmatchedPolicy> for Unmatched {
+    fn from(policy: UnmatchedPolicy) -> Self {
+        match policy {
+            UnmatchedPolicy::Pass => Self::Pass,
+            UnmatchedPolicy::Error { status } => Self::Error { status },
+            UnmatchedPolicy::Drop => Self::Drop,
+            UnmatchedPolicy::Breakpoint => Self::Breakpoint,
+        }
+    }
+}
+
+/// [`mockeca_core::session::Summary`] as the app sees it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct ProjectSummary {
+    pub endpoints: u32,
+    /// Endpoints that something other than the server answers right now.
+    pub mocked: u32,
+    pub rules: u32,
+    pub scenarios: Vec<String>,
+    /// The policy in force: that of the active scenario, or else that of the project.
+    pub unmatched: UnmatchedPolicy,
 }
 
 /// [`mockeca_core::proxy::By`] as the app sees it.
@@ -261,7 +309,10 @@ impl Engine {
 
         let proxy = self.proxy.clone();
         let reload = move |loaded: Result<Project, String>, folder: &Path| match loaded {
-            Ok(project) => use_project(&proxy, project, folder),
+            Ok(project) => {
+                use_project(&proxy, project, folder);
+                listener.received(vec![TrafficEvent::ProjectChanged]);
+            }
             Err(reason) => listener.received(vec![TrafficEvent::ProjectProblem { reason }]),
         };
         let watcher = self.runtime.spawn(watch(folder, seen, reload));
@@ -276,6 +327,59 @@ impl Engine {
         }
         if let Some(proxy) = lock(&self.proxy).as_ref() {
             proxy.close_project();
+        }
+    }
+
+    /// What the open project holds. Empty when there is none.
+    pub fn summary(&self) -> ProjectSummary {
+        let count = |number: usize| u32::try_from(number).unwrap_or(u32::MAX);
+        let proxy = lock(&self.proxy);
+        let Some(summary) = proxy.as_ref().map(RunningProxy::summary) else {
+            return ProjectSummary::default();
+        };
+        ProjectSummary {
+            endpoints: count(summary.endpoints),
+            mocked: count(summary.mocked),
+            rules: count(summary.rules),
+            scenarios: summary.scenarios,
+            unmatched: summary.unmatched.into(),
+        }
+    }
+
+    /// Changes what happens to a request with no mock, also in the open project.
+    pub fn set_unmatched(&self, policy: UnmatchedPolicy) -> Result<(), EngineError> {
+        match lock(&self.proxy).as_ref() {
+            Some(proxy) => proxy.set_unmatched(policy.into()).map_err(failed),
+            None => Ok(()),
+        }
+    }
+
+    /// Makes a scenario of the project the active one, or none. `false` when there is no such
+    /// scenario, and then nothing changes.
+    pub fn set_scenario(&self, name: Option<String>) -> bool {
+        lock(&self.proxy)
+            .as_ref()
+            .is_some_and(|proxy| proxy.set_scenario(name.as_deref()))
+    }
+
+    /// With the mocks off, everything goes to the server. Breakpoints still work.
+    pub fn set_mocks_active(&self, active: bool) {
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.set_mocks_active(active);
+        }
+    }
+
+    /// With the breakpoints off, nothing stops.
+    pub fn set_breakpoints_active(&self, active: bool) {
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.set_breakpoints_active(active);
+        }
+    }
+
+    /// While paused, traffic goes straight to the server, unseen.
+    pub fn set_paused(&self, paused: bool) {
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.set_paused(paused);
         }
     }
 

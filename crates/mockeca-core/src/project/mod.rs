@@ -132,6 +132,14 @@ impl Project {
     }
 }
 
+/// Changes the unmatched policy in `project.json`, and no other file.
+pub fn set_unmatched(folder: &Path, unmatched: Unmatched) -> Result<(), ProjectError> {
+    let mut settings: Settings = read(folder, SETTINGS)?
+        .ok_or_else(|| ProjectError::new(SETTINGS, "the file is not there"))?;
+    settings.unmatched = unmatched;
+    write(folder, SETTINGS, &settings)
+}
+
 /// Removes the file of an endpoint.
 pub fn delete_endpoint(folder: &Path, id: &str) -> Result<(), ProjectError> {
     let file = endpoint_file(id);

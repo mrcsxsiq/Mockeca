@@ -919,3 +919,35 @@ async fn the_scenario_of_a_device_wins_over_the_active_one() {
     bench.running.set_device_scenario(device, None);
     assert_eq!(get(&bench, "/orders").await.status(), 500);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_policy_changes_while_running_and_stays_in_the_project() {
+    let folder = std::env::temp_dir().join(format!("mockeca-policy-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("project.json"),
+        r#"{"version": 1, "mask": ["x-session"]}"#,
+    )
+    .unwrap();
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    let project = Project::load(&folder).unwrap();
+    bench.running.set_project(project, folder.clone());
+    assert_eq!(get(&bench, "/nowhere").await.status(), 201);
+
+    let teapot = Unmatched::Error { status: 418 };
+    bench.running.set_unmatched(teapot.clone()).unwrap();
+
+    assert_eq!(get(&bench, "/nowhere").await.status(), 418);
+    assert_eq!(bench.running.summary().unmatched, teapot);
+    let saved = Project::load(&folder).unwrap().settings;
+    assert_eq!(
+        (saved.unmatched, saved.mask),
+        (teapot.clone(), vec!["x-session".to_owned()])
+    );
+
+    // A file that cannot be read stays as it is, and so does the policy.
+    std::fs::write(folder.join("project.json"), "{ half written").unwrap();
+    assert!(bench.running.set_unmatched(Unmatched::Drop).is_err());
+    assert_eq!(get(&bench, "/nowhere").await.status(), 418);
+    std::fs::remove_dir_all(&folder).unwrap();
+}

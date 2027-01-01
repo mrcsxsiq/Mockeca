@@ -27,7 +27,13 @@
         }
       }
     },
+    "^[%lld mocked endpoint](inflect: true)" : {
+
+    },
     "^[%lld more request](inflect: true) waiting" : {
+
+    },
+    "^[%lld request](inflect: true)" : {
 
     },
     "Android Emulator" : {
@@ -42,10 +48,28 @@
     "Answered by" : {
 
     },
+    "Breakpoints" : {
+
+    },
+    "Breakpoints Active" : {
+
+    },
+    "Breakpoints, %lld" : {
+
+    },
+    "Capture" : {
+
+    },
+    "Capture paused, traffic passes through" : {
+
+    },
     "Choose a project folder, such as Name.mockeca." : {
 
     },
     "Clear" : {
+
+    },
+    "Click the tag beside a request to stop at it." : {
 
     },
     "Close" : {
@@ -54,10 +78,16 @@
     "Close Project" : {
 
     },
+    "Conditional breakpoint" : {
+
+    },
     "Connect a simulator or an emulator, then open your app." : {
 
     },
     "Connect device" : {
+
+    },
+    "Connect Device" : {
 
     },
     "Continue" : {
@@ -69,16 +99,31 @@
     "Device connected" : {
 
     },
+    "Devices" : {
+
+    },
     "Disconnect All" : {
 
     },
+    "Drop connection" : {
+
+    },
     "Dropped" : {
+
+    },
+    "Enabled" : {
+
+    },
+    "Error status" : {
 
     },
     "Failed" : {
 
     },
     "Gave up" : {
+
+    },
+    "Goes to the real server, unchanged." : {
 
     },
     "Held" : {
@@ -103,6 +148,15 @@
         }
       }
     },
+    "live" : {
+
+    },
+    "Live messages" : {
+
+    },
+    "Log" : {
+
+    },
     "Method" : {
 
     },
@@ -110,10 +164,28 @@
       "comment" : "Product name.",
       "shouldTranslate" : false
     },
+    "Mocks active" : {
+
+    },
+    "Mocks Active" : {
+
+    },
+    "Mocks off" : {
+
+    },
     "Never answered, on purpose" : {
 
     },
     "No mock" : {
+
+    },
+    "No project" : {
+
+    },
+    "No requests" : {
+
+    },
+    "No scenario" : {
 
     },
     "Not listening" : {
@@ -125,13 +197,31 @@
     "Not valid JSON" : {
 
     },
+    "Nothing reaches the server. The app gets the error." : {
+
+    },
     "OK" : {
+
+    },
+    "Only what you save" : {
 
     },
     "Open Project…" : {
 
     },
+    "Opens the popup and waits for you to continue." : {
+
+    },
+    "Pass through" : {
+
+    },
     "Path" : {
+
+    },
+    "Pause Capture" : {
+
+    },
+    "paused" : {
 
     },
     "Raise its timeout: timeoutIntervalForRequest on iOS, readTimeout on OkHttp." : {
@@ -152,10 +242,37 @@
     "Replace the answer" : {
 
     },
+    "Resume Capture" : {
+
+    },
+    "Return error" : {
+
+    },
+    "Rules" : {
+
+    },
+    "Save everything that passes" : {
+
+    },
+    "Saved endpoints" : {
+
+    },
+    "Scenario" : {
+
+    },
+    "Scenarios" : {
+
+    },
     "Server" : {
 
     },
+    "Set by the scenario %@." : {
+
+    },
     "Sets the proxy of this Mac while connected" : {
+
+    },
+    "Settings" : {
 
     },
     "Some settings could not be restored. Run these yourself:\n%@" : {
@@ -170,10 +287,16 @@
     "Stop at %@" : {
 
     },
+    "Stop at breakpoint" : {
+
+    },
     "The app closed the connection without an answer" : {
 
     },
     "The app gave up" : {
+
+    },
+    "The app gets a network error." : {
 
     },
     "The connection was closed with no answer, on purpose" : {
@@ -206,6 +329,9 @@
     "Traffic" : {
 
     },
+    "Unmatched requests" : {
+
+    },
     "Valid JSON" : {
 
     },
@@ -214,6 +340,9 @@
     },
     "Waiting for the first request" : {
       "comment" : "Title of the empty traffic list."
+    },
+    "With the mocks off, everything goes to the server" : {
+
     },
     "Your JSON" : {
 

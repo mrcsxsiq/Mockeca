@@ -17,6 +17,35 @@ struct MockecaApp: App {
                 Button("Close Project") { delegate.capture.closeProject() }
                     .disabled(delegate.capture.project == nil)
             }
+            SidebarCommands()
+            CaptureCommands(capture: delegate.capture)
+        }
+    }
+}
+
+private struct CaptureCommands: Commands {
+    let capture: Capture
+
+    var body: some Commands {
+        CommandMenu("Capture") {
+            Button(capture.paused ? "Resume Capture" : "Pause Capture") { capture.setPaused(!capture.paused) }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .disabled(capture.listeningPort == nil)
+            Button("Clear") { capture.traffic.clear() }
+                .keyboardShortcut("k")
+                .disabled(capture.traffic.rows.isEmpty)
+            Divider()
+            Toggle("Mocks Active", isOn: Binding(get: { capture.mocksActive }, set: capture.setMocksActive))
+            Toggle(
+                "Breakpoints Active",
+                isOn: Binding(get: { capture.breakpointsActive }, set: capture.setBreakpointsActive)
+            )
+            ScenarioPicker(capture: capture)
+            Divider()
+            Menu("Connect Device") {
+                ConnectButtons(capture: capture)
+            }
+            .disabled(capture.listeningPort == nil || capture.connecting)
         }
     }
 }
