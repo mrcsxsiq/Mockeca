@@ -159,6 +159,8 @@ pub struct Record {
     pub response: Option<Answer>,
     /// What the server sent, when the app received something else.
     pub server: Option<Answer>,
+    /// The answer that waits at the popup, while it does.
+    pub held: Option<Answer>,
     /// Of the connection to the server, such as `HTTP/2, TLS 1.3`.
     pub protocol: Option<String>,
     pub server_ip: Option<IpAddr>,
@@ -176,6 +178,7 @@ impl Record {
             },
             response: None,
             server: None,
+            held: None,
             protocol: None,
             server_ip: None,
             marks: Marks {
@@ -294,7 +297,7 @@ impl Record {
 
     /// The bytes of body it holds.
     fn weight(&self) -> usize {
-        let answers = [&self.response, &self.server];
+        let answers = [&self.response, &self.server, &self.held];
         let answers = answers.into_iter().flatten();
         let answers: usize = answers.map(|answer| answer.message.body.bytes.len()).sum();
         self.request.body.bytes.len() + answers
@@ -302,7 +305,8 @@ impl Record {
 
     fn let_go_of_bodies(&mut self) {
         self.request.body.bytes = Bytes::new();
-        for answer in [&mut self.response, &mut self.server].into_iter().flatten() {
+        let answers = [&mut self.response, &mut self.server, &mut self.held];
+        for answer in answers.into_iter().flatten() {
             answer.message.body.bytes = Bytes::new();
         }
     }

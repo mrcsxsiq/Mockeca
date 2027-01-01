@@ -29,7 +29,7 @@
     "%@, before it goes to the server" : {
 
     },
-    "%@, before the app gets the answer" : {
+    "%@, before the response reaches the app" : {
 
     },
     "%lld B" : {
@@ -76,9 +76,6 @@
 
     },
     "Android Emulator" : {
-
-    },
-    "Answer with this JSON" : {
 
     },
     "Answer without calling the server" : {
@@ -521,7 +518,7 @@
     "Repeat request" : {
 
     },
-    "Replace the answer" : {
+    "Replace the response with" : {
 
     },
     "Request" : {
@@ -537,6 +534,9 @@
 
     },
     "Response" : {
+
+    },
+    "Response body" : {
 
     },
     "Restore default" : {
@@ -656,6 +656,9 @@
     "Stopped at request" : {
 
     },
+    "Stopped at response" : {
+
+    },
     "Syntax colors" : {
 
     },
@@ -702,6 +705,9 @@
 
     },
     "The project was not read again, so what was read before stays.\n%@" : {
+
+    },
+    "The request already passed" : {
 
     },
     "The response came back with no body." : {

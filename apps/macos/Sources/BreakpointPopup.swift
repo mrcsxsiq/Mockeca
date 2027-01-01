@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The popup of a request stopped before it goes to the server (SPEC section 6).
-struct RequestPopup: View {
+/// The popup of a request stopped at a breakpoint (SPEC section 6).
+struct BreakpointPopup: View {
     let held: HeldRequest
     let actions: PopupActions
     let device: String?
@@ -39,6 +39,8 @@ struct RequestPopup: View {
                         gaveUpNote
                     } else if model.response != nil {
                         ResponsePane(model: model)
+                    } else if held.atResponse {
+                        AnswerPane(model: model)
                     } else {
                         RequestPane(model: model)
                     }
@@ -61,16 +63,21 @@ struct RequestPopup: View {
     private var header: some View {
         VStack(spacing: 14) {
             HStack(alignment: .top, spacing: 11) {
-                Image(systemName: "tag.fill")
-                    .foregroundStyle(gaveUp ? Color.secondary : .blue)
-                    .accessibilityHidden(true)
+                Image(nsImage: BreakpointMark.image(
+                    StopSides(request: !held.atResponse, response: held.atResponse)
+                ))
+                .resizable()
+                .frame(width: 20, height: 14)
+                .padding(.top, 4)
+                .foregroundStyle(gaveUp ? Color.secondary : .blue)
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: "\(model.held.method) \(model.held.breakpoint.path)")
                         .font(.title3.weight(.semibold))
                         .lineLimit(2)
                         .truncationMode(.middle)
                         .accessibilityAddTraits(.isHeader)
-                    Text("\(device ?? model.held.host), before it goes to the server")
+                    subtitle
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -91,43 +98,69 @@ struct RequestPopup: View {
         .background(.quaternary.opacity(0.5))
     }
 
+    private var subtitle: Text {
+        let from = device ?? model.held.host
+        return held.atResponse
+            ? Text("\(from), before the response reaches the app")
+            : Text("\(from), before it goes to the server")
+    }
+
     /// Where the request is, on its way from the app and back.
     private var path: some View {
         let answerer = model.answerer
         return HStack(spacing: 8) {
             Text("App").fontWeight(.medium)
             line(passed: true)
-            Text("Stopped at request")
-                .fontWeight(.semibold)
-                .foregroundStyle(.white)
-                .fixedSize()
-                .padding(.horizontal, 12)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(.blue))
-            line(passed: false)
+            if held.atResponse {
+                Text("Request")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.blue)
+                    .fixedSize()
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(.blue.opacity(0.14)))
+                    .help("The request already passed")
+            } else {
+                stopped(Text("Stopped at request"))
+            }
+            line(passed: held.atResponse)
             Text(verbatim: answerer.name)
                 .fontWeight(.medium)
                 .foregroundStyle(answerer.mocked ? Color.orange : .primary)
                 .lineLimit(1)
                 .frame(maxWidth: 130)
                 .fixedSize(horizontal: true, vertical: false)
-            line(passed: false)
-            Toggle(isOn: stopAtResponse) {
-                if stopAtResponse.wrappedValue {
-                    Text("Will stop at response")
-                } else {
-                    Text("Stop at response")
+            line(passed: held.atResponse)
+            if held.atResponse {
+                stopped(Text("Stopped at response"))
+            } else {
+                Toggle(isOn: stopAtResponse) {
+                    if stopAtResponse.wrappedValue {
+                        Text("Will stop at response")
+                    } else {
+                        Text("Stop at response")
+                    }
                 }
+                .toggleStyle(.button)
+                .buttonBorderShape(.capsule)
+                .fixedSize()
+                .disabled(gaveUp || model.request == nil)
+                .help("Stop again when the response comes back")
             }
-            .toggleStyle(.button)
-            .buttonBorderShape(.capsule)
-            .fixedSize()
-            .disabled(gaveUp || model.request == nil)
-            .help("Stop again when the response comes back")
             line(passed: false)
             Text("App").fontWeight(.medium)
         }
         .font(.callout)
+    }
+
+    private func stopped(_ text: Text) -> some View {
+        text
+            .fontWeight(.semibold)
+            .foregroundStyle(.white)
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(gaveUp ? Color.secondary : .blue))
     }
 
     private func line(passed: Bool) -> some View {
@@ -181,7 +214,7 @@ struct RequestPopup: View {
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
-            .disabled(!gaveUp && model.response.map { $0.code == nil } ?? false)
+            .disabled(!gaveUp && !model.canSend)
         }
         .padding(EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20))
     }
@@ -191,7 +224,7 @@ struct RequestPopup: View {
             Text("Close")
         } else if let response = model.response {
             Text("Return \(response.status)")
-        } else if model.request?.edited == true {
+        } else if model.edited {
             Text("Continue with edits")
         } else {
             Text("Continue")

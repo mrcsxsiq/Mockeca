@@ -63,6 +63,8 @@ pub struct ExchangeDetails {
     pub response: Option<AnswerDetails>,
     /// What the server sent, when the app received something else.
     pub server: Option<AnswerDetails>,
+    /// The answer that waits at the popup.
+    pub held: Option<AnswerDetails>,
     pub protocol: Option<String>,
     pub server_ip: Option<String>,
     pub phases: Vec<PhaseDetails>,
@@ -77,6 +79,7 @@ impl ExchangeDetails {
             query: pairs(record.query()),
             response: record.response.as_ref().map(answer),
             server: record.server.as_ref().map(answer),
+            held: record.held.as_ref().map(answer),
             protocol: record.protocol.clone(),
             server_ip: record.server_ip.map(|ip| ip.to_string()),
             phases: record.phases().into_iter().map(phase).collect(),

@@ -30,7 +30,7 @@ pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
 };
 pub use next::{MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
-pub use popup::{HeldAnswer, RequestChanges};
+pub use popup::{HeldAnswer, RequestChanges, ResponseChanges};
 
 uniffi::setup_scaffolding!();
 
@@ -591,14 +591,14 @@ impl Engine {
         self.decide(id, Decision::Continue)
     }
 
-    /// Answers a held request with this JSON. `false` when the app is no longer waiting.
-    pub fn answer_request(&self, id: u64, status: u16, body: String) -> bool {
-        self.decide(id, Decision::Answer { status, body })
-    }
-
     /// Sends a held request to the server with what was changed. `false` when the app is no
     /// longer waiting.
     pub fn change_request(&self, id: u64, changes: RequestChanges) -> bool {
+        self.decide(id, Decision::Change(Box::new(changes.into())))
+    }
+
+    /// Delivers a held answer with what was changed. `false` when the app is no longer waiting.
+    pub fn change_response(&self, id: u64, changes: ResponseChanges) -> bool {
         self.decide(id, Decision::Change(Box::new(changes.into())))
     }
 

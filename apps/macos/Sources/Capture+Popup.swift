@@ -22,6 +22,9 @@ extension Capture {
             change: { changes in
                 self.decide(held) { $0.changeRequest(id: held.id, changes: changes) }
             },
+            changeResponse: { changes in
+                self.decide(held) { $0.changeResponse(id: held.id, changes: changes) }
+            },
             answer: { answer in
                 self.decide(held) { $0.answerWith(id: held.id, answer: answer) }
             },

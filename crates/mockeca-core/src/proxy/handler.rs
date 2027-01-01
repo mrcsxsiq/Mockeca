@@ -587,8 +587,23 @@ impl Handler {
         self.shared
             .log(id, Step::ResponseBreakpoint(stop.is_some()));
         if let Some(origin) = stop {
-            match self.shared.hold(id, Side::Response, origin).await {
-                Decision::Continue | Decision::Change(_) => {}
+            response = match self.shown(id, response).await {
+                Ok(response) => response,
+                Err(reason) => return self.not_arrived(id, reason),
+            };
+            let decision = self.shared.hold(id, Side::Response, origin).await;
+            self.shared
+                .captures()
+                .change(id, |record| record.held = None);
+            match decision {
+                Decision::Continue => {}
+                Decision::Change(changes) => {
+                    if edited(&mut response, &changes, &exchange.facts) {
+                        response = mock::marked(response, "breakpoint");
+                        by = Some(By::Popup);
+                        exchange.drop_by = None;
+                    }
+                }
                 Decision::Answer { status, body } => {
                     response = given(status, &body, &exchange.facts);
                     by = Some(By::Popup);
@@ -619,6 +634,24 @@ impl Handler {
             Some(by) => self.close(id, exchange.delay_ms, by).await,
             None => self.deliver(exchange, response, by).await,
         }
+    }
+
+    /// Keeps the answer that is about to be held, for its popup to show. A stream has no end
+    /// to wait for: only its head is shown.
+    async fn shown(&self, id: u64, response: Response<Body>) -> Result<Response<Body>, String> {
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let (response, body) = if is_stream(&response) {
+            (response, Kept::default())
+        } else {
+            let (response, bytes) = collected(response).await?;
+            (response, Kept::whole(bytes))
+        };
+        self.shared.captures().change(id, |record| {
+            let message = Message { headers, body };
+            record.held = Some(Answer { status, message });
+        });
+        Ok(response)
     }
 
     /// Step 8: the delay, then the app gets it.
@@ -941,6 +974,59 @@ fn picked(mut mock: Mock) -> (Mock, By) {
     (mock, by)
 }
 
+/// Puts what was changed at the popup in the held answer. A body that was edited goes plain, its
+/// dynamic values filled in; one that was not goes as it came. `false` when nothing was changed.
+fn edited(response: &mut Response<Body>, changes: &Changes, facts: &Facts) -> bool {
+    let mut changed = false;
+    if let Some(status) = changes.status
+        && let Ok(status) = StatusCode::from_u16(status)
+    {
+        *response.status_mut() = status;
+        changed = true;
+    }
+    if let Some(headers) = &changes.headers {
+        replace_headers(response.headers_mut(), headers);
+        changed = true;
+    }
+    if let Some(text) = &changes.body {
+        let text = dynamic::body(text, facts);
+        let headers = response.headers_mut();
+        for name in FRAMING {
+            headers.remove(name);
+        }
+        headers.insert(CONTENT_LENGTH, text.len().into());
+        *response.body_mut() = Body::from(text);
+        changed = true;
+    }
+    changed
+}
+
+/// The headers that say how a body travels.
+const FRAMING: [HeaderName; 3] = [CONTENT_LENGTH, TRANSFER_ENCODING, CONTENT_ENCODING];
+
+/// Puts the typed headers in place of those of a message. Those that frame its body stay: they
+/// are of the body and not typed. A name or a value that cannot be sent is left out.
+fn replace_headers(headers: &mut HeaderMap, typed: &[(String, String)]) {
+    let framing: Vec<(HeaderName, HeaderValue)> = FRAMING
+        .into_iter()
+        .filter_map(|name| {
+            let value = headers.get(&name)?.clone();
+            Some((name, value))
+        })
+        .collect();
+    headers.clear();
+    for (name, value) in typed {
+        let name = HeaderName::from_bytes(name.trim().as_bytes());
+        if let (Ok(name), Ok(value)) = (name, HeaderValue::from_str(value)) {
+            headers.append(name, value);
+        }
+    }
+    for name in FRAMING {
+        headers.remove(name);
+    }
+    headers.extend(framing);
+}
+
 /// The held request with what was changed at its popup, and `facts` as it goes now. The headers
 /// that frame the body are those of the body that goes, whatever was typed.
 fn changed(facts: &mut Facts, req: Request<Body>, changes: &Changes) -> Request<Body> {
@@ -959,33 +1045,17 @@ fn changed(facts: &mut Facts, req: Request<Body>, changes: &Changes) -> Request<
         parts.uri = uri;
     }
 
-    const FRAMING: [HeaderName; 3] = [CONTENT_LENGTH, TRANSFER_ENCODING, CONTENT_ENCODING];
-    let framing: Vec<(HeaderName, HeaderValue)> = FRAMING
-        .into_iter()
-        .filter_map(|name| {
-            let value = parts.headers.get(&name)?.clone();
-            Some((name, value))
-        })
-        .collect();
     if let Some(headers) = &changes.headers {
-        parts.headers.clear();
-        for (name, value) in headers {
-            let name = HeaderName::from_bytes(name.trim().as_bytes());
-            if let (Ok(name), Ok(value)) = (name, HeaderValue::from_str(value)) {
-                parts.headers.append(name, value);
-            }
-        }
-    }
-    for name in FRAMING {
-        parts.headers.remove(name);
+        replace_headers(&mut parts.headers, headers);
     }
     if let Some(text) = &changes.body {
         // It goes plain, and its length with it.
+        for name in FRAMING {
+            parts.headers.remove(name);
+        }
         parts.headers.insert(CONTENT_LENGTH, text.len().into());
         facts.body.clone_from(text);
         body = Body::from(Full::new(Bytes::from(text.clone())));
-    } else {
-        parts.headers.extend(framing);
     }
     facts.headers = parts.headers.clone();
     Request::from_parts(parts, body)

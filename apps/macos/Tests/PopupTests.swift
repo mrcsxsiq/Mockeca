@@ -11,6 +11,7 @@ struct PopupTests {
     private final class Sent {
         var log: [String] = []
         var changes: RequestChanges?
+        var edits: ResponseChanges?
         var answers: [HeldAnswer] = []
     }
 
@@ -22,6 +23,17 @@ struct PopupTests {
         since: .now
     )
 
+    private static let approved = #"{"status": "approved"}"#
+
+    private var waiting: AnswerDetails {
+        let headers = [
+            NameValue(name: "content-type", value: "application/json"),
+            NameValue(name: "x-mockeca", value: "Server %C3%A9rror"),
+        ]
+        let body = BodyText.text(text: Self.approved)
+        return AnswerDetails(status: 200, message: MessageDetails(headers: headers, body: body, size: 22))
+    }
+
     private func details(body: BodyText = .text(text: order)) -> ExchangeDetails {
         ExchangeDetails(
             request: MessageDetails(
@@ -32,6 +44,7 @@ struct PopupTests {
             query: [],
             response: nil,
             server: nil,
+            held: waiting,
             protocol: nil,
             serverIp: nil,
             phases: [],
@@ -73,6 +86,7 @@ struct PopupTests {
             serverError: { serverErrorResponse() },
             resume: { sent.log.append("resume") },
             change: { sent.changes = $0 },
+            changeResponse: { sent.edits = $0 },
             answer: { sent.answers.append($0) },
             abort: { sent.log.append("abort") },
             saveMock: { name, status, _, _ in sent.log.append("save \(name) \(status)") },
@@ -179,13 +193,45 @@ struct PopupTests {
         #expect(model.response?.body.isEmpty == false)
     }
 
+    private func answerModel(_ sent: Sent) async -> PopupModel {
+        var held = held
+        held.atResponse = true
+        let model = PopupModel(held: held, actions: actions(sent), stopsAtResponse: false)
+        await model.load()
+        return model
+    }
+
+    @Test func anAnswerLeftAloneJustContinues() async {
+        let sent = Sent()
+        let model = await answerModel(sent)
+        #expect(model.answer?.body == Self.approved)
+        #expect(model.answerer == ("Server érror", true))
+        #expect(!model.edited)
+        await model.send()
+        #expect(sent.log == ["resume"])
+    }
+
+    @Test func onlyWhatChangedOfAnAnswerGoesBack() async {
+        let sent = Sent()
+        let model = await answerModel(sent)
+        model.answer?.status = "40"
+        #expect(!model.canSend)
+        await model.send()
+        #expect(sent.log.isEmpty)
+
+        model.answer?.status = "409"
+        #expect(model.edited)
+        await model.send()
+        #expect(sent.edits == ResponseChanges(status: 409, headers: nil, body: nil))
+    }
+
     private func texts(in view: NSView) -> [String] {
         let own = (view as? NSTextView)?.string ?? (view as? NSTextField)?.stringValue
         return [own].compactMap(\.self) + view.subviews.flatMap { texts(in: $0) }
     }
 
-    @Test func thePopupShowsTheRequestThatIsHeld() async throws {
-        let popup = RequestPopup(
+    private func shown(_ held: HeldRequest, until text: String) async throws -> [String] {
+        let popup = BreakpointPopup(
             held: held,
             device: "iPhone 15",
             waiting: 2,
@@ -203,10 +249,22 @@ struct PopupTests {
         window.orderFront(nil)
         defer { window.orderOut(nil) }
         let content = try #require(window.contentView)
-        for _ in 0 ..< 500 where !texts(in: content).contains(Self.order) {
+        for _ in 0 ..< 500 where !texts(in: content).contains(text) {
             try await Task.sleep(for: .milliseconds(20))
         }
-        #expect(texts(in: content).contains(Self.order))
-        #expect(texts(in: content).contains("/v1/payments?retry=1"))
+        return texts(in: content)
+    }
+
+    @Test func thePopupShowsTheRequestThatIsHeld() async throws {
+        let texts = try await shown(held, until: Self.order)
+        #expect(texts.contains(Self.order))
+        #expect(texts.contains("/v1/payments?retry=1"))
+    }
+
+    @Test func thePopupShowsTheAnswerThatIsHeld() async throws {
+        var held = held
+        held.atResponse = true
+        let texts = try await shown(held, until: Self.approved)
+        #expect(texts.contains(Self.approved))
     }
 }

@@ -59,19 +59,14 @@ struct MainView: View {
         }
     }
 
-    @ViewBuilder private func popup(for held: HeldRequest) -> some View {
-        let waiting = capture.traffic.held.count - 1
-        if held.atResponse {
-            HeldRequestView(capture: capture, held: held, waiting: waiting)
-        } else {
-            RequestPopup(
-                held: held,
-                device: capture.traffic.device(of: held.id),
-                waiting: waiting,
-                actions: capture.popupActions(for: held),
-                stopsAtResponse: capture.traffic.breakpoints.contains(held.breakpoint.atResponse(true))
-            )
-        }
+    private func popup(for held: HeldRequest) -> some View {
+        BreakpointPopup(
+            held: held,
+            device: capture.traffic.device(of: held.id),
+            waiting: capture.traffic.held.count - 1,
+            actions: capture.popupActions(for: held),
+            stopsAtResponse: capture.traffic.breakpoints.contains(held.breakpoint.atResponse(true))
+        )
     }
 
     /// The request whose details are open.
