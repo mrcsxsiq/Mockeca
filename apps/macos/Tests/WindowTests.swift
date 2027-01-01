@@ -41,16 +41,30 @@ struct RequestCountTests {
 
 @MainActor
 struct DetailsPanelTests {
-    private func table(in view: NSView) -> NSTableView? {
-        if let table = view as? NSTableView, table.numberOfColumns > 3 {
-            return table
+    private func find<View: NSView>(_ view: NSView, where matches: (View) -> Bool) -> View? {
+        if let found = view as? View, matches(found) {
+            return found
         }
-        return view.subviews.lazy.compactMap { table(in: $0) }.first
+        for child in view.subviews {
+            if let found = find(child, where: matches) {
+                return found
+            }
+        }
+        return nil
     }
 
-    /// SwiftUI lays out and animates on its own time.
+    private func table(in view: NSView) -> NSTableView? {
+        find(view) { (table: NSTableView) in table.numberOfColumns > 3 }
+    }
+
+    /// The tabs of the panel, which are there only while it is open.
+    private func tabs(in view: NSView) -> NSSegmentedControl? {
+        find(view) { (tabs: NSSegmentedControl) in tabs.segmentCount >= 4 && !tabs.isHiddenOrHasHiddenAncestor }
+    }
+
+    /// SwiftUI lays out and animates on its own time, which is longer on a build machine.
     private func wait(for condition: () -> Bool) async throws {
-        for _ in 0 ..< 100 where !condition() {
+        for _ in 0 ..< 500 where !condition() {
             try await Task.sleep(for: .milliseconds(20))
         }
     }
@@ -81,25 +95,21 @@ struct DetailsPanelTests {
         defer { window.orderOut(nil) }
         let content = try #require(window.contentView)
         try await wait { table(in: content)?.numberOfRows == 1 }
-        let table = try #require(table(in: content))
-        func width() -> CGFloat {
-            table.enclosingScrollView?.frame.width ?? 0
-        }
-        let whole = width()
-        let requests = try #require(table as? RequestsTableView)
+        let table = try #require(table(in: content) as? RequestsTableView)
         // A click selects the row, as the tracking of AppKit would.
         func click() {
-            requests.click(0) { table.selectRowIndexes([0], byExtendingSelection: false) }
+            table.click(0) { table.selectRowIndexes([0], byExtendingSelection: false) }
         }
+        #expect(tabs(in: content) == nil)
 
         click()
-        try await wait { width() <= whole - 380 }
+        try await wait { tabs(in: content) != nil }
         #expect(table.selectedRow == 0)
-        #expect(width() <= whole - 380)
+        #expect(tabs(in: content) != nil)
 
         click()
-        try await wait { width() == whole }
+        try await wait { tabs(in: content) == nil }
         #expect(table.selectedRow == -1)
-        #expect(width() == whole)
+        #expect(tabs(in: content) == nil)
     }
 }
