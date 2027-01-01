@@ -24,7 +24,7 @@ Mockeca installs a certificate authority, changes the system proxy and reads dec
 ## How the repository is protected
 
 - Secret scanning, with pushes that contain a secret blocked.
-- CodeQL analysis of the workflows, the Rust code and the Swift code, on every pull request and weekly.
+- CodeQL analysis of the workflows, the Rust code and the Swift code, on the default branch and weekly. Pull requests get the same, except that the Swift analysis runs only when they touch the app.
 - Private vulnerability reporting and dependency alerts.
 - `main` only changes through a pull request, and cannot be force-pushed or deleted.
 - Workflows run with a read-only token unless a job asks for more, and every action is pinned to a commit.

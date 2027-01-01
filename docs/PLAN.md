@@ -10,17 +10,19 @@ Workspace from SPEC section 10, a SwiftUI window that shows the engine version t
 
 ## M1. Prove the idea (do this first, keep it rough)
 
-The thinnest path through the whole product: capture HTTPS from the iOS simulator, list it, stop one request at a breakpoint, answer it with a mock.
+The thinnest path through the whole product: capture HTTPS from the iOS simulator and from an Android emulator, list it, stop one request at a breakpoint, answer it with a mock. Both are driven with their browsers opening a local test page.
 
 - Spike the proxy crates against the checklist in SPEC section 10. Write the result in `docs/decisions/0001-proxy.md`.
-- Create the CA, install it on a booted simulator, turn the system proxy on and off.
+- Create the CA and install it on an emulator and on a booted simulator.
+- Set the emulator's proxy. Turn the system proxy on and off for the simulator.
 - Table with time, method, path, status. A minimal popup with "continue" and "answer with this JSON".
 
 **Done when**
-- a real app on the simulator shows its HTTPS traffic in the window;
+- the browser of the simulator and that of the emulator show their HTTPS traffic in the window;
 - holding one request for 60 seconds does not delay the others;
 - the app receives the typed JSON and the server is never called;
-- after `kill -9` the Mac is online with the proxy settings it had before, without reopening the app.
+- after `kill -9` the Mac is online with the proxy settings it had before, without reopening the app;
+- the emulator is left without a proxy when the capture stops.
 
 ## M2. Engine
 
