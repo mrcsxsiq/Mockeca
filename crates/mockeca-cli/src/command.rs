@@ -5,14 +5,34 @@ pub const DEFAULT_PORT: u16 = 9090;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
-    Run {
-        port: u16,
-        read: Vec<String>,
-        emulator: bool,
-    },
+    Run(Options),
     Certificate,
+    /// Started by `run` itself, and not listed in the usage.
+    RestoreHelper {
+        file: String,
+    },
     Version,
     Help,
+}
+
+/// What `run` takes.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Options {
+    pub port: u16,
+    pub read: Vec<String>,
+    pub emulator: bool,
+    pub system_proxy: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            port: DEFAULT_PORT,
+            read: Vec::new(),
+            emulator: false,
+            system_proxy: false,
+        }
+    }
 }
 
 /// `None` means bad usage.
@@ -21,35 +41,34 @@ pub fn parse(args: &[&str]) -> Option<Command> {
         ["--version" | "-V"] => Some(Command::Version),
         ["--help" | "-h"] => Some(Command::Help),
         ["certificate"] => Some(Command::Certificate),
-        ["run", options @ ..] => parse_run(options),
+        ["restore-helper", file] => Some(Command::RestoreHelper {
+            file: (*file).to_owned(),
+        }),
+        ["run", options @ ..] => parse_run(options).map(Command::Run),
         _ => None,
     }
 }
 
-fn parse_run(mut options: &[&str]) -> Option<Command> {
-    let mut port = DEFAULT_PORT;
-    let mut read = Vec::new();
-    let mut emulator = false;
+fn parse_run(mut args: &[&str]) -> Option<Options> {
+    let mut options = Options::default();
     loop {
-        match options {
-            [] => {
-                return Some(Command::Run {
-                    port,
-                    read,
-                    emulator,
-                });
-            }
+        match args {
+            [] => return Some(options),
             ["--emulator", rest @ ..] => {
-                emulator = true;
-                options = rest;
+                options.emulator = true;
+                args = rest;
+            }
+            ["--system-proxy", rest @ ..] => {
+                options.system_proxy = true;
+                args = rest;
             }
             ["--port", value, rest @ ..] => {
-                port = value.parse().ok()?;
-                options = rest;
+                options.port = value.parse().ok()?;
+                args = rest;
             }
             ["--read", host, rest @ ..] if !host.starts_with('-') => {
-                read.push((*host).to_owned());
-                options = rest;
+                options.read.push((*host).to_owned());
+                args = rest;
             }
             _ => return None,
         }
@@ -61,27 +80,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn run_listens_on_the_default_port_and_reads_nothing() {
+    fn run_listens_on_the_default_port_and_changes_nothing() {
         let command = parse(&["run"]);
 
-        assert_eq!(
-            command,
-            Some(Command::Run {
-                port: DEFAULT_PORT,
-                read: vec![],
-                emulator: false
-            })
-        );
+        assert_eq!(command, Some(Command::Run(Options::default())));
     }
 
     #[test]
-    fn run_takes_a_port_and_the_hosts_to_read() {
+    fn run_takes_its_options_in_any_order() {
         let command = parse(&[
             "run",
             "--read",
             "api.example.com",
             "--port",
             "8000",
+            "--system-proxy",
             "--read",
             "*.test",
             "--emulator",
@@ -89,11 +102,12 @@ mod tests {
 
         assert_eq!(
             command,
-            Some(Command::Run {
+            Some(Command::Run(Options {
                 port: 8000,
                 read: vec!["api.example.com".to_owned(), "*.test".to_owned()],
-                emulator: true
-            })
+                emulator: true,
+                system_proxy: true,
+            }))
         );
     }
 

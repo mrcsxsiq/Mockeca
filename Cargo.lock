@@ -1204,6 +1204,8 @@ dependencies = [
  "rustls-pki-types",
  "rustls-platform-verifier",
  "security-framework",
+ "serde",
+ "serde_json",
  "thiserror",
  "time",
  "tokio",

@@ -54,6 +54,8 @@ A device has to trust that certificate to be read. The first run creates it, wit
 
 With `--emulator`, the running Android emulators use the proxy until it stops, and the certificate is left in their Downloads folder. Install it once: search for "CA certificate" in the Settings of the emulator. Browsers accept it; an app has to allow user certificates in its `network_security_config`.
 
+With `--system-proxy`, this Mac uses the proxy until it stops, which the iOS simulator needs. Only the network service in use is changed, and it is put back as it was, also when the process is killed. If the Mac already uses a proxy, nothing is changed: Mockeca cannot go through another proxy yet.
+
 A build you compile yourself is not signed with a stable identity, so macOS asks again for the Keychain item after each build.
 
 ## Documents
