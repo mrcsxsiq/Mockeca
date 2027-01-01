@@ -35,7 +35,7 @@ struct TrafficTable: View {
             TableColumn("Answered by") { row in
                 AnsweredByCell(outcome: row.outcome)
             }
-            .width(110)
+            .width(min: 110, ideal: 150)
         }
     }
 }
@@ -60,7 +60,7 @@ private struct PathCell: View {
                 Text(row.host)
                 Text("Read from now on").foregroundStyle(.secondary)
             }
-        case .waiting, .held, .gaveUp, .answered, .mocked, .failed:
+        case .waiting, .held, .gaveUp, .answered, .mocked, .dropped, .stalled, .failed:
             HStack {
                 Text(row.path).truncationMode(.middle).layoutPriority(1)
                 Text(row.host).foregroundStyle(.tertiary)
@@ -81,8 +81,12 @@ private struct StatusCell: View {
         case .held:
             Text("Held").fontWeight(.semibold).foregroundStyle(.blue)
         case .gaveUp:
-            Text("Gave up").foregroundStyle(.red).help("The app closed the connection while held")
-        case let .answered(status), let .mocked(status):
+            Text("Gave up").foregroundStyle(.red).help("The app closed the connection without an answer")
+        case .dropped:
+            Text("Dropped").foregroundStyle(.red).help("The connection was closed with no answer, on purpose")
+        case .stalled:
+            Text("Waiting").foregroundStyle(.secondary).help("Never answered, on purpose")
+        case let .answered(status), let .mocked(status, _):
             Text(verbatim: String(status))
                 .fontWeight(.semibold)
                 .foregroundStyle(status >= 400 ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
@@ -125,15 +129,43 @@ private struct AnsweredByCell: View {
         switch outcome {
         case .answered:
             Text("Server").foregroundStyle(.secondary)
-        case .mocked:
-            Text("Your JSON")
-                .font(.callout.weight(.medium))
-                .foregroundStyle(.orange)
-                .padding(.horizontal, 6)
-                .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 5))
-                .help("The server was not called")
+        case let .mocked(_, author), let .dropped(author), let .stalled(author):
+            SimulatedTag(author: author)
         case .waiting, .held, .gaveUp, .failed, .notRead, .readFromNowOn:
             EmptyView()
+        }
+    }
+}
+
+/// Anything simulated is orange, with what simulated it.
+private struct SimulatedTag: View {
+    let author: AnsweredBy
+
+    var body: some View {
+        name
+            .font(.callout.weight(.medium))
+            .lineLimit(1)
+            .foregroundStyle(.orange)
+            .padding(.horizontal, 6)
+            .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 5))
+            .help(explanation)
+    }
+
+    private var name: Text {
+        switch author {
+        case .popup: Text("Your JSON")
+        case let .mock(name), let .rule(name), let .scenario(name): Text(verbatim: name)
+        case .noMock: Text("No mock")
+        }
+    }
+
+    private var explanation: Text {
+        switch author {
+        case .popup: Text("The JSON you typed")
+        case let .mock(name): Text("The mock \(name)")
+        case let .rule(name): Text("The rule \(name)")
+        case let .scenario(name): Text("The scenario \(name)")
+        case .noMock: Text("The project has no mock for it")
         }
     }
 }

@@ -16,6 +16,8 @@ struct HeldRequestView: View {
             header
             if held.gaveUp {
                 gaveUp
+            } else if held.atResponse {
+                Text("Replace the answer").font(.headline)
             } else {
                 Text("Answer without calling the server").font(.headline)
             }
@@ -48,7 +50,11 @@ struct HeldRequestView: View {
                     .font(.title3.weight(.semibold))
                     .lineLimit(2)
                     .truncationMode(.middle)
-                Text("\(held.host), before it goes to the server").foregroundStyle(.secondary)
+                if held.atResponse {
+                    Text("\(held.host), before the app gets the answer").foregroundStyle(.secondary)
+                } else {
+                    Text("\(held.host), before it goes to the server").foregroundStyle(.secondary)
+                }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -74,7 +80,10 @@ struct HeldRequestView: View {
 
     private var footer: some View {
         HStack {
-            Toggle("Remove this breakpoint", isOn: $removeBreakpoint)
+            // One of the project is removed in the project.
+            if held.removable {
+                Toggle("Remove this breakpoint", isOn: $removeBreakpoint)
+            }
             Spacer()
             if held.gaveUp {
                 Button("Close") { finish { capture.dismiss(held) } }

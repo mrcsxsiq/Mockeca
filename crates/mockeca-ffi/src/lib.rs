@@ -2,7 +2,7 @@
 
 use std::{
     net::{Ipv4Addr, SocketAddr},
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, SystemTime},
@@ -12,15 +12,19 @@ use mockeca_core::{
     ca::CertificateAuthority,
     devices::{self, Devices},
     hosts::{HostAction, HostPolicy},
-    proxy::{self, Breakpoint, Config, Decision, Event, RunningProxy},
+    project::{Project, Snapshot},
+    proxy::{self, Breakpoint, By, Config, Decision, Event, Origin, RunningProxy, Side},
     undo,
 };
-use tokio::{runtime::Runtime, sync::mpsc};
+use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 
 uniffi::setup_scaffolding!();
 
 /// Events are handed over together, about this often, so that a burst does not flood the app.
 const BATCH: Duration = Duration::from_millis(50);
+
+/// How often the files of the open project are looked at.
+const LOOK: Duration = Duration::from_millis(500);
 
 /// Version of the engine linked into the app.
 #[uniffi::export]
@@ -53,6 +57,10 @@ pub enum TrafficEvent {
     },
     Held {
         id: u64,
+        /// With the answer ready, and not before the server.
+        at_response: bool,
+        /// By a breakpoint set in the app, which the app can remove.
+        removable: bool,
     },
     GaveUp {
         id: u64,
@@ -60,6 +68,21 @@ pub enum TrafficEvent {
     Answered {
         id: u64,
         status: u16,
+        by: AnsweredBy,
+    },
+    /// The connection was closed with no answer, on purpose.
+    Dropped {
+        id: u64,
+        by: AnsweredBy,
+    },
+    /// The request is kept and will never be answered, on purpose.
+    Stalled {
+        id: u64,
+        by: AnsweredBy,
+    },
+    /// The open project changed and cannot be read. The version read before stays in use.
+    ProjectProblem {
+        reason: String,
     },
     Failed {
         id: u64,
@@ -72,6 +95,36 @@ pub enum TrafficEvent {
     Blocked {
         host: String,
     },
+}
+
+/// [`mockeca_core::proxy::By`] as the app sees it.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum AnsweredBy {
+    /// The JSON given at a breakpoint.
+    Popup,
+    Mock {
+        name: String,
+    },
+    Rule {
+        name: String,
+    },
+    Scenario {
+        name: String,
+    },
+    /// The unmatched policy.
+    NoMock,
+}
+
+impl From<By> for AnsweredBy {
+    fn from(by: By) -> Self {
+        match by {
+            By::Popup => Self::Popup,
+            By::Mock(name) => Self::Mock { name },
+            By::Rule(name) => Self::Rule { name },
+            By::Scenario(name) => Self::Scenario { name },
+            By::NoMock => Self::NoMock,
+        }
+    }
 }
 
 impl TrafficEvent {
@@ -96,12 +149,21 @@ impl TrafficEvent {
                 at,
             },
             Event::Response { id, status } => Self::Response { id, status },
-            Event::Held { id, .. } => Self::Held { id },
+            Event::Held { id, side, origin } => Self::Held {
+                id,
+                at_response: side == Side::Response,
+                removable: origin == Origin::App,
+            },
             Event::GaveUp { id } => Self::GaveUp { id },
-            Event::Answered { id, status, .. } => Self::Answered { id, status },
-            // The log screen comes later, and the app cannot open a project yet, which is what
-            // drops connections.
-            Event::Dropped { .. } | Event::Stalled { .. } | Event::Log { .. } => return None,
+            Event::Answered { id, status, by } => Self::Answered {
+                id,
+                status,
+                by: by.into(),
+            },
+            Event::Dropped { id, by } => Self::Dropped { id, by: by.into() },
+            Event::Stalled { id, by } => Self::Stalled { id, by: by.into() },
+            // The log screen comes later.
+            Event::Log { .. } => return None,
             Event::Failed { id, reason } => Self::Failed { id, reason },
             Event::PassedThrough { host, listed } => Self::PassedThrough { host, listed },
             Event::Blocked { host } => Self::Blocked { host },
@@ -131,8 +193,11 @@ fn failed(error: impl std::fmt::Display) -> EngineError {
 #[derive(uniffi::Object)]
 pub struct Engine {
     runtime: Runtime,
-    proxy: Mutex<Option<RunningProxy>>,
+    proxy: Arc<Mutex<Option<RunningProxy>>>,
     devices: Mutex<Option<Devices>>,
+    listener: Mutex<Option<Arc<dyn TrafficListener>>>,
+    /// Reloads the open project when its files change.
+    watcher: Mutex<Option<AbortHandle>>,
 }
 
 #[uniffi::export]
@@ -141,8 +206,10 @@ impl Engine {
     pub fn new() -> Result<Arc<Self>, EngineError> {
         Ok(Arc::new(Self {
             runtime: Runtime::new().map_err(failed)?,
-            proxy: Mutex::default(),
+            proxy: Arc::default(),
             devices: Mutex::default(),
+            listener: Mutex::default(),
+            watcher: Mutex::default(),
         }))
     }
 
@@ -162,6 +229,7 @@ impl Engine {
             .block_on(proxy::start(config, sender))
             .map_err(failed)?;
         let port = proxy.address().port();
+        *lock(&self.listener) = Some(listener.clone());
         self.runtime.spawn(forward(events, listener));
         *lock(&self.proxy) = Some(proxy);
 
@@ -177,6 +245,38 @@ impl Engine {
         devices.recover().map_err(failed)?;
         *lock(&self.devices) = Some(devices);
         Ok(port)
+    }
+
+    /// Answers with the mocks, rules and scenarios of the project in `folder`, and reads it
+    /// again whenever its files change.
+    pub fn open_project(&self, folder: String) -> Result<(), EngineError> {
+        let folder = PathBuf::from(folder);
+        // Looked at before it is read, so that a change made in between is not missed.
+        let seen = Snapshot::of(&folder);
+        let project = Project::load(&folder).map_err(failed)?;
+        let listener = lock(&self.listener).clone();
+        let listener = listener.ok_or_else(|| failed("the proxy is not running"))?;
+        self.close_project();
+        use_project(&self.proxy, project, &folder);
+
+        let proxy = self.proxy.clone();
+        let reload = move |loaded: Result<Project, String>, folder: &Path| match loaded {
+            Ok(project) => use_project(&proxy, project, folder),
+            Err(reason) => listener.received(vec![TrafficEvent::ProjectProblem { reason }]),
+        };
+        let watcher = self.runtime.spawn(watch(folder, seen, reload));
+        *lock(&self.watcher) = Some(watcher.abort_handle());
+        Ok(())
+    }
+
+    /// Stops using a project: everything goes to the server again.
+    pub fn close_project(&self) {
+        if let Some(watcher) = lock(&self.watcher).take() {
+            watcher.abort();
+        }
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.close_project();
+        }
     }
 
     /// Decrypts `host` on the connections made from now on.
@@ -227,6 +327,7 @@ impl Engine {
         // Devices first: they are never left pointing at a proxy that is gone.
         let failures = self.disconnect();
         *lock(&self.devices) = None;
+        self.close_project();
         if let Some(proxy) = lock(&self.proxy).take() {
             self.runtime.block_on(proxy.stop());
         }
@@ -264,6 +365,29 @@ fn authority() -> Result<CertificateAuthority, EngineError> {
     Err(failed("the certificate authority needs macOS"))
 }
 
+fn use_project(proxy: &Mutex<Option<RunningProxy>>, project: Project, folder: &Path) {
+    if let Some(proxy) = lock(proxy).as_ref() {
+        proxy.set_project(project, folder.to_owned());
+    }
+}
+
+/// Reads the project again each time its files change, and hands over what came out.
+async fn watch(
+    folder: PathBuf,
+    mut seen: Snapshot,
+    reload: impl Fn(Result<Project, String>, &Path),
+) {
+    loop {
+        tokio::time::sleep(LOOK).await;
+        let now = Snapshot::of(&folder);
+        if now != seen {
+            seen = now;
+            let loaded = Project::load(&folder).map_err(|error| error.to_string());
+            reload(loaded, &folder);
+        }
+    }
+}
+
 /// A lock that a panic elsewhere does not make unusable: the devices must still be given back.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -290,6 +414,34 @@ mod tests {
     #[test]
     fn reports_the_engine_version() {
         assert_eq!(engine_version(), mockeca_core::version());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_project_is_read_again_when_its_files_change() {
+        let folder = std::env::temp_dir().join(format!("mockeca-watch-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let write = |text: &str| std::fs::write(folder.join("project.json"), text).unwrap();
+        write(r#"{"version": 1}"#);
+        let (sender, mut loaded) = mpsc::unbounded_channel();
+        let watched = folder.clone();
+        let watcher = tokio::spawn(watch(watched, Snapshot::of(&folder), move |project, _| {
+            sender
+                .send(project.map(|project| project.settings))
+                .unwrap()
+        }));
+
+        tokio::time::sleep(LOOK * 3).await;
+        assert!(loaded.try_recv().is_err(), "nothing changed");
+
+        write(r#"{"version": 1, "mask": ["x-session"]}"#);
+        assert_eq!(loaded.recv().await.unwrap().unwrap().mask, ["x-session"]);
+
+        write("{ half written");
+        let problem = loaded.recv().await.unwrap().unwrap_err();
+        assert!(problem.contains("project.json"), "{problem}");
+
+        watcher.abort();
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[derive(Default)]
