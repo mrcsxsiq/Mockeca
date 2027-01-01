@@ -526,3 +526,83 @@ async fn a_mock_is_filled_in_from_the_request_on_every_call() {
         assert_eq!(response.text().await.unwrap(), expected);
     }
 }
+
+/// Bytes that no parser and no decoder would give back: they must not be touched.
+const AS_SENT: &str = "\u{1f}\u{8b} 8.90 9007199254740993 {\"a\" :1 }\n";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_compressed_answer_of_the_server_arrives_as_it_was_sent() {
+    let mut real = endpoint("/real", Respond::Real { delay_ms: 0 });
+    real.method = "POST".to_owned();
+    real.breakpoint.response = true;
+    let mut bench = bench(vec![("real", real)]).await;
+
+    for encoding in ["gzip", "br", "zstd"] {
+        let client = bench.client(bench.proxy_ca.clone());
+        let request = client
+            .post(bench.https("localhost", "/real"))
+            .header("x-encoding", encoding)
+            .body(AS_SENT);
+        let request = tokio::spawn(request.send());
+        assert!(matches!(bench.next().await, Event::Request { .. }));
+        let Event::Held { id, .. } = bench.next().await else {
+            panic!("not held");
+        };
+        // Looked at and let go: nothing changes.
+        assert!(bench.running.decide(id, Decision::Continue));
+        let response = request.await.unwrap().unwrap();
+
+        assert_eq!(response.headers()["content-encoding"], encoding);
+        assert_eq!(response.bytes().await.unwrap(), AS_SENT.as_bytes());
+        assert!(matches!(bench.next().await, Event::Response { .. }));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_compressed_request_is_read_to_match_and_reaches_the_server_as_it_was_sent() {
+    // `{"method":"card","amount":8.90}`, compressed with br.
+    const CARD: &[u8] = b"\x21\x78\x00\x04{\"method\":\"card\",\"amount\":8.90}\x03";
+    let mut card = endpoint("/pay", fixed(false));
+    card.method = "POST".to_owned();
+    card.matching = Match::Body {
+        field: "method".to_owned(),
+        value: "card".to_owned(),
+    };
+    card.mocks = vec![mock("Card", r#"{"sent": "{{body.amount}}"}"#)];
+    let mut pix = card.clone();
+    pix.matching = Match::Body {
+        field: "method".to_owned(),
+        value: "pix".to_owned(),
+    };
+    let bench = bench(vec![("card", card), ("pix", pix)]).await;
+    let send = |encoding: &'static str| {
+        bench
+            .client(bench.proxy_ca.clone())
+            .post(bench.https("localhost", "/pay"))
+            .header("content-encoding", encoding)
+            .body(CARD)
+            .send()
+    };
+
+    let mocked = send("br").await.unwrap();
+    // Said to be in an encoding that cannot be read, it matches nothing: the policy answers.
+    let unread = send("compress").await.unwrap();
+
+    assert_eq!(mocked.text().await.unwrap(), r#"{"sent": 8.90}"#);
+    assert_eq!(unread.status(), 501);
+
+    bench.running.set_mocks_active(false);
+    let forwarded = send("br").await.unwrap();
+    assert_eq!(forwarded.bytes().await.unwrap(), CARD);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_that_never_ends_arrives_in_pieces() {
+    let real = endpoint("/endless", Respond::Real { delay_ms: 0 });
+    let bench = bench(vec![("endless", real)]).await;
+
+    let mut response = get(&bench, "/endless").await;
+    let first = tokio::time::timeout(common::SOON, response.chunk()).await;
+
+    assert_eq!(first.unwrap().unwrap().unwrap(), "data: 1\n\n");
+}
