@@ -28,6 +28,7 @@ struct RequestCountTests {
                 port: nil,
                 target: "/",
                 via: 9090,
+                from: nil,
                 at: .now
             ),
             .passedThrough(host: "example.com", listed: false),
@@ -80,6 +81,7 @@ struct DetailsPanelTests {
                 port: nil,
                 target: "/v1/orders",
                 via: 9090,
+                from: nil,
                 at: .now
             ),
         ])

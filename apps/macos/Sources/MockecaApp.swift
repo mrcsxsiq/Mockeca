@@ -46,10 +46,13 @@ private struct CaptureCommands: Commands {
             )
             ScenarioPicker(capture: capture)
             Divider()
-            Menu("Connect Device") {
-                ConnectButtons(capture: capture)
+            Button("Connect Device…") {
+                MenuBarItem.showWindow()
+                capture.pairing.showing = true
             }
-            .disabled(capture.listeningPort == nil || capture.connecting)
+            .disabled(capture.listeningPort == nil)
+            Button("Disconnect All") { capture.disconnect() }
+                .disabled(capture.devices.isEmpty || capture.connecting)
         }
     }
 }

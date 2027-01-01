@@ -77,7 +77,7 @@ struct PanelModelTests {
         capture.setPaused(true)
         capture.traffic.apply([.request(
             id: 1, method: "GET", scheme: "https", host: "api.example.com", port: nil,
-            target: "/v1/orders", via: 9090, at: .now
+            target: "/v1/orders", via: 9090, from: nil, at: .now
         )])
         model = PanelModel()
         try await draw(MenuBarPanel(capture: capture, model: model, openWindow: {}))

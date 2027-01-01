@@ -16,6 +16,7 @@ struct RequestMenuTests {
                 port: nil,
                 target: "/v1/orders/\(id)?page=1",
                 via: 9090,
+                from: nil,
                 at: .now
             )
         })
@@ -67,6 +68,7 @@ struct RequestMenuTests {
                 port: nil,
                 target: "/v1/orders",
                 via: 9090,
+                from: nil,
                 at: .now
             ),
         ])
@@ -93,6 +95,7 @@ struct RequestMenuTests {
                 port: nil,
                 target: "/v1/orders/\(id)",
                 via: 9090,
+                from: nil,
                 at: .now
             )
         })

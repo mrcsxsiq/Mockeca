@@ -18,6 +18,7 @@ struct TrafficRowsTests {
             port: nil,
             target: path,
             via: via,
+            from: nil,
             at: Date(timeIntervalSinceReferenceDate: Double(id))
         )
     }

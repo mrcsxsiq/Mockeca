@@ -241,7 +241,7 @@ struct RulesModelTests {
         traffic.apply((1 ... 3).map { id in
             .request(
                 id: UInt64(id), method: "GET", scheme: "https", host: "api.example.com", port: nil,
-                target: "/v1/orders/\(id)", via: 9090, at: .now
+                target: "/v1/orders/\(id)", via: 9090, from: nil, at: .now
             )
         })
         traffic.apply([.response(id: 1, status: 200), .response(id: 2, status: 404)])

@@ -35,14 +35,16 @@ struct MainView: View {
                 capture.showingProjects = false
                 // What was typed in it stays for when it is opened again.
                 endpoints.form = nil
+                capture.pairing.showing = false
             }
         }
-        .alert("Something went wrong", isPresented: shows(\.problem), presenting: capture.problem) { _ in
+        .modifier(PairingPresentation(capture: capture))
+        .alert("Something went wrong", isPresented: alerts(\.problem), presenting: capture.problem) { _ in
             Button("OK") {}
         } message: { problem in
             Text(problem)
         }
-        .alert("Device connected", isPresented: shows(\.notice), presenting: capture.notice) { _ in
+        .alert("Device connected", isPresented: alerts(\.notice), presenting: capture.notice) { _ in
             Button("OK") {}
         } message: { notice in
             Text(notice)
@@ -198,10 +200,8 @@ struct MainView: View {
             } description: {
                 Text("Connect a simulator or an emulator, then open your app.")
             } actions: {
-                ConnectMenu(capture: capture)
-                    .menuStyle(.button)
+                ConnectButton(capture: capture)
                     .buttonStyle(.borderedProminent)
-                    .fixedSize()
             }
         } else {
             TrafficTable(
@@ -240,10 +240,11 @@ struct MainView: View {
         return Text("Listening on \(address), ^[\(capture.devices.count) device](inflect: true)")
     }
 
-    private func shows(_ message: ReferenceWritableKeyPath<Capture, String?>) -> Binding<Bool> {
+    /// While the sheet that connects a device is open, it says these itself.
+    private func alerts(_ message: ReferenceWritableKeyPath<Capture, String?>) -> Binding<Bool> {
         Binding(
-            get: { capture[keyPath: message] != nil },
-            set: { if !$0 { capture[keyPath: message] = nil } }
+            get: { !capture.pairing.showing && capture[keyPath: message] != nil },
+            set: { if !$0, !capture.pairing.showing { capture[keyPath: message] = nil } }
         )
     }
 }

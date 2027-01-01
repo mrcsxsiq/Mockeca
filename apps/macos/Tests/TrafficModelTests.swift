@@ -13,6 +13,7 @@ struct TrafficModelTests {
             port: nil,
             target: "/v1/orders",
             via: 9090,
+            from: nil,
             at: .now
         )
     }

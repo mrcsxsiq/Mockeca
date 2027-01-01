@@ -9,6 +9,8 @@ final class Capture {
 
     let traffic = TrafficModel()
     let projects = ProjectList()
+    let pairing = PairingModel()
+    private var networkWatch: NetworkWatch?
     /// The folder of the open project.
     private(set) var projectFolder: URL?
     /// The part of the app on screen.
@@ -59,6 +61,7 @@ final class Capture {
         events = Task {
             for await batch in stream {
                 traffic.apply(batch)
+                ask(about: batch)
                 if savesAll, project != nil {
                     saveAll(in: batch)
                 }
@@ -72,6 +75,18 @@ final class Capture {
         let listener = Listener(continuation)
         Task {
             listeningPort = await perform { try engine.start(port: Self.port, listener: listener) }
+            pairing.actions = pairingActions
+            pairing.named = { [traffic] in traffic.name(address: $0, $1) }
+            await pairing.load()
+            networkWatch = NetworkWatch { [pairing] in await pairing.networkChanged() }
+        }
+    }
+
+    /// A device of the network that waits has to be seen, with the app behind others too.
+    private func ask(about batch: [TrafficEvent]) {
+        for case let .deviceAsks(address, name) in batch {
+            pairing.asks(address, name: name)
+            NSApp.requestUserAttention(.informationalRequest)
         }
     }
 

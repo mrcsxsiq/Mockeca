@@ -43,7 +43,7 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 
 ## The app
 
-`make run` opens it. It listens on this Mac only, on port 9090. "Connect device" points the running Android emulators or the booted iOS simulators at it, as the command line options below do. A host shows as "Not read" until you press "Read"; its requests are listed from its next connection on. Quitting puts every setting back.
+`make run` opens it. It listens on port 9090. "Connect device" points the running Android emulators or the booted iOS simulators at it, as the command line options below do, and explains how to set up an iPhone on the same Wi-Fi: proxy, certificate and trust. The app listens to the network only while that sheet is open or a device is allowed, and a new device is refused until you allow it. A host shows as "Not read" until you press "Read"; its requests are listed from its next connection on. Quitting puts every setting back.
 
 The tag at the left of a request stops the next ones with the same method, host and path, before they reach the server. A popup lets you continue, or answer with a JSON of your own, which the app receives byte for byte.
 
