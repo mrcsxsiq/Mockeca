@@ -3,7 +3,7 @@ name = "mockeca-cli"
 description = "The mockeca command"
 version.workspace = true
 edition.workspace = true
-license-file.workspace = true
+license.workspace = true
 repository.workspace = true
 publish.workspace = true
 

@@ -28,6 +28,7 @@ fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp -R "$app" "$stage/"
+cp LICENSE "$stage/LICENSE.txt"
 ln -s /Applications "$stage/Applications"
 
 mkdir -p dist
