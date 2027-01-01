@@ -7,6 +7,9 @@ on:
   workflow_run:
     workflows: [CI, CodeQL, PR rules, Review]
     types: [completed]
+  # Resolving a review thread starts no workflow, so look again now and then.
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
