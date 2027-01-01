@@ -1,0 +1,46 @@
+name: PR rules
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  # Only so that the release workflow can report this check on its own pull request.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    name: PR rules
+    # Dependabot and the release workflow write their own pull requests. A skipped job counts as passed.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.pull_request.user.login != 'github-actions[bot]'
+    # Its Ruby is recent enough for the gems.
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the rules
+        run: ruby scripts/pr_rules_test.rb
+      - name: Install Danger
+        run: |
+          export GEM_HOME="$RUNNER_TEMP/gems"
+          echo "GEM_HOME=$GEM_HOME" >> "$GITHUB_ENV"
+          echo "$GEM_HOME/bin" >> "$GITHUB_PATH"
+          gem install --no-document bundler --version "$(grep -A1 '^BUNDLED WITH' Gemfile.lock | tail -1 | tr -d ' ')"
+          BUNDLE_FROZEN=true "$GEM_HOME/bin/bundle" install
+      - name: Check the pull request
+        env:
+          DANGER_GITHUB_API_TOKEN: ${{ github.token }}
+        run: bundle exec danger --fail-on-errors=true
