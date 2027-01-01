@@ -6,7 +6,7 @@ DERIVED := build/DerivedData
 XCODEBUILD := xcodebuild -project $(APP_PROJECT) -scheme Mockeca \
 	-destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED) -quiet
 
-.PHONY: build test run lint format strings dmg ffi project clean
+.PHONY: build test run lint lint-reports format strings dmg ffi project clean
 
 build: project
 	cargo build --workspace
@@ -27,6 +27,10 @@ lint:
 	swiftlint lint --strict --quiet
 	cargo deny --log-level error check
 	actionlint
+
+# What the linters found, as files in build/lint/.
+lint-reports:
+	scripts/lint-reports.sh
 
 format:
 	cargo fmt --all
