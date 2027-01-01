@@ -127,7 +127,7 @@ fn serve(options: &Options, loaded: Option<(Project, PathBuf)>) -> Result<(), Bo
     }
 
     let runtime = tokio::runtime::Runtime::new()?;
-    runtime.block_on(async {
+    let report = runtime.block_on(async {
         let (sender, mut events) = mpsc::unbounded_channel();
         // Listened for before anything is changed, so that stopping always undoes it.
         let mut interrupted = signal(SignalKind::interrupt())?;
@@ -173,13 +173,18 @@ fn serve(options: &Options, loaded: Option<(Project, PathBuf)>) -> Result<(), Bo
         while let Ok(event) = events.try_recv() {
             seen.take(event, &running);
         }
-        if let Some(file) = &options.report {
-            let report = seen.report.json(&running.unused_mocks());
-            std::fs::write(file, report).map_err(|error| format!("{file}: {error}"))?;
-        }
+        let report = options
+            .report
+            .is_some()
+            .then(|| seen.report.json(&running.unused_mocks()));
         running.stop().await;
-        Ok(())
-    })
+        Ok::<_, Box<dyn Error>>(report)
+    })?;
+    // Written outside the runtime, after the proxy stopped: a blocking write holds nobody there.
+    if let (Some(file), Some(report)) = (&options.report, report) {
+        std::fs::write(file, report).map_err(|error| format!("{file}: {error}"))?;
+    }
+    Ok(())
 }
 
 /// What is done with the events of a run.
