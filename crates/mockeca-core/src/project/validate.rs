@@ -2,9 +2,14 @@
 
 use std::{collections::HashSet, path::Path};
 
+use hudsucker::hyper::{
+    StatusCode,
+    header::{HeaderName, HeaderValue},
+};
+
 use super::{
-    Choice, Endpoint, MockBody, Project, ProjectError, REAL, RULES, Respond, RuleSet, SCENARIOS,
-    SETTINGS, VERSION, endpoint_file, file_path,
+    Choice, Endpoint, Mock, MockBody, Project, ProjectError, REAL, RULES, Respond, RuleSet,
+    SCENARIOS, SETTINGS, VERSION, endpoint_file, file_path,
 };
 
 pub fn version(file: &str, version: u32) -> Result<(), ProjectError> {
@@ -92,6 +97,27 @@ impl Project {
     }
 }
 
+/// The status and the headers of a mock can be sent.
+fn validate_answer(mock: &Mock) -> Result<(), String> {
+    let id = &mock.id;
+    if let Some(status) = mock.status
+        && StatusCode::from_u16(status).is_err()
+    {
+        return Err(format!(
+            "the mock `{id}` has the status {status}, which is not one"
+        ));
+    }
+    for (name, value) in &mock.headers {
+        if HeaderName::from_bytes(name.as_bytes()).is_err() || HeaderValue::from_str(value).is_err()
+        {
+            return Err(format!(
+                "the mock `{id}` has a header that cannot be sent: `{name}`"
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn validate_endpoint(endpoint: &Endpoint) -> Result<(), String> {
     if !endpoint.path.starts_with('/') {
         return Err("the path must start with `/`".to_owned());
@@ -106,6 +132,7 @@ fn validate_endpoint(endpoint: &Endpoint) -> Result<(), String> {
         if !ids.insert(&mock.id) {
             return Err(format!("two mocks have the id `{}`", mock.id));
         }
+        validate_answer(mock)?;
     }
     for answer in endpoint.respond.answers() {
         if answer != REAL && endpoint.mock(answer).is_none() {

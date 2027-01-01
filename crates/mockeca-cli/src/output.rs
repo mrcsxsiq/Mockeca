@@ -47,6 +47,10 @@ impl Lines {
                 .0
                 .remove(&id)
                 .map(|request| format!("{request} dropped")),
+            Event::Stalled { id, .. } => self
+                .0
+                .remove(&id)
+                .map(|request| format!("{request} left without an answer")),
             // The command line sets no breakpoint, and the steps are for the log screen.
             Event::Held { .. } | Event::GaveUp { .. } | Event::Log { .. } => None,
         }

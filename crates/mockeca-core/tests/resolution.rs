@@ -8,7 +8,8 @@ use common::Bench;
 use mockeca_core::{
     hosts::HostAction,
     project::{
-        Endpoint, Match, Mock, MockBody, Project, Respond, Settings, Stops, Unmatched, VERSION,
+        Endpoint, Failure, Match, Mock, MockBody, Project, Respond, Settings, Stops, Unmatched,
+        VERSION,
     },
     proxy::{By, Decision, Event, Origin, Side, Step},
     session::Source,
@@ -412,4 +413,86 @@ async fn with_the_mocks_off_the_server_answers_and_breakpoints_still_stop() {
     bench.running.set_mocks_active(true);
     bench.running.set_breakpoints_active(false);
     assert_eq!(get(&bench, "/mocked").await.status(), 203);
+}
+
+/// A project with one endpoint at `/kind` that answers with this mock, in `folder`.
+fn with_mock(mock: Mock, delay_ms: u64, bench: &Bench, folder: PathBuf) {
+    let mut kind = endpoint("/kind", fixed(false));
+    kind.respond = Respond::Fixed {
+        answer: mock.id.clone(),
+        once: false,
+        delay_ms,
+    };
+    kind.mocks = vec![mock];
+    let project = Project {
+        endpoints: BTreeMap::from([("kind".to_owned(), kind)]),
+        ..Project::default()
+    };
+    bench.running.set_project(project, folder);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_mock_sends_the_file_with_the_type_of_its_name() {
+    let folder = std::env::temp_dir().join(format!("mockeca-file-mock-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("files")).unwrap();
+    let bytes = [0x25, 0x50, 0x44, 0x46, 0x00, 0xff];
+    std::fs::write(folder.join("files/receipt.pdf"), bytes).unwrap();
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    let mut file = mock("Receipt", "");
+    file.headers = Vec::new();
+    file.body = Some(MockBody::File {
+        file: "files/receipt.pdf".to_owned(),
+    });
+    with_mock(file.clone(), 0, &bench, folder.clone());
+
+    let response = get(&bench, "/kind").await;
+
+    assert_eq!(response.headers()["content-type"], "application/pdf");
+    assert_eq!(response.headers()["x-mockeca"], "Receipt");
+    assert_eq!(response.bytes().await.unwrap().as_ref(), bytes);
+
+    // The file gone: the app is told, and it does not pass for an answer.
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(get(&bench, "/kind").await.status(), 502);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mock_with_no_connection_drops_it_after_the_delays() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    let mut offline = mock("Offline", "");
+    offline.failure = Some(Failure::NoConnection);
+    offline.delay_ms = 200;
+    with_mock(offline, 100, &bench, PathBuf::new());
+    let started = Instant::now();
+
+    let answer = bench.send("GET", "/kind", "").await.unwrap();
+
+    assert!(answer.is_err(), "{answer:?}");
+    assert!(started.elapsed().as_millis() >= 300);
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Dropped {
+            id: 1,
+            by: By::Mock("Offline".to_owned())
+        }
+    );
+    assert_eq!(bench.calls(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mock_that_times_out_never_answers() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    let mut silent = mock("Silent", "");
+    silent.failure = Some(Failure::Timeout);
+    with_mock(silent, 0, &bench, PathBuf::new());
+
+    let request = bench.send("GET", "/kind", "");
+
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert!(matches!(bench.next().await, Event::Stalled { .. }));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!request.is_finished());
+    request.abort();
+    assert_eq!(bench.next().await, Event::GaveUp { id: 1 });
 }
