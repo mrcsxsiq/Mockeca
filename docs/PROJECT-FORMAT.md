@@ -97,6 +97,8 @@ A mock has `status` (200 when left out), `delayMs`, `headers` as pairs and a `bo
 - `op`: `is`, `isNot`, `contains`, `greaterThan`, `lessThan`, `exists`, `notExists` or `matches` (a regular expression).
 - `join`: `and` (default) or `or`, for each condition after the first. `and` binds tighter.
 - `do`: `setStatus`, `replaceBody`, `changeField` (`path` such as `items.0.price`, and `value`), `wait` (`seconds`), `drop` or `breakpoint`.
+- `changeField` changes that field and no other byte. `value` is JSON, or else taken as a string. A key that is missing is added to its object; without something on the way to it, nothing changes.
+- A rule with an expression that cannot be read, or a status that is not one, is refused when the project is loaded.
 
 ## scenarios.json
 
