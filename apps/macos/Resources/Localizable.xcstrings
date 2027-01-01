@@ -221,6 +221,9 @@
     "and" : {
 
     },
+    "Android" : {
+
+    },
     "Android Emulator" : {
 
     },
@@ -374,6 +377,9 @@
     "Copy Command" : {
 
     },
+    "Copy network_security_config" : {
+
+    },
     "Copy of %@" : {
 
     },
@@ -496,6 +502,16 @@
     },
     "Edit before returning" : {
 
+    },
+    "Edit the Wi-Fi network and choose manual proxy. Host %@, port %@. Then allow the phone here, when Mockeca asks." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Edit the Wi-Fi network and choose manual proxy. Host %1$@, port %2$@. Then allow the phone here, when Mockeca asks."
+          }
+        }
+      }
     },
     "Empty" : {
 
@@ -1248,6 +1264,9 @@
     "Saved request" : {
 
     },
+    "Scan the QR code to download it, then search the settings for \"CA certificate\" and install it." : {
+
+    },
     "Scenario" : {
 
     },
@@ -1468,6 +1487,9 @@
     "The next call is the first step again" : {
 
     },
+    "The phone needs to reach %@." : {
+
+    },
     "The project cannot be made now." : {
 
     },
@@ -1522,7 +1544,7 @@
     "This Mac" : {
 
     },
-    "This Mac is not on a local network. Join the same Wi-Fi as the iPhone." : {
+    "This Mac is not on a local network. Join the same Wi-Fi as the phone." : {
 
     },
     "This mock cannot be read." : {
@@ -1667,6 +1689,9 @@
 
     },
     "When you are done, set Configure Proxy back to Off, or the iPhone loses its internet when Mockeca closes." : {
+
+    },
+    "When you are done, set the proxy of the Wi-Fi network back to None, or the phone loses its internet when Mockeca closes." : {
 
     },
     "Which ones stay on" : {

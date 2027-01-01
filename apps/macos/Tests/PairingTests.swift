@@ -87,7 +87,16 @@ struct PairingTests {
         for tab in ConnectTab.allCases {
             #expect(tab.steps(host: "192.0.2.14", port: "9090").count >= 3)
         }
-        #expect(ConnectTab.allCases.filter(\.wireless) == [.iPhone])
+        #expect(ConnectTab.allCases.filter(\.wireless) == [.iPhone, .android])
+        #expect(ConnectTab.allCases.filter(\.needsTrustConfiguration) == [.android, .emulator])
+    }
+
+    @Test func theTrustConfigurationIsXMLForDebugBuildsOnly() throws {
+        let document = try XMLDocument(xmlString: TrustConfiguration.xml)
+
+        #expect(document.rootElement()?.name == "network-security-config")
+        #expect(try document.nodes(forXPath: "//debug-overrides//certificates[@src='user']").count == 1)
+        #expect(try document.nodes(forXPath: "//base-config | //domain-config").isEmpty)
     }
 
     @Test func aCameraReadsTheAddressInTheCode() throws {
