@@ -14,6 +14,8 @@ final class FakeEndpoints {
         "empty": FakeEndpoints.details("empty", "Empty list", body: #"{"total": 0}"#),
     ]
     private(set) var written: [String] = []
+    /// What the panel of files answers.
+    var picked: NewContent?
 
     static func endpoint(
         _ id: String,
@@ -33,6 +35,7 @@ final class FakeEndpoints {
                 stopsResponse: false
             ),
             answer: answer,
+            mode: .fixed,
             mocks: id == "get-orders" ? [MockChoice(id: "empty", name: "Empty list", status: 200)] : []
         )
     }
@@ -46,7 +49,7 @@ final class FakeEndpoints {
             headers: [NameValue(name: "content-type", value: "application/json")],
             body: body,
             file: nil,
-            failure: false,
+            failure: nil,
             once: false
         )
     }
@@ -86,7 +89,34 @@ final class FakeEndpoints {
                 self.written.append("remove mock \(mock.mock)")
                 self.mocks[mock.mock] = nil
                 self.change(mock.endpoint) { $0.mocks.removeAll { $0.id == mock.mock } }
-            }
+            },
+            sequence: { id, steps, restarts in
+                self.written.append("sequence \(id)")
+                self.change(id) {
+                    $0.mode = .sequence(steps: steps, restarts: restarts)
+                    $0.answer = .sequence
+                }
+            },
+            random: { id, shares in
+                self.written.append("random \(id)")
+                self.change(id) {
+                    $0.mode = .random(shares: shares)
+                    $0.answer = .random
+                }
+            },
+            restart: { self.written.append("restart \($0)") },
+            content: { mock, content in
+                self.written.append("content \(mock.mock)")
+                guard var details = self.mocks[mock.mock] else { return }
+                details.failure = content == .timeout ? .timeout : content == .noConnection ? .noConnection : nil
+                if case let .file(source, _) = content {
+                    details.file = "files/\((source as NSString).lastPathComponent)"
+                    details.body = nil
+                }
+                self.mocks[mock.mock] = details
+            },
+            chooseFile: { self.picked },
+            fileSize: { _ in 84000 }
         )
     }
 }
@@ -202,6 +232,52 @@ struct EndpointsModelTests {
         #expect(ResponseEditor.delays(with: 750) == [0, 500, 750, 2000, 10000])
     }
 
+    @Test func theModeStartsFromTheShownResponse() async {
+        let model = await loaded()
+
+        await model.set(mode: .sequence)
+        #expect(model.endpoint?.mode == .sequence(steps: [SequenceStep(answer: "empty", times: 1)], restarts: false))
+        #expect(model.tag(of: "empty") == "Step 1")
+        await model.set(steps: [SequenceStep(answer: "empty", times: 3)], restarts: true)
+        await model.restartSequence()
+
+        await model.set(mode: .random)
+        #expect(model.tag(of: "empty") == "100%")
+        await model.set(shares: [])
+        #expect(model.tag(of: "empty") == nil)
+
+        await model.set(mode: .fixed)
+        #expect(project.written == [
+            "sequence get-orders", "sequence get-orders", "restart get-orders",
+            "random get-orders", "random get-orders", "answer get-orders",
+        ])
+    }
+
+    @Test func aFileIsAskedForAndNothingChangesWithoutOne() async {
+        let model = await loaded()
+
+        await model.set(content: .file)
+        #expect(project.written.isEmpty)
+
+        project.picked = .file(source: "/tmp/receipt.pdf", contentType: "application/pdf")
+        await model.set(content: .file)
+        #expect(model.draft?.file == "files/receipt.pdf")
+        #expect(model.about(file: "files/receipt.pdf") == "84 KB, application/json")
+        #expect(model.draft.map(ContentKind.init) == .file)
+        await model.set(content: .timeout)
+        #expect(model.draft.map(ContentKind.init) == .timeout)
+        #expect(Capture.contentType(of: URL(filePath: "/tmp/receipt.pdf")) == "application/pdf")
+        #expect(Capture.contentType(of: URL(filePath: "/tmp/receipt.unknownkind")) == "application/octet-stream")
+    }
+
+    @Test func sharesOverAHundredAreNotWritten() {
+        let percents = ["one": 80, "two": 30, "three": 0]
+        #expect(RandomEditor.total(percents) == 110)
+        #expect(RandomEditor.shares(of: ["one": 80, "three": 0], in: ["one", "two", "three"]) == [
+            Share(answer: "one", percent: 80),
+        ])
+    }
+
     private func texts(in view: NSView) -> [String] {
         let own = (view as? NSTextView)?.string ?? (view as? NSTextField)?.stringValue
         return [own].compactMap(\.self) + view.subviews.flatMap { texts(in: $0) }
@@ -238,5 +314,41 @@ struct EndpointsModelTests {
             }
             #expect(texts(in: content).contains(#"{"total": 0}"#))
         }
+    }
+
+    @Test func eachModeAndContentHasItsEditor() async throws {
+        let steps = RespondMode.sequence(steps: [SequenceStep(answer: "empty", times: 2)], restarts: false)
+        let shares = RespondMode.random(shares: [
+            Share(answer: "empty", percent: 40),
+            Share(answer: "real", percent: 5),
+        ])
+        var file = FakeEndpoints.details("empty", "Empty list", body: "")
+        file.body = nil
+        file.file = "files/receipt.pdf"
+        var dropped = file
+        dropped.failure = .noConnection
+        var silent = file
+        silent.failure = .timeout
+
+        for (mode, mock) in [(steps, file), (shares, dropped), (.fixed, silent)] {
+            project.endpoints[0].mode = mode
+            project.mocks["empty"] = mock
+            let model = await loaded()
+            let view = EndpointsView(model: model, hasProject: true, reload: "", openProjects: {})
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 1000, height: 600),
+                styleMask: .titled,
+                backing: .buffered,
+                defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: view)
+            window.orderFront(nil)
+            defer { window.orderOut(nil) }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(model.draft != nil)
+        }
+        // Drawing the screen writes nothing.
+        #expect(project.written.isEmpty)
     }
 }

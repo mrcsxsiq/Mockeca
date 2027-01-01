@@ -3,10 +3,11 @@
 use std::{fs, path::PathBuf};
 
 use mockeca_core::{
+    edit::Content,
     next::{Answer, Unusable},
     project::{
-        Chance, Choice, Endpoint, Match, Project, Respond, RuleSet, Scenario, Step, Stops,
-        Unmatched,
+        self, Chance, Choice, Endpoint, Failure, Match, MockBody, Project, Respond, RuleSet,
+        Scenario, SequenceEnd, Step, Stops, Unmatched,
     },
 };
 
@@ -163,4 +164,104 @@ fn what_is_gone_is_not_changed() {
     assert_eq!(project.new_mock("nothing", "One"), Err(Unusable::Gone));
     // Two of one name are told apart.
     assert_eq!(project.new_mock("get-orders", "One").unwrap(), "one-2");
+}
+
+#[test]
+fn a_sequence_and_a_random_answer_are_set_and_checked() {
+    let folder = Folder::new("modes");
+    let mut project = project();
+    *project
+        .endpoints
+        .get_mut("get-orders")
+        .unwrap()
+        .respond
+        .delay_ms_mut() = 500;
+
+    let steps = vec![Step {
+        answer: "one".to_owned(),
+        times: 2,
+    }];
+    project
+        .set_sequence("get-orders", steps.clone(), SequenceEnd::Restart)
+        .unwrap();
+    let respond = &project.endpoints["get-orders"].respond;
+    assert_eq!(
+        *respond,
+        Respond::Sequence {
+            steps,
+            end: SequenceEnd::Restart,
+            delay_ms: 500
+        }
+    );
+    project.save(&folder.0).unwrap();
+
+    let choices = vec![
+        Chance {
+            answer: "one".to_owned(),
+            percent: 80,
+        },
+        Chance {
+            answer: "two".to_owned(),
+            percent: 30,
+        },
+    ];
+    project.set_random("get-orders", choices).unwrap();
+    // More than a hundred cannot be saved.
+    assert!(project.save(&folder.0).is_err());
+}
+
+#[test]
+fn a_response_changes_what_it_is_made_of() {
+    let folder = Folder::new("content");
+    let mut project = project();
+    project.save(&folder.0).unwrap();
+    let outside = folder.0.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("receipt.pdf"), "first").unwrap();
+
+    let file = project::add_file(&folder.0, &outside.join("receipt.pdf")).unwrap();
+    assert_eq!(file, "files/receipt.pdf");
+    // The same again is the same file, and another of its name is kept beside it.
+    assert_eq!(
+        project::add_file(&folder.0, &outside.join("receipt.pdf")).unwrap(),
+        file
+    );
+    fs::write(outside.join("receipt.pdf"), "second").unwrap();
+    assert_eq!(
+        project::add_file(&folder.0, &outside.join("receipt.pdf")).unwrap(),
+        "files/receipt-2.pdf"
+    );
+    assert!(project::add_file(&folder.0, &outside.join("missing")).is_err());
+
+    let content = Content::File {
+        file: file.clone(),
+        content_type: "application/pdf".to_owned(),
+    };
+    project.set_content("get-orders", "one", content).unwrap();
+    let mock = project.endpoints["get-orders"].mock("one").unwrap();
+    assert_eq!(mock.body, Some(MockBody::File { file }));
+    assert_eq!(
+        mock.headers,
+        [("content-type".to_owned(), "application/pdf".to_owned())]
+    );
+    project.save(&folder.0).unwrap();
+
+    let dropped = Content::Failure(Failure::Timeout);
+    project.set_content("get-orders", "one", dropped).unwrap();
+    let mock = project.endpoints["get-orders"].mock("one").unwrap();
+    assert_eq!((mock.status, &mock.body), (None, &None));
+    assert_eq!(mock.failure, Some(Failure::Timeout));
+
+    project
+        .set_content("get-orders", "one", Content::Json)
+        .unwrap();
+    let mock = project.endpoints["get-orders"].mock("one").unwrap();
+    assert_eq!((mock.status, mock.failure), (Some(200), None));
+    assert_eq!(
+        mock.body,
+        Some(MockBody::Text {
+            text: "{}".to_owned()
+        })
+    );
+    project.save(&folder.0).unwrap();
 }

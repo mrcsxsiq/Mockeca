@@ -11,7 +11,7 @@ struct MockDraft: Equatable {
     var body: String
     var once: Bool
     let file: String?
-    let failure: Bool
+    let failure: FailureKind?
 
     init(_ mock: MockDetails) {
         id = mock.id

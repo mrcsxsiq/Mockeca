@@ -195,6 +195,39 @@ pub fn set_unmatched(folder: &Path, unmatched: Unmatched) -> Result<(), ProjectE
     write(folder, SETTINGS, &settings)
 }
 
+/// Copies `source` into the `files` folder of the project, and returns its path there. A file
+/// of the same name and content is used again; one that differs keeps its name.
+pub fn add_file(folder: &Path, source: &Path) -> Result<String, ProjectError> {
+    let failed = |error: io::Error| ProjectError::new(FILES, error);
+    let content = fs::read(source).map_err(failed)?;
+    let name = source.file_name().and_then(|name| name.to_str());
+    let name = name.ok_or_else(|| ProjectError::new(FILES, "the file has no name"))?;
+    let (stem, extension) = match name.rsplit_once('.') {
+        Some((stem, extension)) if !stem.is_empty() => (stem, format!(".{extension}")),
+        _ => (name, String::new()),
+    };
+    fs::create_dir_all(folder.join(FILES)).map_err(failed)?;
+
+    let mut taken = name.to_owned();
+    let mut number = 2;
+    loop {
+        let target = folder.join(FILES).join(&taken);
+        match fs::read(&target) {
+            Ok(kept) if kept == content => break,
+            Ok(_) => {
+                taken = format!("{stem}-{number}{extension}");
+                number += 1;
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                fs::write(&target, &content).map_err(failed)?;
+                break;
+            }
+            Err(error) => return Err(failed(error)),
+        }
+    }
+    Ok(format!("{FILES}/{taken}"))
+}
+
 /// Removes the file of an endpoint.
 pub fn delete_endpoint(folder: &Path, id: &str) -> Result<(), ProjectError> {
     let file = endpoint_file(id);

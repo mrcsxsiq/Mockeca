@@ -41,7 +41,7 @@ struct MockTab: View {
             .labelsHidden()
             .fixedSize()
             Spacer()
-            if !draft.failure {
+            if draft.failure == nil {
                 Text("Status")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -64,7 +64,7 @@ struct MockTab: View {
 
     @ViewBuilder
     private func content(_ draft: MockDraft) -> some View {
-        if draft.failure {
+        if draft.failure != nil {
             note(Text("The connection is dropped. There is no status or body to edit."))
         } else if headers {
             HeadersEditor(headers: field(\.headers, of: draft))

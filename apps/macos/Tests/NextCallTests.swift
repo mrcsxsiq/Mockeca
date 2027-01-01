@@ -15,7 +15,7 @@ struct NextCallTests {
             headers: [NameValue(name: "content-type", value: "application/json")],
             body: "{}",
             file: nil,
-            failure: false,
+            failure: nil,
             once: false
         )
         var written: [MockDetails] = []

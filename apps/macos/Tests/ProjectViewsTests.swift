@@ -8,7 +8,7 @@ import Testing
 struct ProjectViewsTests {
     private let header = [NameValue(name: "content-type", value: "application/json")]
 
-    private func mocked(body: String?, file: String? = nil, failure: Bool = false) -> ProjectActions {
+    private func mocked(body: String?, file: String? = nil, failure: FailureKind? = nil) -> ProjectActions {
         var actions = ProjectActions.none
         actions.next = { _ in
             NextTime(
@@ -90,7 +90,7 @@ struct ProjectViewsTests {
     }
 
     @Test func aMockWithNoTextStillShows() async throws {
-        for actions in [mocked(body: nil, file: "receipt.pdf"), mocked(body: nil, failure: true), .none] {
+        for actions in [mocked(body: nil, file: "receipt.pdf"), mocked(body: nil, failure: .noConnection), .none] {
             let shown = try await show(inspector(actions)) { _ in false }
 
             #expect(!shown.contains(#"{"total": 2}"#))

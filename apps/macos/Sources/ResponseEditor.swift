@@ -1,5 +1,31 @@
 import SwiftUI
 
+/// What a response is made of, as the picker has it.
+enum ContentKind: CaseIterable, Identifiable {
+    case json, file, noConnection, timeout
+
+    var id: Self {
+        self
+    }
+
+    init(_ draft: MockDraft) {
+        switch draft.failure {
+        case .noConnection: self = .noConnection
+        case .timeout: self = .timeout
+        case nil: self = draft.file == nil ? .json : .file
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .json: "JSON"
+        case .file: "File"
+        case .noConnection: "No connection"
+        case .timeout: "Timeout"
+        }
+    }
+}
+
 /// The right column: the shown response, to edit and to put in use.
 struct ResponseEditor: View {
     let model: EndpointsModel
@@ -11,14 +37,26 @@ struct ResponseEditor: View {
             VStack(spacing: 0) {
                 bar(draft)
                 Divider()
-                Picker("Part of the mock", selection: $headers) {
-                    Text("Body").tag(false)
-                    Text("Headers").tag(true)
+                HStack {
+                    Picker("Part of the mock", selection: $headers) {
+                        Text("Body").tag(false)
+                        Text("Headers").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    Spacer()
+                    Picker("Type of response", selection: Binding(
+                        get: { ContentKind(draft) },
+                        set: { kind in Task { await model.set(content: kind) } }
+                    )) {
+                        ForEach(ContentKind.allCases) { kind in
+                            Text(kind.title).tag(kind)
+                        }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
                 if Self.stillHidden(draft) {
                     Label("This response still has (hidden) values.", systemImage: "exclamationmark.triangle")
@@ -77,7 +115,7 @@ struct ResponseEditor: View {
     /// The status and the delay of the response.
     @ViewBuilder
     private func answer(_ draft: MockDraft) -> some View {
-        if !draft.failure {
+        if draft.failure == nil {
             Text("Status").foregroundStyle(.secondary).fixedSize()
             TextField("Status", text: field(\.status, of: draft))
                 .labelsHidden()
@@ -92,14 +130,18 @@ struct ResponseEditor: View {
         .fixedSize()
     }
 
+    /// Only a fixed answer is one response: the other modes pick among them.
+    @ViewBuilder
     private func use(_ draft: MockDraft) -> some View {
-        let used = model.inUse == draft.id
-        return Button(used ? "Back to the server" : "Use this response") {
-            Task { await model.toggleUse() }
+        if model.endpoint?.mode == .fixed {
+            let used = model.inUse == draft.id
+            Button(used ? "Back to the server" : "Use this response") {
+                Task { await model.toggleUse() }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(used ? .orange : .accentColor)
+            .fixedSize()
         }
-        .buttonStyle(.borderedProminent)
-        .tint(used ? .orange : .accentColor)
-        .fixedSize()
     }
 
     /// The delays of the quick menus, and the one a file may have.
@@ -117,12 +159,14 @@ struct ResponseEditor: View {
 
     @ViewBuilder
     private func content(_ draft: MockDraft) -> some View {
-        if draft.failure {
+        if draft.failure == .noConnection {
             note(Text("The connection is dropped. There is no status or body to edit."))
+        } else if draft.failure == .timeout {
+            note(Text("The app is never answered. There is no status or body to edit."))
         } else if headers {
             HeadersEditor(headers: field(\.headers, of: draft))
         } else if let file = draft.file {
-            note(Text("This mock sends the file \(file)."))
+            sent(file)
         } else {
             JSONEditor(text: field(\.body, of: draft), label: String(localized: "Mock body"), offersValues: true)
                 // What can be undone belongs to one response.
@@ -135,6 +179,37 @@ struct ResponseEditor: View {
             get: { (model.draft ?? draft)[keyPath: path] },
             set: { model.draft?[keyPath: path] = $0 }
         )
+    }
+
+    private func sent(_ file: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 14) {
+                Image(systemName: "doc")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: (file as NSString).lastPathComponent)
+                        .fontWeight(.semibold)
+                        .textSelection(.enabled)
+                    Text(verbatim: model.about(file: file))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Replace…") { Task { await model.set(content: .file) } }
+            }
+            .padding(16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(.quaternary, style: StrokeStyle(lineWidth: 1, dash: [4]))
+            )
+            Text("The file is copied into the project folder. Its type goes in the Content-Type header.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func note(_ text: Text) -> some View {

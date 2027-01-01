@@ -147,7 +147,7 @@ final class PopupModel {
             headers: RequestDraft.values(answer.headers),
             body: answer.body,
             file: nil,
-            failure: false,
+            failure: nil,
             once: false
         )
         response = ResponseDraft(source: .typed, name: nil, response: typed)

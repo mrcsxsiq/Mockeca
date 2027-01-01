@@ -30,7 +30,7 @@ mod popup;
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
 };
-pub use next::{MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
+pub use next::{FailureKind, MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
 pub use popup::{HeldAnswer, RequestChanges, ResponseChanges};
 
 uniffi::setup_scaffolding!();
@@ -849,6 +849,7 @@ async fn forward(mut events: mpsc::UnboundedReceiver<Event>, listener: Arc<dyn T
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::endpoints::{NewContent, RespondMode, SequenceStep, Share};
     use mockeca_core::secrets::InMemory;
 
     #[test]
@@ -1143,6 +1144,58 @@ mod tests {
         assert!(engine.change_endpoint("get-a", request).is_err());
         assert_eq!(engine.endpoints(), listed);
 
+        let step = SequenceStep {
+            answer: mock.mock.clone(),
+            times: 2,
+        };
+        engine
+            .set_sequence("get-a", vec![step.clone()], true)
+            .unwrap();
+        engine.restart_sequence("get-a");
+        assert_eq!(
+            engine.endpoints()[0].mode,
+            RespondMode::Sequence {
+                steps: vec![step],
+                restarts: true
+            }
+        );
+        let share = Share {
+            answer: "real".to_owned(),
+            percent: 40,
+        };
+        engine.set_random("get-a", vec![share.clone()]).unwrap();
+        assert_eq!(
+            engine.endpoints()[0].mode,
+            RespondMode::Random {
+                shares: vec![share]
+            }
+        );
+
+        let source = folder.join("note.txt");
+        std::fs::write(&source, "hello").unwrap();
+        let content = NewContent::File {
+            source: source.to_string_lossy().into_owned(),
+            content_type: "text/plain".to_owned(),
+        };
+        engine.set_content(mock.clone(), content).unwrap();
+        let details = engine.mock(mock.clone()).unwrap();
+        assert_eq!(details.file.as_deref(), Some("files/note.txt"));
+        engine
+            .set_content(mock.clone(), NewContent::Timeout)
+            .unwrap();
+        let details = engine.mock(mock.clone()).unwrap();
+        assert_eq!(details.failure, Some(FailureKind::Timeout));
+        assert_eq!(engine.endpoints()[0].mocks[0].status, None);
+
+        engine.answer_endpoint("get-a", NextAnswer::Real).unwrap();
+        engine
+            .answer_endpoint(
+                "get-a",
+                NextAnswer::Mock {
+                    id: mock.mock.clone(),
+                },
+            )
+            .unwrap();
         engine.remove_mock(mock).unwrap();
         assert_eq!(engine.endpoints()[0].answer, NextAnswer::Unmatched);
         engine.remove_endpoint("get-a").unwrap();

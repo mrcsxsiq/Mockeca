@@ -111,7 +111,7 @@ pub fn server_error_response() -> MockDetails {
             .collect(),
         body,
         file: None,
-        failure: false,
+        failure: None,
         once: false,
     }
 }
