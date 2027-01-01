@@ -35,6 +35,7 @@ jobs:
         run: |
           ruby scripts/pr_rules_test.rb
           ruby scripts/approvals_test.rb
+          ruby scripts/coverage_test.rb
       - name: Install Danger
         run: |
           export GEM_HOME="$RUNNER_TEMP/gems"
