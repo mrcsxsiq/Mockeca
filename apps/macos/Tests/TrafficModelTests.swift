@@ -16,6 +16,38 @@ struct TrafficModelTests {
         )
     }
 
+    private func held(_ id: UInt64) -> TrafficEvent {
+        .held(id: id, atResponse: false, removable: true)
+    }
+
+    @Test func whatTheProjectSimulatesIsNamed() {
+        let traffic = TrafficModel()
+        let mock = AnsweredBy.mock(name: "Two products")
+        let rule = AnsweredBy.rule(name: "Catalog down")
+
+        traffic.apply([request(1), request(2), request(3)])
+        traffic.apply([
+            .answered(id: 1, status: 200, by: mock),
+            .dropped(id: 2, by: rule),
+            .stalled(id: 3, by: mock),
+        ])
+        #expect(traffic.rows.map(\.outcome) == [.mocked(200, mock), .dropped(rule), .stalled(mock)])
+
+        traffic.apply([.gaveUp(id: 3)])
+        #expect(traffic.rows.last?.outcome == .gaveUp)
+    }
+
+    @Test func aRequestCanBeHeldBeforeTheServerAndWithItsAnswer() {
+        let traffic = TrafficModel()
+
+        traffic.apply([request(1), held(1)])
+        traffic.release(1)
+        traffic.apply([.held(id: 1, atResponse: true, removable: false)])
+
+        #expect(traffic.held.map(\.atResponse) == [true])
+        #expect(traffic.held.map(\.removable) == [false])
+    }
+
     @Test func aResponseFillsTheStatusOfItsRequest() {
         let traffic = TrafficModel()
 
@@ -61,21 +93,21 @@ struct TrafficModelTests {
     @Test func aHeldRequestWaitsForTheUser() {
         let traffic = TrafficModel()
 
-        traffic.apply([request(1), .held(id: 1), request(2), .held(id: 2)])
+        traffic.apply([request(1), held(1), request(2), held(2)])
         #expect(traffic.held.map(\.id) == [1, 2])
         #expect(traffic.rows.map(\.outcome) == [.held, .held])
 
         traffic.release(1)
-        traffic.apply([.answered(id: 1, status: 418)])
+        traffic.apply([.answered(id: 1, status: 418, by: .popup)])
 
         #expect(traffic.held.map(\.id) == [2])
-        #expect(traffic.rows.map(\.outcome) == [.mocked(418), .held])
+        #expect(traffic.rows.map(\.outcome) == [.mocked(418, .popup), .held])
     }
 
     @Test func aRequestTheAppGaveUpOnStaysUntilClosed() {
         let traffic = TrafficModel()
 
-        traffic.apply([request(1), .held(id: 1), .gaveUp(id: 1)])
+        traffic.apply([request(1), held(1), .gaveUp(id: 1)])
         #expect(traffic.held.map(\.gaveUp) == [true])
 
         traffic.release(1)

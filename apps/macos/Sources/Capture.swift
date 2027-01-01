@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 /// The engine and what the window shows of it.
@@ -12,6 +12,8 @@ final class Capture {
     /// Names of the devices connected.
     private(set) var devices: [String] = []
     private(set) var connecting = false
+    /// The name of the open project.
+    private(set) var project: String?
     /// Something to tell the user that is not a failure.
     var notice: String?
     var problem: String?
@@ -33,6 +35,7 @@ final class Capture {
         events = Task {
             for await batch in stream {
                 traffic.apply(batch)
+                report(projectProblemsIn: batch)
             }
         }
         let listener = Listener(continuation)
@@ -64,6 +67,31 @@ final class Capture {
             devices = []
             connecting = false
         }
+    }
+
+    /// Asks for a project folder, whose mocks, rules and scenarios then answer.
+    func chooseProject() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.message = String(localized: "Choose a project folder, such as Name.mockeca.")
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        openProject(at: folder)
+    }
+
+    func openProject(at folder: URL) {
+        guard let engine else { return }
+        Task {
+            let opened: Void? = await perform { try engine.openProject(folder: folder.path) }
+            if opened != nil {
+                project = folder.deletingPathExtension().lastPathComponent
+            }
+        }
+    }
+
+    func closeProject() {
+        engine?.closeProject()
+        project = nil
     }
 
     func read(host: String) {
@@ -120,6 +148,12 @@ final class Capture {
         } catch {
             problem = message(of: error)
             return nil
+        }
+    }
+
+    private func report(projectProblemsIn batch: [TrafficEvent]) {
+        for case let .projectProblem(reason) in batch {
+            problem = String(localized: "The project was not read again, so what was read before stays.\n\(reason)")
         }
     }
 

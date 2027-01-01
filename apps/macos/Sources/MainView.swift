@@ -19,7 +19,7 @@ struct MainView: View {
         }
         .frame(minWidth: 720, minHeight: 480)
         .navigationTitle("Traffic")
-        .navigationSubtitle(subtitle)
+        .navigationSubtitle(titled(subtitle))
         .toolbar {
             Button("Clear", systemImage: "trash") { capture.traffic.clear() }
                 .keyboardShortcut("k")
@@ -28,7 +28,8 @@ struct MainView: View {
         }
         .sheet(item: .constant(capture.traffic.held.first)) { held in
             HeldRequestView(capture: capture, held: held, waiting: capture.traffic.held.count - 1)
-                .id(held.id)
+                // A request can be held twice: before the server and with its answer.
+                .id("\(held.id) \(held.atResponse)")
         }
         .alert("Something went wrong", isPresented: shows(\.problem), presenting: capture.problem) { _ in
             Button("OK") {}
@@ -40,6 +41,11 @@ struct MainView: View {
         } message: { notice in
             Text(notice)
         }
+    }
+
+    private func titled(_ state: Text) -> Text {
+        guard let project = capture.project else { return state }
+        return Text("\(state) · \(Text(verbatim: project))")
     }
 
     private var subtitle: Text {

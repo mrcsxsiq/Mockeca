@@ -1,7 +1,20 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@, before it goes to the server" : {
+
+    },
+    "%@, before the app gets the answer" : {
 
     },
     "%@%@" : {
@@ -29,10 +42,16 @@
     "Answered by" : {
 
     },
+    "Choose a project folder, such as Name.mockeca." : {
+
+    },
     "Clear" : {
 
     },
     "Close" : {
+
+    },
+    "Close Project" : {
 
     },
     "Connect a simulator or an emulator, then open your app." : {
@@ -51,6 +70,9 @@
 
     },
     "Disconnect All" : {
+
+    },
+    "Dropped" : {
 
     },
     "Failed" : {
@@ -88,6 +110,12 @@
       "comment" : "Product name.",
       "shouldTranslate" : false
     },
+    "Never answered, on purpose" : {
+
+    },
+    "No mock" : {
+
+    },
     "Not listening" : {
 
     },
@@ -98,6 +126,9 @@
 
     },
     "OK" : {
+
+    },
+    "Open Project…" : {
 
     },
     "Path" : {
@@ -118,6 +149,9 @@
     "Remove this breakpoint" : {
 
     },
+    "Replace the answer" : {
+
+    },
     "Server" : {
 
     },
@@ -136,13 +170,31 @@
     "Stop at %@" : {
 
     },
-    "The app closed the connection while held" : {
+    "The app closed the connection without an answer" : {
 
     },
     "The app gave up" : {
 
     },
-    "The server was not called" : {
+    "The connection was closed with no answer, on purpose" : {
+
+    },
+    "The JSON you typed" : {
+
+    },
+    "The mock %@" : {
+
+    },
+    "The project has no mock for it" : {
+
+    },
+    "The project was not read again, so what was read before stays.\n%@" : {
+
+    },
+    "The rule %@" : {
+
+    },
+    "The scenario %@" : {
 
     },
     "Time" : {

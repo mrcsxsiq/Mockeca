@@ -10,8 +10,12 @@ struct TrafficRow: Identifiable, Equatable {
         /// The app closed the connection while the request was held.
         case gaveUp
         case answered(Int)
-        /// Answered with the JSON the user typed; the server was not called.
-        case mocked(Int)
+        /// Simulated: by a mock, a rule, a scenario or the JSON the user typed.
+        case mocked(Int, AnsweredBy)
+        /// The connection was closed with no answer, on purpose.
+        case dropped(AnsweredBy)
+        /// Kept without an answer, on purpose.
+        case stalled(AnsweredBy)
         case failed(String)
         case notRead
         /// The user asked to read the host; it applies to its next connection.
@@ -45,6 +49,10 @@ struct HeldRequest: Identifiable, Equatable {
     let host: String
     let path: String
     let since: Date
+    /// With the answer ready, and not before the server.
+    var atResponse = false
+    /// By a breakpoint set in the app, and not one of the project.
+    var removable = true
     var gaveUp = false
 }
 
@@ -72,12 +80,12 @@ final class TrafficModel {
             case let .request(id, method, _, host, _, target, time):
                 waiting[id] = append(time, method, host, target, .waiting)
                 pending[id] = HeldRequest(id: id, method: method, host: host, path: target, since: time)
-            case let .held(id):
-                hold(id, now: now)
+            case let .held(id, atResponse, removable):
+                hold(id, atResponse: atResponse, removable: removable, now: now)
             case let .gaveUp(id):
                 giveUp(id)
-            case let .answered(id, status):
-                finish(id, .mocked(Int(status)))
+            case .answered, .dropped, .stalled:
+                simulate(event)
             case let .response(id, status):
                 finish(id, .answered(Int(status)))
             case let .failed(id, reason):
@@ -86,8 +94,8 @@ final class TrafficModel {
                 if !listed, unread[host] == nil {
                     unread[host] = append(now, "", host, "", .notRead)
                 }
-            case .blocked:
-                // Nothing in the app blocks a host yet.
+            case .blocked, .projectProblem:
+                // Nothing in the app blocks a host yet, and the problem is not a row.
                 break
             }
         }
@@ -121,11 +129,33 @@ final class TrafficModel {
         unread = [:]
     }
 
-    private func hold(_ id: UInt64, now: Date) {
+    /// What the project, or the user, did in place of the server.
+    private func simulate(_ event: TrafficEvent) {
+        switch event {
+        case let .answered(id, status, author):
+            finish(id, .mocked(Int(status), author))
+        case let .dropped(id, author):
+            finish(id, .dropped(author))
+        case let .stalled(id, author):
+            update(waiting[id], to: .stalled(author))
+        default:
+            break
+        }
+    }
+
+    private func hold(_ id: UInt64, atResponse: Bool, removable: Bool, now: Date) {
         update(waiting[id], to: .held)
         guard let request = pending[id] else { return }
         held.append(
-            HeldRequest(id: id, method: request.method, host: request.host, path: request.path, since: now)
+            HeldRequest(
+                id: id,
+                method: request.method,
+                host: request.host,
+                path: request.path,
+                since: now,
+                atResponse: atResponse,
+                removable: removable
+            )
         )
     }
 

@@ -8,6 +8,16 @@ struct MockecaApp: App {
             MainView(capture: delegate.capture)
         }
         .defaultSize(width: 1440, height: 800)
+        .commands {
+            // Until the project screens exist, this is how mocks are tried from the window.
+            CommandGroup(after: .newItem) {
+                Button("Open Project…") { delegate.capture.chooseProject() }
+                    .keyboardShortcut("o")
+                    .disabled(delegate.capture.listeningPort == nil)
+                Button("Close Project") { delegate.capture.closeProject() }
+                    .disabled(delegate.capture.project == nil)
+            }
+        }
     }
 }
 
