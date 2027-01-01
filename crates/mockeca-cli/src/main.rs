@@ -1,5 +1,7 @@
 mod command;
 #[cfg(target_os = "macos")]
+mod emulators;
+#[cfg(target_os = "macos")]
 mod output;
 #[cfg(target_os = "macos")]
 mod run;
@@ -9,7 +11,7 @@ use std::process::ExitCode;
 use command::Command;
 
 const USAGE: &str = "Usage:
-  mockeca run [--port PORT] [--read HOST]...
+  mockeca run [--port PORT] [--read HOST]... [--emulator]
   mockeca certificate
   mockeca --version | --help";
 
@@ -49,7 +51,11 @@ fn main() -> ExitCode {
 #[cfg(target_os = "macos")]
 fn execute(command: Command) -> Result<(), Box<dyn std::error::Error>> {
     match command {
-        Command::Run { port, read } => run::run(port, &read),
+        Command::Run {
+            port,
+            read,
+            emulator,
+        } => run::run(port, &read, emulator),
         Command::Certificate => run::certificate(),
         Command::Version | Command::Help => unreachable!("handled before"),
     }
@@ -59,9 +65,15 @@ fn execute(command: Command) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(not(target_os = "macos"))]
 fn execute(command: Command) -> Result<(), Box<dyn std::error::Error>> {
     match command {
-        Command::Run { port, read } => {
-            Err(format!("running needs macOS (port {port}, {} hosts)", read.len()).into())
-        }
+        Command::Run {
+            port,
+            read,
+            emulator,
+        } => Err(format!(
+            "running needs macOS (port {port}, {} hosts, emulator {emulator})",
+            read.len()
+        )
+        .into()),
         _ => Err("this needs macOS".into()),
     }
 }

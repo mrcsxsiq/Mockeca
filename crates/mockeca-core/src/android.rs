@@ -1,0 +1,224 @@
+//! Android emulators (SPEC section 13). It is the emulator that is pointed at the proxy, never
+//! the Mac, and it is always given back the setting it had.
+
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+/// The address of the Mac, seen from an emulator.
+const MAC: &str = "10.0.2.2";
+/// The value of `http_proxy` that means no proxy.
+const NO_PROXY: &str = ":0";
+/// Where the certificate is left for the user to install.
+const CERTIFICATE: &str = "/sdcard/Download/mockeca-ca.crt";
+
+#[derive(Debug, thiserror::Error)]
+pub enum AndroidError {
+    #[error("could not run adb: {0}")]
+    Run(#[from] std::io::Error),
+    #[error("adb failed: {0}")]
+    Failed(String),
+}
+
+/// Runs an `adb` command and returns what it printed.
+pub trait RunAdb {
+    fn run(&self, args: &[&str]) -> Result<String, AndroidError>;
+}
+
+/// The `adb` of the Android SDK.
+pub struct Adb {
+    path: PathBuf,
+}
+
+impl Adb {
+    /// Looks where `ANDROID_HOME` or `ANDROID_SDK_ROOT` point, then in the folder where the SDK
+    /// is installed on a Mac by default, then in `PATH`.
+    pub fn find() -> Option<Self> {
+        let variable = |name| std::env::var_os(name).map(PathBuf::from);
+        let sdks = [
+            variable("ANDROID_HOME"),
+            variable("ANDROID_SDK_ROOT"),
+            variable("HOME").map(|home| home.join("Library/Android/sdk")),
+        ];
+        let paths = std::env::var_os("PATH").unwrap_or_default();
+
+        sdks.into_iter()
+            .flatten()
+            .map(|sdk| sdk.join("platform-tools/adb"))
+            .chain(std::env::split_paths(&paths).map(|folder| folder.join("adb")))
+            .find(|path| path.is_file())
+            .map(|path| Self { path })
+    }
+}
+
+impl RunAdb for Adb {
+    fn run(&self, args: &[&str]) -> Result<String, AndroidError> {
+        let output = Command::new(&self.path).args(args).output()?;
+        if !output.status.success() {
+            let message = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+            return Err(AndroidError::Failed(message));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+}
+
+/// The emulators that are running and ready. Physical devices are left out.
+pub fn running_emulators(adb: &impl RunAdb) -> Result<Vec<String>, AndroidError> {
+    Ok(adb
+        .run(&["devices"])?
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .filter(|(serial, state)| serial.starts_with("emulator-") && state.trim() == "device")
+        .map(|(serial, _)| serial.to_owned())
+        .collect())
+}
+
+/// Leaves the certificate in the Downloads folder of the emulator.
+pub fn send_certificate(
+    adb: &impl RunAdb,
+    serial: &str,
+    certificate: &Path,
+) -> Result<(), AndroidError> {
+    let certificate = certificate.to_string_lossy();
+    adb.run(&["-s", serial, "push", &certificate, CERTIFICATE])?;
+    Ok(())
+}
+
+/// An emulator whose traffic goes through the proxy, and the setting it had before.
+#[derive(Debug)]
+pub struct Connection {
+    serial: String,
+    previous: String,
+}
+
+impl Connection {
+    /// Points the emulator at the proxy that listens on `port` of this Mac.
+    pub fn open(adb: &impl RunAdb, serial: &str, port: u16) -> Result<Self, AndroidError> {
+        let ours = format!("{MAC}:{port}");
+        let found = adb.run(&[
+            "-s",
+            serial,
+            "shell",
+            "settings",
+            "get",
+            "global",
+            "http_proxy",
+        ])?;
+        let found = found.trim();
+        // Ours already there was left by a run that did not end well. The value goes back through
+        // the shell of the device, so anything that does not look like an address is dropped.
+        let keep = found != ours
+            && found != "null"
+            && !found.is_empty()
+            && found
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c));
+        let previous = if keep { found } else { NO_PROXY }.to_owned();
+
+        set_proxy(adb, serial, &ours)?;
+        Ok(Self {
+            serial: serial.to_owned(),
+            previous,
+        })
+    }
+
+    pub fn serial(&self) -> &str {
+        &self.serial
+    }
+
+    /// Gives the emulator back the setting it had.
+    pub fn close(&self, adb: &impl RunAdb) -> Result<(), AndroidError> {
+        set_proxy(adb, &self.serial, &self.previous)
+    }
+}
+
+fn set_proxy(adb: &impl RunAdb, serial: &str, value: &str) -> Result<(), AndroidError> {
+    adb.run(&[
+        "-s",
+        serial,
+        "shell",
+        "settings",
+        "put",
+        "global",
+        "http_proxy",
+        value,
+    ])?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use super::*;
+
+    /// Answers every command with `answer` and remembers them.
+    struct Fake {
+        answer: &'static str,
+        commands: RefCell<Vec<String>>,
+    }
+
+    impl Fake {
+        fn answering(answer: &'static str) -> Self {
+            Self {
+                answer,
+                commands: RefCell::default(),
+            }
+        }
+
+        fn last(&self) -> String {
+            self.commands.borrow().last().unwrap().clone()
+        }
+    }
+
+    impl RunAdb for Fake {
+        fn run(&self, args: &[&str]) -> Result<String, AndroidError> {
+            self.commands.borrow_mut().push(args.join(" "));
+            Ok(self.answer.to_owned())
+        }
+    }
+
+    #[test]
+    fn only_emulators_that_are_ready_are_listed() {
+        let adb = Fake::answering(
+            "List of devices attached\nemulator-5554\tdevice\nemulator-5556\toffline\n\
+             R58M123\tdevice\nemulator-5580\tdevice\n\n",
+        );
+
+        assert_eq!(
+            running_emulators(&adb).unwrap(),
+            ["emulator-5554", "emulator-5580"]
+        );
+    }
+
+    #[test]
+    fn the_emulator_is_pointed_at_the_mac_and_given_back() {
+        let adb = Fake::answering("proxy.example:8080\n");
+
+        let connection = Connection::open(&adb, "emulator-5554", 9090).unwrap();
+        assert_eq!(
+            adb.last(),
+            "-s emulator-5554 shell settings put global http_proxy 10.0.2.2:9090"
+        );
+        connection.close(&adb).unwrap();
+        assert_eq!(
+            adb.last(),
+            "-s emulator-5554 shell settings put global http_proxy proxy.example:8080"
+        );
+    }
+
+    #[test]
+    fn an_emulator_is_never_left_pointing_at_a_proxy_that_was_not_there() {
+        for found in ["null\n", "", ":0\n", "10.0.2.2:9090\n", "a;reboot\n"] {
+            let adb = Fake::answering(found);
+
+            Connection::open(&adb, "emulator-5554", 9090)
+                .unwrap()
+                .close(&adb)
+                .unwrap();
+
+            assert!(adb.last().ends_with("http_proxy :0"), "{found:?}");
+        }
+    }
+}

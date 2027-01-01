@@ -5,7 +5,11 @@ pub const DEFAULT_PORT: u16 = 9090;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
-    Run { port: u16, read: Vec<String> },
+    Run {
+        port: u16,
+        read: Vec<String>,
+        emulator: bool,
+    },
     Certificate,
     Version,
     Help,
@@ -25,9 +29,20 @@ pub fn parse(args: &[&str]) -> Option<Command> {
 fn parse_run(mut options: &[&str]) -> Option<Command> {
     let mut port = DEFAULT_PORT;
     let mut read = Vec::new();
+    let mut emulator = false;
     loop {
         match options {
-            [] => return Some(Command::Run { port, read }),
+            [] => {
+                return Some(Command::Run {
+                    port,
+                    read,
+                    emulator,
+                });
+            }
+            ["--emulator", rest @ ..] => {
+                emulator = true;
+                options = rest;
+            }
             ["--port", value, rest @ ..] => {
                 port = value.parse().ok()?;
                 options = rest;
@@ -53,7 +68,8 @@ mod tests {
             command,
             Some(Command::Run {
                 port: DEFAULT_PORT,
-                read: vec![]
+                read: vec![],
+                emulator: false
             })
         );
     }
@@ -68,13 +84,15 @@ mod tests {
             "8000",
             "--read",
             "*.test",
+            "--emulator",
         ]);
 
         assert_eq!(
             command,
             Some(Command::Run {
                 port: 8000,
-                read: vec!["api.example.com".to_owned(), "*.test".to_owned()]
+                read: vec!["api.example.com".to_owned(), "*.test".to_owned()],
+                emulator: true
             })
         );
     }
