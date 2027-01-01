@@ -34,6 +34,8 @@ struct TrafficRow: Identifiable, Equatable {
     var via: UInt16?
     /// The name of the device it came from; none for this Mac.
     var device: String?
+    /// The address of the device of the network that sent it.
+    var from: String?
     /// Milliseconds until the app had the whole answer.
     var duration: UInt64?
     /// Bytes of the body of the answer, as they went.
@@ -106,15 +108,19 @@ final class TrafficModel {
     private var receiving: [UInt64: Int] = [:]
     /// Names of the devices by the port their requests arrive at.
     private var names: [UInt16: String] = [:]
+    /// Names of the devices of the network by their address.
+    private var addresses: [String: String] = [:]
 
     func apply(_ events: [TrafficEvent], now: Date = .now) {
         for event in events {
             switch event {
-            case let .request(id, method, _, host, _, target, via, time):
+            case let .request(id, method, _, host, _, target, via, from, time):
                 var row = TrafficRow(id: 0, time: time, method: method, host: host, path: target, outcome: .waiting)
                 row.request = id
                 row.via = via
-                row.device = names[via]
+                row.from = from
+                // A device of the network that has no name yet is known by its address.
+                row.device = from.map { addresses[$0] ?? $0 } ?? names[via]
                 let place = append(row)
                 waiting[id] = place
                 receiving[id] = place
@@ -133,7 +139,7 @@ final class TrafficModel {
                 finish(id, .failed(reason))
             case let .passedThrough(host, listed):
                 passed(through: host, listed: listed, now: now)
-            case .blocked, .projectProblem, .projectChanged:
+            case .blocked, .projectProblem, .projectChanged, .deviceAsks:
                 // Nothing in the app blocks a host yet, and what happens to the project is not a row.
                 break
             }
@@ -195,6 +201,15 @@ final class TrafficModel {
         names[port] = device
         guard ownPort else { return }
         for index in rows.indices where rows[index].via == port && rows[index].device == nil {
+            rows[index].device = device
+        }
+        devices = Set(rows.compactMap(\.deviceText))
+    }
+
+    /// Names the device of the network at `address`, in the rows it already has too.
+    func name(address: String, _ device: String) {
+        addresses[address] = device
+        for index in rows.indices where rows[index].from == address {
             rows[index].device = device
         }
         devices = Set(rows.compactMap(\.deviceText))

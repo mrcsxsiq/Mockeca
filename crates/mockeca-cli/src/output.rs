@@ -22,6 +22,7 @@ impl Lines {
                 port,
                 target,
                 via: _,
+                from: _,
                 at: _,
             } => {
                 let port = port.map_or_else(String::new, |port| format!(":{port}"));
@@ -54,9 +55,12 @@ impl Lines {
                 .map(|request| format!("{request} left without an answer")),
             // The command line sets no breakpoint, the steps are for the log screen, and the
             // line of an answer does not wait for its end.
-            Event::Held { .. } | Event::GaveUp { .. } | Event::Log { .. } | Event::Done { .. } => {
-                None
-            }
+            // The command line is never open to the network, so no device asks it.
+            Event::Held { .. }
+            | Event::GaveUp { .. }
+            | Event::Log { .. }
+            | Event::Done { .. }
+            | Event::DeviceAsks { .. } => None,
         }
     }
 }
@@ -78,6 +82,7 @@ mod tests {
             port: Some(8443),
             target: "/users?access_token=secret".to_owned(),
             via: 9090,
+            from: None,
             at: SystemTime::now(),
         };
 

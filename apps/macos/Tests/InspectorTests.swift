@@ -16,6 +16,7 @@ struct InspectorTests {
                 port: nil,
                 target: "/v1/orders",
                 via: 9090,
+                from: nil,
                 at: Date(timeIntervalSinceReferenceDate: 0)
             ),
             .passedThrough(host: "cdn.example.com", listed: false),

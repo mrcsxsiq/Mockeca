@@ -27,6 +27,7 @@ struct PopupQueueTests {
                     port: nil,
                     target: "/v1/\(id)",
                     via: 9090,
+                    from: nil,
                     at: .now
                 ),
                 .held(id: id, atResponse: false, removable: true),

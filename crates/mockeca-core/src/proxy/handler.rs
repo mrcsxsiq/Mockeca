@@ -16,14 +16,17 @@ use hudsucker::{
         body::{Body as _, Bytes, Frame},
         header::{
             CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue,
-            TRANSFER_ENCODING,
+            TRANSFER_ENCODING, USER_AGENT,
         },
     },
     hyper_util::client::legacy::{self, connect::HttpInfo},
 };
 
 use super::{
-    By, Changes, Decision, Event, Origin, Shared, Side, Step, connector::Link, measured::Measured,
+    By, Changes, Decision, Event, Origin, Shared, Side, Step,
+    connector::Link,
+    gate::{Asked, gate},
+    measured::Measured,
 };
 use crate::{
     capture::{Answer, Kept, Message, Record},
@@ -107,7 +110,15 @@ impl Handler {
             started,
         );
         shared.captures().insert(id, record);
-        shared.send(request_event(id, &method, &uri, host.clone(), self.via));
+        let from = shared.is_device(device).then(|| device.to_canonical());
+        shared.send(request_event(
+            id,
+            &method,
+            &uri,
+            host.clone(),
+            self.via,
+            from,
+        ));
         shared.log(id, Step::Host);
         let req = self.copied(id, req);
 
@@ -834,8 +845,22 @@ impl Handler {
 impl HttpHandler for Handler {
     async fn handle_request(&mut self, ctx: &HttpContext, req: Request<Body>) -> RequestOrResponse {
         self.current = None;
+        // Before anything else, and with the capture paused too: a proxy open to the network
+        // must not carry the requests of whoever finds it.
+        let asked = Asked {
+            from: ctx.client_addr.ip(),
+            method: req.method().clone(),
+            uri: req.uri().clone(),
+            agent: req
+                .headers()
+                .get(USER_AGENT)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned),
+        };
+        if let Some(response) = gate(&self.shared, asked).await {
+            return response.into();
+        }
         let Some(host) = req.uri().host().map(str::to_owned) else {
-            // Someone opened the address of the proxy as if it were a site.
             return plain(StatusCode::BAD_REQUEST, "This is the Mockeca proxy.\n").into();
         };
         if self.shared.paused() {
@@ -968,7 +993,14 @@ async fn buffered(req: Request<Body>) -> Result<(Request<Body>, String), String>
     ))
 }
 
-fn request_event(id: u64, method: &Method, uri: &Uri, host: String, via: u16) -> Event {
+fn request_event(
+    id: u64,
+    method: &Method,
+    uri: &Uri,
+    host: String,
+    via: u16,
+    from: Option<IpAddr>,
+) -> Event {
     Event::Request {
         id,
         method: method.to_string(),
@@ -979,6 +1011,7 @@ fn request_event(id: u64, method: &Method, uri: &Uri, host: String, via: u16) ->
             .path_and_query()
             .map_or_else(|| "/".to_owned(), ToString::to_string),
         via,
+        from,
         at: SystemTime::now(),
     }
 }

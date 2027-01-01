@@ -46,6 +46,7 @@ struct TrafficTableTests {
                 port: nil,
                 target: "/v1/orders/\(id)",
                 via: 9090,
+                from: nil,
                 at: .now
             )
         })
@@ -96,7 +97,17 @@ struct TrafficTableTests {
 
         model.apply([
             .response(id: 1, status: 204),
-            .request(id: 3, method: "PUT", scheme: "https", host: "h", port: nil, target: "/new", via: 9090, at: .now),
+            .request(
+                id: 3,
+                method: "PUT",
+                scheme: "https",
+                host: "h",
+                port: nil,
+                target: "/new",
+                via: 9090,
+                from: nil,
+                at: .now
+            ),
         ])
         controller.show(model.rows.reversed(), breakpoints: [])
 

@@ -172,6 +172,8 @@ This tool decrypts traffic, so these are requirements, not extras.
 - A value the user types by hand into a mock is saved as typed. The editor warns when a mock still contains `(hidden)`.
 - Only hosts that the user chose to read are decrypted. `*.apple.com` and `*.googleapis.com` are listed as pass through by default.
 - Only approved devices may use the proxy (on by default). Requests from the Mac itself are always allowed.
+- The proxy listens on the Mac only. It also listens on the address of the Mac on the local network while the "Connect device" sheet is open, or while a device of that network is allowed, and only on a private address. **(proposal)**
+- A new device is refused until the user allows it, with the capture paused too; only the certificate page `/cert`, which serves the public certificate and never the key, answers it. An approval is for the address of the device on one router. A device cannot reach through the proxy what listens on the Mac itself. **(proposal)**
 - Unsaved traffic is deleted on quit by default. Limit of 10,000 requests in memory; the option also offers 1,000 and 50,000.
 - Crash reports are off by default and never contain requests, responses or host names.
 
