@@ -27,11 +27,9 @@ struct NextCallTests {
                     self.next.endpoint = "get-orders"
                 },
                 setDelay: { _, milliseconds in self.next.delayMs = milliseconds },
-                mockResponse: { _, _, _, choose in
+                mockResponse: { _, _, _ in
                     self.next.endpoint = "get-orders"
-                    if choose {
-                        self.next.answer = .mock(id: "copy")
-                    }
+                    self.next.answer = .mock(id: "copy")
                     return MockRef(endpoint: "get-orders", mock: "copy")
                 },
                 change: { _, mock in
@@ -68,7 +66,7 @@ struct NextCallTests {
         #expect(call.answer == .unmatched)
         #expect(call.draft == nil)
 
-        #expect(await call.mockResponse(named: "Copy", ofServer: false, choose: true))
+        #expect(await call.mockResponse(named: "Copy", ofServer: false))
 
         #expect(call.chosenMock == "copy")
         #expect(call.draft?.body == "{}")

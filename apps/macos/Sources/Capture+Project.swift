@@ -19,11 +19,11 @@ extension Capture {
             setDelay: { row, milliseconds in
                 await self.write(for: row) { try $0.setDelay(id: $1, delayMs: milliseconds) }
             },
-            mockResponse: { row, name, ofServer, choose in
+            mockResponse: { row, name, ofServer in
                 let made = await self.write(for: row) {
-                    try $0.mockResponse(id: $1, name: name, ofServer: ofServer, choose: choose)
+                    try $0.mockResponse(id: $1, name: name, ofServer: ofServer)
                 }
-                if choose, made != nil, self.scenario != nil {
+                if made != nil, self.scenario != nil {
                     self.choose(scenario: nil)
                 }
                 return made

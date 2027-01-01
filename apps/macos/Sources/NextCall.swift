@@ -102,10 +102,10 @@ final class NextCall {
     }
 
     /// `false` when no mock was made.
-    func mockResponse(named name: String, ofServer: Bool, choose: Bool) async -> Bool {
+    func mockResponse(named name: String, ofServer: Bool) async -> Bool {
         guard let row else { return false }
         await save()
-        let made = await actions.mockResponse(row, name, ofServer, choose)
+        let made = await actions.mockResponse(row, name, ofServer)
         await load(row)
         return made != nil
     }

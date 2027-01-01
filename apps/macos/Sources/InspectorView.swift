@@ -26,7 +26,7 @@ enum InspectorTab {
     case request, response, timing, curl, mock
 }
 
-/// Saving the response and choosing what comes next.
+/// Mocking the response and choosing what comes next.
 private extension InspectorView {
     /// What the app received of this request, once it has all of it.
     var response: AnswerDetails? {
@@ -51,18 +51,9 @@ private extension InspectorView {
         guard response != nil else { return nil }
         return {
             Task {
-                if await call.mockResponse(named: copyName, ofServer: showsServer, choose: true) {
+                if await call.mockResponse(named: copyName, ofServer: showsServer) {
                     tab = .mock
                 }
-            }
-        }
-    }
-
-    func saveResponse() {
-        let saved = row.id
-        Task {
-            if await call.mockResponse(named: copyName, ofServer: showsServer, choose: false) {
-                savedRow = saved
             }
         }
     }
@@ -96,8 +87,6 @@ struct InspectorView: View {
 
     @State var tab = InspectorTab.response
     @State private var call = NextCall()
-    /// The row whose response was saved to the project.
-    @State private var savedRow: TrafficRow.ID?
     @State private var requestPart = Part.body
     @State private var responsePart = Part.body
     /// Shows what the server sent, and not what the app received.
@@ -182,15 +171,13 @@ struct InspectorView: View {
                 .buttonStyle(.borderless)
                 .help("Hide details")
             }
+            // These come with what they lead to: repeating, recordings and rules.
             HStack {
-                // Repeat and rules come with the screens they lead to.
                 Button("Repeat") {}
-                    .disabled(true)
-                Button(savedRow == row.id ? "Saved to project" : "Save to project") { saveResponse() }
-                    .disabled(savedRow == row.id || response == nil)
+                Button("Save to project") {}
                 Button("Create rule") {}
-                    .disabled(true)
             }
+            .disabled(true)
         }
         .padding(12)
     }

@@ -528,19 +528,16 @@ impl Engine {
     }
 
     /// Copies the response of the exchange `id` into a mock of the project, with its secrets
-    /// hidden. `choose` also makes it the answer of the next calls.
+    /// hidden, and makes it the answer of the next calls.
     pub fn mock_response(
         &self,
         id: u64,
         name: &str,
         of_server: bool,
-        choose: bool,
     ) -> Result<MockRef, EngineError> {
         self.change_for(id, |record, project| {
             let (endpoint, mock) = project.mock_of(record, name, of_server)?;
-            if choose {
-                project.choose(record, &Answer::Mock(mock.clone()))?;
-            }
+            project.choose(record, &Answer::Mock(mock.clone()))?;
             Ok(MockRef { endpoint, mock })
         })
     }
@@ -821,7 +818,7 @@ mod tests {
         let next = engine.next_time(1, None).unwrap();
         assert_eq!(next.answer, NextAnswer::Unmatched);
 
-        let made = engine.mock_response(1, "Copy", false, true).unwrap();
+        let made = engine.mock_response(1, "Copy", false).unwrap();
         let mut mock = engine.mock(made.clone()).unwrap();
         assert_eq!((mock.status, mock.once), (503, false));
 
