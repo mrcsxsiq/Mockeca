@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MainToolbar: ToolbarContent {
     let capture: Capture
+    let view: TrafficViewState
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
@@ -15,14 +16,41 @@ struct MainToolbar: ToolbarContent {
             Button("Clear", systemImage: "trash") { capture.traffic.clear() }
                 .disabled(capture.traffic.rows.isEmpty)
             BreakpointsButton(capture: capture)
+            ColumnsButton(state: view)
             ConnectMenu(capture: capture)
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            DevicePicker(capture: capture, view: view)
             ScenarioPicker(capture: capture)
             Toggle("Mocks active", isOn: Binding(get: { capture.mocksActive }, set: { capture.setMocksActive($0) }))
                 .toggleStyle(.checkbox)
                 .help("With the mocks off, everything goes to the server")
         }
+    }
+}
+
+/// Shows the requests of one device, or of all.
+struct DevicePicker: View {
+    let capture: Capture
+    let view: TrafficViewState
+
+    var body: some View {
+        Picker("Device", selection: Binding(get: { view.device }, set: { view.device = $0 })) {
+            Text("All devices").tag(String?.none)
+            ForEach(names, id: \.self) { name in
+                Text(verbatim: name).tag(String?.some(name))
+            }
+        }
+        .help("Show the requests of one device")
+    }
+
+    /// Those with requests in the table, and the chosen one even once its requests are gone.
+    private var names: [String] {
+        var names = capture.traffic.devices
+        if let chosen = view.device {
+            names.insert(chosen)
+        }
+        return names.sorted()
     }
 }
 

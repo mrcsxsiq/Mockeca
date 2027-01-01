@@ -6,6 +6,7 @@
 
 mod certificates;
 mod handler;
+mod measured;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -19,9 +20,10 @@ use std::{
 };
 
 use hudsucker::{
-    Proxy, hyper::Method, rustls::ClientConfig, rustls::crypto::aws_lc_rs,
-    tokio_tungstenite::Connector,
+    Proxy, hyper::Method, hyper_util::client::legacy::connect::HttpConnector, rustls::ClientConfig,
+    rustls::crypto::aws_lc_rs, tokio_tungstenite::Connector,
 };
+use hyper_rustls::HttpsConnector;
 use rustls_pki_types::CertificateDer;
 use rustls_platform_verifier::Verifier;
 use tokio::{
@@ -152,7 +154,19 @@ pub enum Event {
         port: Option<u16>,
         /// Path and query.
         target: String,
+        /// The port of this Mac it arrived at: that of [`RunningProxy::address`], or one of
+        /// [`RunningProxy::listen`].
+        via: u16,
         at: SystemTime,
+    },
+    /// The app has the whole answer of a request.
+    Done {
+        id: u64,
+        /// Since the request arrived, with any delay and any time it was held.
+        duration: Duration,
+        /// Bytes of the body, as they went: compressed when the answer was.
+        size: u64,
+        content_type: Option<String>,
     },
     Response {
         id: u64,
@@ -218,6 +232,19 @@ pub enum ProxyError {
 pub struct RunningProxy {
     address: SocketAddr,
     shared: Arc<Shared>,
+    server: Server,
+    listening: Vec<Listening>,
+}
+
+/// What a port of the proxy is made of, to open another.
+struct Server {
+    certificates: Certificates,
+    connector: HttpsConnector<HttpConnector>,
+    upstream: Arc<ClientConfig>,
+}
+
+/// One port, and what stops it.
+struct Listening {
     stop: oneshot::Sender<()>,
     task: JoinHandle<Result<(), hudsucker::Error>>,
 }
@@ -348,14 +375,28 @@ impl RunningProxy {
         delivered
     }
 
+    /// Listens on one more port of this Mac, so that what arrives there can be told apart
+    /// from the rest, and returns it. The events of its requests carry that port.
+    pub async fn listen(&mut self) -> Result<u16, ProxyError> {
+        let listener = TcpListener::bind((self.address.ip(), 0)).await?;
+        let port = listener.local_addr()?.port();
+        let listening = serve(&self.server, listener, self.shared.clone())?;
+        self.listening.push(listening);
+        Ok(port)
+    }
+
     /// Stops taking connections. Those still open after a moment are dropped.
-    pub async fn stop(mut self) {
-        let _ = self.stop.send(());
-        if tokio::time::timeout(STOP_WAIT, &mut self.task)
-            .await
-            .is_err()
-        {
-            self.task.abort();
+    pub async fn stop(self) {
+        let mut tasks = Vec::new();
+        for listening in self.listening {
+            let _ = listening.stop.send(());
+            tasks.push(listening.task);
+        }
+        let deadline = tokio::time::Instant::now() + STOP_WAIT;
+        for mut task in tasks {
+            if tokio::time::timeout_at(deadline, &mut task).await.is_err() {
+                task.abort();
+            }
         }
     }
 }
@@ -397,21 +438,40 @@ pub async fn start(
         next_id: AtomicU64::new(1),
     });
     let address = listener.local_addr()?;
-    let (stop, stopped) = oneshot::channel::<()>();
-    let proxy = Proxy::builder()
-        .with_listener(listener)
-        .with_ca(Certificates::new(config.authority, provider))
-        .with_http_connector(connector)
-        .with_websocket_connector(Connector::Rustls(Arc::new(upstream)))
-        .with_http_handler(Handler::new(shared.clone()))
-        .with_graceful_shutdown(async {
-            let _ = stopped.await;
-        })
-        .build()?;
+    let server = Server {
+        certificates: Certificates::new(config.authority, provider),
+        connector,
+        upstream: Arc::new(upstream),
+    };
+    let listening = serve(&server, listener, shared.clone())?;
 
     Ok(RunningProxy {
         address,
         shared,
+        server,
+        listening: vec![listening],
+    })
+}
+
+/// Takes the connections of one port.
+fn serve(
+    server: &Server,
+    listener: TcpListener,
+    shared: Arc<Shared>,
+) -> Result<Listening, ProxyError> {
+    let via = listener.local_addr()?.port();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let proxy = Proxy::builder()
+        .with_listener(listener)
+        .with_ca(server.certificates.clone())
+        .with_http_connector(server.connector.clone())
+        .with_websocket_connector(Connector::Rustls(server.upstream.clone()))
+        .with_http_handler(Handler::new(shared, via))
+        .with_graceful_shutdown(async {
+            let _ = stopped.await;
+        })
+        .build()?;
+    Ok(Listening {
         stop,
         task: tokio::spawn(proxy.start()),
     })

@@ -47,6 +47,7 @@ pub struct Bench {
     events: mpsc::UnboundedReceiver<Event>,
     calls: Arc<AtomicUsize>,
     steps: Vec<Step>,
+    done: Vec<Event>,
 }
 
 impl Bench {
@@ -78,6 +79,7 @@ impl Bench {
             events,
             calls,
             steps: Vec::new(),
+            done: Vec::new(),
         }
     }
 
@@ -119,14 +121,28 @@ impl Bench {
             .unwrap()
     }
 
-    /// The next event that is not a line of the log.
+    /// The next event that is not a line of the log, or the end of an answer: those wait for
+    /// [`Bench::steps`] and [`Bench::done`].
     pub async fn next(&mut self) -> Event {
         loop {
             match self.receive().await {
                 Event::Log { step, .. } => self.steps.push(step),
+                done @ Event::Done { .. } => self.done.push(done),
                 event => return event,
             }
         }
+    }
+
+    /// The end of the next answer that the app got whole.
+    pub async fn done(&mut self) -> Event {
+        while self.done.is_empty() {
+            match self.receive().await {
+                Event::Log { step, .. } => self.steps.push(step),
+                done @ Event::Done { .. } => self.done.push(done),
+                _ => {}
+            }
+        }
+        self.done.remove(0)
     }
 
     /// The steps logged so far, up to the delivery of an answer.

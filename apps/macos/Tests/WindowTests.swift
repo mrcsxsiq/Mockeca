@@ -19,7 +19,16 @@ struct RequestCountTests {
         let traffic = TrafficModel()
 
         traffic.apply([
-            .request(id: 1, method: "GET", scheme: "https", host: "api.example.com", port: nil, target: "/", at: .now),
+            .request(
+                id: 1,
+                method: "GET",
+                scheme: "https",
+                host: "api.example.com",
+                port: nil,
+                target: "/",
+                via: 9090,
+                at: .now
+            ),
             .passedThrough(host: "example.com", listed: false),
             .projectChanged,
         ])

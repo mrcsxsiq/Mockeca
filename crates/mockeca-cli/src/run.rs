@@ -218,8 +218,10 @@ impl Seen {
 fn connect(options: &Options, devices: &mut Devices) -> Result<(), Box<dyn Error>> {
     devices.recover()?;
     if options.emulator {
-        for serial in devices.connect_emulators()? {
-            eprintln!("{serial}: using the proxy.");
+        // One port for all of them: the command line does not tell them apart.
+        let port = devices.port();
+        for emulator in devices.connect_emulators(|_| Ok(port))? {
+            eprintln!("{}: using the proxy.", emulator.serial);
         }
         eprintln!(
             "To read HTTPS, install the certificate once on the emulator: search for \

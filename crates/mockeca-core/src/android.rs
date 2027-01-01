@@ -81,6 +81,17 @@ pub fn running_emulators(adb: &impl RunAdb) -> Result<Vec<String>, AndroidError>
         .collect())
 }
 
+/// What the emulator was named when it was created, or its serial number when it does not say.
+pub fn name(adb: &impl RunAdb, serial: &str) -> String {
+    let said = adb.run(&["-s", serial, "emu", "avd", "name"]);
+    // The name on a line, then `OK`.
+    let first = said.ok().and_then(|said| {
+        let line = said.lines().next()?.trim();
+        (!line.is_empty() && line != "OK").then(|| line.replace('_', " "))
+    });
+    first.unwrap_or_else(|| serial.to_owned())
+}
+
 /// Leaves the certificate in the Downloads folder of the emulator.
 pub fn send_certificate(
     adb: &impl RunAdb,
@@ -199,6 +210,15 @@ mod tests {
             self.commands.borrow_mut().push(args.join(" "));
             Ok(self.answer.to_owned())
         }
+    }
+
+    #[test]
+    fn an_emulator_is_known_by_the_name_it_was_created_with() {
+        let named = Fake::answering("Pixel_8_API_35\nOK\n");
+        assert_eq!(name(&named, "emulator-5554"), "Pixel 8 API 35");
+
+        let silent = Fake::answering("OK\n");
+        assert_eq!(name(&silent, "emulator-5554"), "emulator-5554");
     }
 
     #[test]

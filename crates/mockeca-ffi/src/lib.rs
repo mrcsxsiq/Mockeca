@@ -1,6 +1,8 @@
 //! Surface of the engine that the macOS app calls.
 
 use std::{
+    collections::HashMap,
+    io,
     net::{Ipv4Addr, SocketAddr},
     path::{Path, PathBuf},
     process::Command,
@@ -21,7 +23,8 @@ use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 uniffi::setup_scaffolding!();
 
 /// Events are handed over together, about this often, so that a burst does not flood the app.
-const BATCH: Duration = Duration::from_millis(50);
+/// The app draws its window again for each batch, which takes tens of milliseconds with a full table.
+const BATCH: Duration = Duration::from_millis(250);
 
 /// How often the files of the open project are looked at.
 const LOOK: Duration = Duration::from_millis(500);
@@ -49,7 +52,17 @@ pub enum TrafficEvent {
         host: String,
         port: Option<u16>,
         target: String,
+        /// The port of this Mac it arrived at, which says from which device.
+        via: u16,
         at: SystemTime,
+    },
+    /// The app has the whole answer of a request.
+    Done {
+        id: u64,
+        duration_ms: u64,
+        /// Bytes of the body, as they went.
+        size: u64,
+        content_type: Option<String>,
     },
     Response {
         id: u64,
@@ -133,6 +146,14 @@ impl From<UnmatchedPolicy> for Unmatched {
     }
 }
 
+/// A device that was connected.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ConnectedDevice {
+    pub name: String,
+    /// The port of this Mac its requests arrive at.
+    pub port: u16,
+}
+
 /// [`mockeca_core::session::Summary`] as the app sees it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
 pub struct ProjectSummary {
@@ -186,6 +207,7 @@ impl TrafficEvent {
                 host,
                 port,
                 target,
+                via,
                 at,
             } => Self::Request {
                 id,
@@ -194,7 +216,19 @@ impl TrafficEvent {
                 host,
                 port,
                 target,
+                via,
                 at,
+            },
+            Event::Done {
+                id,
+                duration,
+                size,
+                content_type,
+            } => Self::Done {
+                id,
+                duration_ms: u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+                size,
+                content_type,
             },
             Event::Response { id, status } => Self::Response { id, status },
             Event::Held { id, side, origin } => Self::Held {
@@ -246,6 +280,8 @@ pub struct Engine {
     listener: Mutex<Option<Arc<dyn TrafficListener>>>,
     /// Reloads the open project when its files change.
     watcher: Mutex<Option<AbortHandle>>,
+    /// The port of each emulator connected so far, by serial number.
+    ports: Mutex<HashMap<String, u16>>,
 }
 
 #[uniffi::export]
@@ -258,6 +294,7 @@ impl Engine {
             devices: Mutex::default(),
             listener: Mutex::default(),
             watcher: Mutex::default(),
+            ports: Mutex::default(),
         }))
     }
 
@@ -408,14 +445,30 @@ impl Engine {
         self.decide(id, Decision::Answer { status, body })
     }
 
-    /// Returns the serial numbers of the Android emulators connected.
-    pub fn connect_emulators(&self) -> Result<Vec<String>, EngineError> {
-        self.with_devices(Devices::connect_emulators)
+    /// Connects the Android emulators, each on a port of its own.
+    pub fn connect_emulators(&self) -> Result<Vec<ConnectedDevice>, EngineError> {
+        let connected =
+            self.with_devices(|devices| devices.connect_emulators(|serial| self.port_of(serial)))?;
+        Ok(connected
+            .into_iter()
+            .map(|emulator| ConnectedDevice {
+                name: emulator.name,
+                port: emulator.port,
+            })
+            .collect())
     }
 
-    /// Returns the names of the iOS simulators connected.
-    pub fn connect_simulators(&self) -> Result<Vec<String>, EngineError> {
-        self.with_devices(Devices::connect_simulators)
+    /// Connects the iOS simulators. They share the proxy of the Mac, and so its port.
+    pub fn connect_simulators(&self) -> Result<Vec<ConnectedDevice>, EngineError> {
+        let port = lock(&self.proxy)
+            .as_ref()
+            .map(|proxy| proxy.address().port());
+        let port = port.ok_or_else(|| failed("the proxy is not running"))?;
+        let names = self.with_devices(Devices::connect_simulators)?;
+        Ok(names
+            .into_iter()
+            .map(|name| ConnectedDevice { name, port })
+            .collect())
     }
 
     /// Takes back what connecting changed. Returns the commands that failed.
@@ -435,11 +488,30 @@ impl Engine {
         if let Some(proxy) = lock(&self.proxy).take() {
             self.runtime.block_on(proxy.stop());
         }
+        lock(&self.ports).clear();
         failures
     }
 }
 
 impl Engine {
+    /// The port of an emulator, opened the first time it connects.
+    fn port_of(&self, serial: &str) -> io::Result<u16> {
+        let mut ports = lock(&self.ports);
+        if let Some(port) = ports.get(serial) {
+            return Ok(*port);
+        }
+        let mut proxy = lock(&self.proxy);
+        let proxy = proxy
+            .as_mut()
+            .ok_or_else(|| io::Error::other("the proxy is not running"))?;
+        let port = self
+            .runtime
+            .block_on(proxy.listen())
+            .map_err(io::Error::other)?;
+        ports.insert(serial.to_owned(), port);
+        Ok(port)
+    }
+
     fn decide(&self, id: u64, decision: Decision) -> bool {
         lock(&self.proxy)
             .as_ref()

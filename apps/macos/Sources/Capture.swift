@@ -62,11 +62,11 @@ final class Capture {
             emulator and pick mockeca-ca.crt in Downloads.
             """
         )
-        connect(then: installation) { try $0.connectEmulators() }
+        connect(then: installation, ownPorts: true) { try $0.connectEmulators() }
     }
 
     func connectSimulators() {
-        connect(then: nil) { try $0.connectSimulators() }
+        connect(then: nil, ownPorts: false) { try $0.connectSimulators() }
     }
 
     func disconnect() {
@@ -75,6 +75,9 @@ final class Capture {
         Task {
             let failures = await perform { engine.disconnect() } ?? []
             report(failures)
+            if let listeningPort {
+                traffic.forgetName(port: listeningPort)
+            }
             devices = []
             connecting = false
         }
@@ -185,11 +188,22 @@ final class Capture {
         devices = []
     }
 
-    private func connect(then instructions: String?, _ work: @escaping @Sendable (Engine) throws -> [String]) {
+    /// `ownPorts` says whether each device connected sends to a port of its own.
+    private func connect(
+        then instructions: String?,
+        ownPorts: Bool,
+        _ work: @escaping @Sendable (Engine) throws -> [ConnectedDevice]
+    ) {
         guard let engine, !connecting else { return }
         connecting = true
         Task {
-            if let names = await perform({ try work(engine) }) {
+            if let connected = await perform({ try work(engine) }) {
+                for device in connected {
+                    // The simulators and this Mac share a port, and cannot be told apart.
+                    let name = ownPorts ? device.name : String(localized: "iOS Simulator")
+                    traffic.name(port: device.port, name, ownPort: ownPorts)
+                }
+                let names = connected.map(\.name)
                 devices.append(contentsOf: names.filter { !devices.contains($0) })
                 notice = instructions
             }

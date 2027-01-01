@@ -2,20 +2,26 @@ import SwiftUI
 
 struct MainView: View {
     @Bindable var capture: Capture
+    @State private var view = TrafficViewState()
 
     var body: some View {
         NavigationSplitView {
             Sidebar(capture: capture)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 208, max: 280)
         } detail: {
+            let shown = view.shown(of: capture.traffic.rows)
             VStack(spacing: 0) {
-                traffic.frame(maxWidth: .infinity, maxHeight: .infinity)
+                traffic(shown).frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
-                StatusBar(capture: capture)
+                StatusBar(
+                    capture: capture,
+                    shown: view.filtering ? shown.count { !$0.method.isEmpty } : capture.traffic.requestCount
+                )
             }
             .navigationTitle("Traffic")
             .navigationSubtitle(titled(subtitle))
-            .toolbar { MainToolbar(capture: capture) }
+            .toolbar { MainToolbar(capture: capture, view: view) }
+            .searchable(text: $view.text, placement: .toolbar, prompt: "Filter")
         }
         .frame(minWidth: 960, minHeight: 560)
         .sheet(item: .constant(capture.traffic.held.first)) { held in
@@ -35,7 +41,7 @@ struct MainView: View {
         }
     }
 
-    @ViewBuilder private var traffic: some View {
+    @ViewBuilder private func traffic(_ shown: [TrafficRow]) -> some View {
         if capture.traffic.rows.isEmpty {
             ContentUnavailableView {
                 VStack(spacing: 12) {
@@ -55,7 +61,19 @@ struct MainView: View {
                     .fixedSize()
             }
         } else {
-            TrafficTable(capture: capture)
+            TrafficTable(
+                rows: shown,
+                breakpoints: capture.traffic.breakpoints,
+                layout: view.layout,
+                onLayout: { view.layout = $0 },
+                onToggle: { capture.setBreakpoint($0, enabled: !capture.traffic.breakpoints.contains($0)) },
+                onRead: { capture.read(host: $0) }
+            )
+            .overlay {
+                if shown.isEmpty {
+                    ContentUnavailableView("No request matches", systemImage: "line.3.horizontal.decrease.circle")
+                }
+            }
         }
     }
 
@@ -87,6 +105,8 @@ struct MainView: View {
 /// How many requests there are and how much of the project answers them.
 private struct StatusBar: View {
     let capture: Capture
+    /// How many requests the filters leave in the table.
+    let shown: Int
 
     var body: some View {
         HStack {
@@ -108,6 +128,10 @@ private struct StatusBar: View {
 
     private var requests: Text {
         let count = capture.traffic.requestCount
-        return count == 0 ? Text("No requests") : Text("^[\(count) request](inflect: true)")
+        if count == 0 {
+            return Text("No requests")
+        }
+        return shown < count ? Text("\(shown) of ^[\(count) request](inflect: true)") :
+            Text("^[\(count) request](inflect: true)")
     }
 }

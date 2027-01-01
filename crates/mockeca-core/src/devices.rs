@@ -25,6 +25,8 @@ pub enum DeviceError {
     NoSimulator,
     #[error("could not write the certificate: {0}")]
     File(#[from] io::Error),
+    #[error("could not listen for the emulator: {0}")]
+    Listen(#[source] io::Error),
     #[error(transparent)]
     Android(#[from] AndroidError),
     #[error(transparent)]
@@ -44,6 +46,16 @@ pub fn undo_file() -> Option<PathBuf> {
         ".local/state/mockeca"
     };
     Some(PathBuf::from(home).join(folder).join("undo.json"))
+}
+
+/// An emulator that was pointed at the proxy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Emulator {
+    pub serial: String,
+    /// The name it was created with, or the serial number when it does not say.
+    pub name: String,
+    /// The port of this Mac its traffic arrives at.
+    pub port: u16,
 }
 
 /// What this process changed on the devices of this Mac, to connect them to the proxy.
@@ -77,6 +89,11 @@ impl Devices {
         }
     }
 
+    /// Where the proxy listens.
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+
     /// Takes back what an earlier run left behind. Call it when starting.
     pub fn recover(&mut self) -> Result<(), DeviceError> {
         if self.undo_file.exists() {
@@ -86,27 +103,37 @@ impl Devices {
     }
 
     /// Points every running emulator at the proxy, leaves the certificate in its Downloads
-    /// folder and returns their serial numbers.
-    pub fn connect_emulators(&mut self) -> Result<Vec<String>, DeviceError> {
+    /// folder and returns them. `port_of` says where the proxy listens for the emulator with
+    /// a serial number, so that each can have its own port.
+    pub fn connect_emulators(
+        &mut self,
+        mut port_of: impl FnMut(&str) -> io::Result<u16>,
+    ) -> Result<Vec<Emulator>, DeviceError> {
         let adb = Adb::find().ok_or(DeviceError::NoAdb)?;
         let serials = android::running_emulators(&adb)?;
         if serials.is_empty() {
             return Err(DeviceError::NoEmulator);
         }
 
-        let port = self.port;
+        let mut connected = Vec::new();
         self.with_certificate_file("crt", |devices, certificate| {
             for serial in &serials {
+                let port = port_of(serial).map_err(DeviceError::Listen)?;
                 android::send_certificate(&adb, serial, certificate)?;
                 let connection = android::Connection::plan(&adb, serial, port)?;
                 devices
                     .changes()?
                     .will_change([connection.undo(adb.path())])?;
                 connection.apply(&adb)?;
+                connected.push(Emulator {
+                    serial: serial.clone(),
+                    name: android::name(&adb, serial),
+                    port,
+                });
             }
             Ok(())
         })?;
-        Ok(serials)
+        Ok(connected)
     }
 
     /// Makes every booted simulator trust the certificate, turns on the system proxy, which
