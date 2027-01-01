@@ -1,0 +1,327 @@
+//! What happens to a request of a host that is read, in the order of SPEC section 3.
+
+mod common;
+
+use std::{collections::BTreeMap, path::PathBuf, time::Instant};
+
+use common::Bench;
+use mockeca_core::{
+    hosts::HostAction,
+    project::{
+        Endpoint, Match, Mock, MockBody, Project, Respond, Settings, Stops, Unmatched, VERSION,
+    },
+    proxy::{By, Decision, Event, Origin, Side, Step},
+    session::Source,
+};
+
+const NO_MOCK: &str = r#"{"error":"no_mock","message":"No mock for this endpoint."}"#;
+/// A body that a parser would not give back as it is.
+const TEXT: &str = "{ \"price\" : 8.90, \"id\": 9007199254740993 }\n";
+
+fn mock(name: &str, body: &str) -> Mock {
+    Mock {
+        id: "one".to_owned(),
+        name: name.to_owned(),
+        status: Some(203),
+        delay_ms: 0,
+        headers: vec![("X-Kind".to_owned(), "test".to_owned())],
+        body: Some(MockBody::Text {
+            text: body.to_owned(),
+        }),
+        failure: None,
+    }
+}
+
+fn endpoint(path: &str, respond: Respond) -> Endpoint {
+    Endpoint {
+        version: VERSION,
+        method: "GET".to_owned(),
+        host: None,
+        path: path.to_owned(),
+        matching: Match::Path,
+        respond,
+        breakpoint: Stops::default(),
+        mocks: vec![mock("On the way", TEXT)],
+    }
+}
+
+fn fixed(once: bool) -> Respond {
+    Respond::Fixed {
+        answer: "one".to_owned(),
+        once,
+        delay_ms: 0,
+    }
+}
+
+/// A bench whose proxy has these endpoints, and the unmatched policy "return an error".
+async fn bench(endpoints: Vec<(&str, Endpoint)>) -> Bench {
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    let endpoints = endpoints
+        .into_iter()
+        .map(|(id, endpoint)| (id.to_owned(), endpoint));
+    let project = Project {
+        settings: Settings {
+            unmatched: Unmatched::Error { status: 501 },
+            ..Settings::default()
+        },
+        endpoints: endpoints.collect::<BTreeMap<_, _>>(),
+        ..Project::default()
+    };
+    bench.running.set_project(project, PathBuf::new());
+    bench
+}
+
+async fn get(bench: &Bench, path: &str) -> reqwest::Response {
+    bench.send("GET", path, "").await.unwrap().unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mock_answers_byte_for_byte_and_the_server_is_not_called() {
+    let mut bench = bench(vec![("order", endpoint("/v1/orders/:id", fixed(false)))]).await;
+
+    let response = get(&bench, "/v1/orders/7").await;
+
+    assert_eq!(response.status(), 203);
+    assert_eq!(response.headers()["x-mockeca"], "On the way");
+    assert_eq!(response.headers()["x-kind"], "test");
+    assert_eq!(
+        response.headers()["content-type"],
+        "application/json; charset=utf-8"
+    );
+    assert_eq!(response.bytes().await.unwrap(), TEXT.as_bytes());
+    assert_eq!(bench.calls(), 0);
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Answered {
+            id: 1,
+            status: 203,
+            by: By::Mock("On the way".to_owned())
+        }
+    );
+    assert_eq!(
+        bench.steps().await,
+        [
+            Step::Host,
+            Step::Endpoint(Some("order".to_owned())),
+            Step::RequestBreakpoint(false),
+            Step::Choice(Some(Source::Endpoint)),
+            Step::Rule(None),
+            Step::ResponseBreakpoint(false),
+            Step::Delivered { delay_ms: 0 },
+        ]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_mock_and_real_server_are_not_the_same() {
+    let none = endpoint("/none", Respond::default());
+    let real = endpoint("/real", Respond::Real { delay_ms: 0 });
+    let mut bench = bench(vec![("none", none), ("real", real)]).await;
+
+    let unmatched = get(&bench, "/nowhere").await;
+    let without = get(&bench, "/none").await;
+    let server = get(&bench, "/real").await;
+
+    for response in [unmatched, without] {
+        assert_eq!(response.status(), 501);
+        assert_eq!(response.headers()["x-mockeca"], "no mock");
+        assert_eq!(response.text().await.unwrap(), NO_MOCK);
+    }
+    assert_eq!(server.status(), 201);
+    // A real answer never says that it is simulated.
+    assert!(!server.headers().contains_key("x-mockeca"));
+    assert_eq!(bench.calls(), 1);
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert!(matches!(
+        bench.next().await,
+        Event::Answered { by: By::NoMock, .. }
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mock_for_one_use_answers_once() {
+    let bench = bench(vec![("order", endpoint("/once", fixed(true)))]).await;
+
+    assert_eq!(get(&bench, "/once").await.status(), 203);
+    assert_eq!(get(&bench, "/once").await.status(), 501);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_that_is_not_plain_text_is_encoded_in_the_header() {
+    let mut accented = endpoint("/name", fixed(false));
+    accented.mocks = vec![mock("Café crème, 100%", "{}")];
+    let bench = bench(vec![("name", accented)]).await;
+
+    let response = get(&bench, "/name").await;
+
+    assert_eq!(response.headers()["x-mockeca"], "Caf%C3%A9 cr%C3%A8me, 100%25");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_breakpoint_of_the_project_stops_before_the_mock() {
+    let mut stopped = endpoint("/stop", fixed(false));
+    stopped.breakpoint = Stops {
+        request: true,
+        response: true,
+    };
+    let mut bench = bench(vec![("stop", stopped)]).await;
+    let held = |id, side| Event::Held {
+        id,
+        side,
+        origin: Origin::Project,
+    };
+
+    // Going on: the mock answers, and stops again with the answer ready.
+    let request = bench.send("GET", "/stop", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(bench.next().await, held(1, Side::Request));
+    assert!(bench.running.decide(1, Decision::Continue));
+    assert_eq!(bench.next().await, held(1, Side::Response));
+    assert!(bench.running.decide(1, Decision::Continue));
+    assert_eq!(request.await.unwrap().unwrap().status(), 203);
+    assert!(matches!(bench.next().await, Event::Answered { .. }));
+
+    // An answer given at the request is final: no response breakpoint after it.
+    let request = bench.send("GET", "/stop", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(bench.next().await, held(2, Side::Request));
+    let typed = Decision::Answer {
+        status: 418,
+        body: "[]".to_owned(),
+    };
+    assert!(bench.running.decide(2, typed));
+    let response = request.await.unwrap().unwrap();
+    assert_eq!(response.status(), 418);
+    assert_eq!(response.headers()["x-mockeca"], "breakpoint");
+    assert_eq!(
+        bench.next().await,
+        Event::Answered {
+            id: 2,
+            status: 418,
+            by: By::Popup
+        }
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_response_breakpoint_holds_what_the_server_said_and_can_replace_it() {
+    let mut real = endpoint("/real", Respond::Real { delay_ms: 0 });
+    real.breakpoint.response = true;
+    let mut bench = bench(vec![("real", real)]).await;
+
+    let request = bench.send("GET", "/real", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert!(matches!(
+        bench.next().await,
+        Event::Held {
+            side: Side::Response,
+            ..
+        }
+    ));
+    assert_eq!(bench.calls(), 1);
+    let typed = Decision::Answer {
+        status: 500,
+        body: "{}".to_owned(),
+    };
+    assert!(bench.running.decide(1, typed));
+
+    assert_eq!(request.await.unwrap().unwrap().status(), 500);
+    assert!(matches!(
+        bench.next().await,
+        Event::Answered { by: By::Popup, .. }
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn while_paused_traffic_goes_to_the_server_unseen() {
+    let mut stopped = endpoint("/paused", fixed(false));
+    stopped.breakpoint.request = true;
+    let mut bench = bench(vec![("paused", stopped)]).await;
+    bench.running.set_paused(true);
+
+    let client = bench.client(bench.origin_ca.clone());
+    // Not decrypted either: the certificate shown is the server's.
+    let response = client
+        .get(bench.https("localhost", "/paused"))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), 201);
+    bench.running.set_paused(false);
+    let mocked = bench.send("GET", "/paused", "");
+    // The first event is the one of the second request.
+    assert!(matches!(bench.next().await, Event::Request { id: 1, .. }));
+    mocked.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_delay_of_an_endpoint_also_applies_to_the_server() {
+    let slow = endpoint("/slow", Respond::Real { delay_ms: 300 });
+    let mut bench = bench(vec![("slow", slow)]).await;
+    let started = Instant::now();
+
+    let response = get(&bench, "/slow").await;
+
+    assert_eq!(response.status(), 201);
+    assert!(started.elapsed().as_millis() >= 300);
+    assert_eq!(
+        bench.steps().await.last(),
+        Some(&Step::Delivered { delay_ms: 300 })
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_body_read_to_choose_the_endpoint_still_reaches_the_server_as_it_was() {
+    let mut card = endpoint("/pay", fixed(false));
+    card.method = "POST".to_owned();
+    card.matching = Match::Body {
+        field: "method".to_owned(),
+        value: "card".to_owned(),
+    };
+    let mut other = endpoint("/pay", Respond::Real { delay_ms: 0 });
+    other.method = "POST".to_owned();
+    let bench = bench(vec![("card", card), ("other", other)]).await;
+    let pix = "{ \"method\": \"pix\", \"amount\": 8.90 }";
+
+    let mocked = bench
+        .send("POST", "/pay", r#"{"method":"card"}"#)
+        .await
+        .unwrap()
+        .unwrap();
+    let forwarded = bench.send("POST", "/pay", pix).await.unwrap().unwrap();
+
+    assert_eq!(mocked.status(), 203);
+    // The test server answers with what it received.
+    assert_eq!(forwarded.status(), 201);
+    assert_eq!(forwarded.bytes().await.unwrap(), pix.as_bytes());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_hosts_of_a_project_are_read_while_it_is_open() {
+    let mut bench = Bench::start("example.com", HostAction::Read).await;
+    let project = Project {
+        settings: Settings {
+            hosts: vec![mockeca_core::project::Host {
+                pattern: "localhost".to_owned(),
+                action: HostAction::Read,
+            }],
+            ..Settings::default()
+        },
+        ..Project::default()
+    };
+    bench.running.set_project(project, PathBuf::new());
+
+    assert_eq!(get(&bench, "/users").await.status(), 201);
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+
+    bench.running.close_project();
+    let client = bench.client(bench.origin_ca.clone());
+    let response = client
+        .get(bench.https("localhost", "/users"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 201);
+}

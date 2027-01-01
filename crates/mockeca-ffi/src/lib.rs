@@ -74,9 +74,10 @@ pub enum TrafficEvent {
     },
 }
 
-impl From<Event> for TrafficEvent {
-    fn from(event: Event) -> Self {
-        match event {
+impl TrafficEvent {
+    /// `None` for what the app has no screen for yet.
+    fn of(event: Event) -> Option<Self> {
+        Some(match event {
             Event::Request {
                 id,
                 method,
@@ -95,13 +96,15 @@ impl From<Event> for TrafficEvent {
                 at,
             },
             Event::Response { id, status } => Self::Response { id, status },
-            Event::Held { id } => Self::Held { id },
+            Event::Held { id, .. } => Self::Held { id },
             Event::GaveUp { id } => Self::GaveUp { id },
-            Event::Answered { id, status } => Self::Answered { id, status },
+            Event::Answered { id, status, .. } => Self::Answered { id, status },
+            // The log screen comes later.
+            Event::Log { .. } => return None,
             Event::Failed { id, reason } => Self::Failed { id, reason },
             Event::PassedThrough { host, listed } => Self::PassedThrough { host, listed },
             Event::Blocked { host } => Self::Blocked { host },
-        }
+        })
     }
 }
 
@@ -269,11 +272,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 async fn forward(mut events: mpsc::UnboundedReceiver<Event>, listener: Arc<dyn TrafficListener>) {
     while let Some(first) = events.recv().await {
         tokio::time::sleep(BATCH).await;
-        let mut batch = vec![TrafficEvent::from(first)];
+        let mut batch: Vec<TrafficEvent> = TrafficEvent::of(first).into_iter().collect();
         while let Ok(event) = events.try_recv() {
-            batch.push(event.into());
+            batch.extend(TrafficEvent::of(event));
         }
-        listener.received(batch);
+        if !batch.is_empty() {
+            listener.received(batch);
+        }
     }
 }
 
