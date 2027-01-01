@@ -1,172 +1,159 @@
+import AppKit
 import SwiftUI
 
-/// The requests, newest first.
-struct TrafficTable: View {
-    let capture: Capture
+/// The requests, in the order and the columns the user chose. It is the table of AppKit: the one of
+/// SwiftUI takes too long to take in a new row when there are ten thousand.
+struct TrafficTable: NSViewRepresentable {
+    /// As they are to be shown.
+    let rows: [TrafficRow]
+    let breakpoints: Set<Breakpoint>
+    let layout: ColumnLayout
+    let onLayout: (ColumnLayout) -> Void
+    let onToggle: (Breakpoint) -> Void
+    let onRead: (String) -> Void
 
-    var body: some View {
-        Table(capture.traffic.rows.reversed()) {
-            TableColumn(Text(verbatim: "")) { row in
-                if let breakpoint = row.breakpoint {
-                    let set = capture.traffic.breakpoints.contains(breakpoint)
-                    BreakpointButton(path: row.path, isSet: set) {
-                        capture.setBreakpoint(breakpoint, enabled: !set)
-                    }
-                }
-            }
-            .width(20)
-            TableColumn("Time") { row in
-                Text(row.time, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute().second())
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            .width(70)
-            TableColumn("Method") { row in
-                Text(row.method).monospaced()
-            }
-            .width(70)
-            TableColumn("Path") { row in
-                PathCell(row: row) { capture.read(host: row.host) }
-            }
-            TableColumn("Status") { row in
-                StatusCell(outcome: row.outcome)
-            }
-            .width(70)
-            TableColumn("Answered by") { row in
-                AnsweredByCell(outcome: row.outcome)
-            }
-            .width(min: 110, ideal: 150)
-        }
+    func makeCoordinator() -> TrafficTableController {
+        TrafficTableController()
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        context.coordinator.scrollView
+    }
+
+    func updateNSView(_: NSScrollView, context: Context) {
+        let controller = context.coordinator
+        controller.onLayout = onLayout
+        controller.onToggle = onToggle
+        controller.onRead = onRead
+        controller.show(layout)
+        controller.show(rows, breakpoints: breakpoints)
     }
 }
 
-/// The path of a request and its host, or a host that is not read and what to do about it.
-private struct PathCell: View {
-    let row: TrafficRow
-    let read: () -> Void
+/// Keeps the AppKit table in step with what is to be shown, and says what the user chose on it.
+@MainActor
+final class TrafficTableController: NSObject {
+    /// Past this many rows coming and going at once, reading everything again is quicker.
+    private static let largeChange = 1000
 
-    var body: some View {
-        switch row.outcome {
-        case .notRead:
-            HStack {
-                Text(row.host)
-                Text("Not read").foregroundStyle(.secondary)
-                Button("Read", action: read)
-                    .controlSize(.small)
-                    .help("Decrypt \(row.host) from its next connection on")
+    /// How long the rows stay while the user scrolls: a new row takes a frame or two to draw.
+    var scrollingHold = Duration.seconds(2)
+    private var scrolling = false
+    private var held: (rows: [TrafficRow], breakpoints: Set<Breakpoint>)?
+    private var takenIn = ContinuousClock.now
+    let scrollView = NSScrollView()
+    let table = NSTableView()
+    private(set) var rows: [TrafficRow] = []
+    private(set) var breakpoints: Set<Breakpoint> = []
+    var layout = ColumnLayout.standard
+    /// True while the controller changes the columns itself, which is not a choice of the user.
+    var applying = false
+    var onLayout: (ColumnLayout) -> Void = { _ in }
+    var onToggle: (Breakpoint) -> Void = { _ in }
+    var onRead: (String) -> Void = { _ in }
+
+    override init() {
+        super.init()
+        table.style = .fullWidth
+        table.rowSizeStyle = .custom
+        table.rowHeight = 24
+        table.intercellSpacing = NSSize(width: 12, height: 0)
+        table.columnAutoresizingStyle = .noColumnAutoresizing
+        table.allowsColumnReordering = true
+        table.setAccessibilityLabel(String(localized: "Requests"))
+        addColumns()
+        table.dataSource = self
+        table.delegate = self
+
+        scrollView.documentView = table
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.contentView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(widthChanged),
+            name: NSView.frameDidChangeNotification,
+            object: scrollView.contentView
+        )
+        for (name, action) in [
+            (NSScrollView.willStartLiveScrollNotification, #selector(scrollingBegan)),
+            (NSScrollView.didEndLiveScrollNotification, #selector(scrollingEnded)),
+        ] {
+            NotificationCenter.default.addObserver(self, selector: action, name: name, object: scrollView)
+        }
+        apply(layout)
+    }
+
+    func show(_ new: [TrafficRow], breakpoints marks: Set<Breakpoint>) {
+        if scrolling, takenIn.duration(to: .now) < scrollingHold {
+            held = (new, marks)
+            return
+        }
+        takeIn(new, breakpoints: marks)
+    }
+
+    private func takeIn(_ new: [TrafficRow], breakpoints marks: Set<Breakpoint>) {
+        held = nil
+        takenIn = .now
+        let marksChanged = marks != breakpoints
+        breakpoints = marks
+        let old = rows
+        let anchor = firstOnScreen()
+        let change = TableChange.between(old, new)
+        rows = new
+        if let change, change.removed.count + change.inserted.count < Self.largeChange {
+            table.beginUpdates()
+            table.removeRows(at: change.removed, withAnimation: [])
+            table.insertRows(at: change.inserted, withAnimation: [])
+            table.endUpdates()
+            if !change.updated.isEmpty {
+                table.reloadData(forRowIndexes: change.updated, columnIndexes: IndexSet(0 ..< table.numberOfColumns))
             }
-        case .readFromNowOn:
-            HStack {
-                Text(row.host)
-                Text("Read from now on").foregroundStyle(.secondary)
-            }
-        case .waiting, .held, .gaveUp, .answered, .mocked, .dropped, .stalled, .failed:
-            HStack {
-                Text(row.path).truncationMode(.middle).layoutPriority(1)
-                Text(row.host).foregroundStyle(.tertiary)
-            }
-            .lineLimit(1)
-            .help("\(row.host)\(row.path)")
+        } else {
+            readAll(selected: table.selectedRowIndexes.map { old[$0].id })
         }
-    }
-}
-
-private struct StatusCell: View {
-    let outcome: TrafficRow.Outcome
-
-    var body: some View {
-        switch outcome {
-        case .waiting:
-            Text("Waiting").foregroundStyle(.secondary)
-        case .held:
-            Text("Held").fontWeight(.semibold).foregroundStyle(Color.accentColor)
-        case .gaveUp:
-            Text("Gave up").foregroundStyle(Color(.failure)).help("The app closed the connection without an answer")
-        case .dropped:
-            Text("Dropped").foregroundStyle(Color(.failure))
-                .help("The connection was closed with no answer, on purpose")
-        case .stalled:
-            Text("Waiting").foregroundStyle(.secondary).help("Never answered, on purpose")
-        case let .answered(status), let .mocked(status, _):
-            Text(verbatim: String(status))
-                .fontWeight(.semibold)
-                .foregroundStyle(status >= 400 ? AnyShapeStyle(Color(.failure)) : AnyShapeStyle(.primary))
-        case let .failed(reason):
-            Text("Failed").foregroundStyle(Color(.failure)).help(reason)
-        case .notRead, .readFromNowOn:
-            EmptyView()
+        if marksChanged {
+            table.reloadData(forRowIndexes: IndexSet(0 ..< rows.count), columnIndexes: [0])
         }
-    }
-}
-
-/// The gutter of a row: a blue tag where requests like it are held.
-private struct BreakpointButton: View {
-    let path: String
-    let isSet: Bool
-    let toggle: () -> Void
-
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: toggle) {
-            Image(systemName: isSet || hovering ? "tag.fill" : "tag")
-                .foregroundStyle(isSet ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary))
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel(label)
-        .help(label)
+        scroll(backTo: anchor)
     }
 
-    private var label: Text {
-        isSet ? Text("Remove breakpoint from \(path)") : Text("Stop at \(path)")
-    }
-}
-
-private struct AnsweredByCell: View {
-    let outcome: TrafficRow.Outcome
-
-    var body: some View {
-        switch outcome {
-        case .answered:
-            Text("Server").foregroundStyle(.secondary)
-        case let .mocked(_, author), let .dropped(author), let .stalled(author):
-            SimulatedTag(author: author)
-        case .waiting, .held, .gaveUp, .failed, .notRead, .readFromNowOn:
-            EmptyView()
-        }
-    }
-}
-
-/// Anything simulated is orange, with what simulated it.
-private struct SimulatedTag: View {
-    let author: AnsweredBy
-
-    var body: some View {
-        name
-            .font(.callout.weight(.medium))
-            .lineLimit(1)
-            .foregroundStyle(Color(.simulated))
-            .padding(.horizontal, 6)
-            .background(Color(.simulatedBackground), in: RoundedRectangle(cornerRadius: 5))
-            .help(explanation)
+    private func readAll(selected ids: [Int]) {
+        table.reloadData()
+        guard !ids.isEmpty else { return }
+        let places = rows.indices.filter { ids.contains(rows[$0].id) }
+        table.selectRowIndexes(IndexSet(places), byExtendingSelection: false)
     }
 
-    private var name: Text {
-        switch author {
-        case .popup: Text("Your JSON")
-        case let .mock(name), let .rule(name), let .scenario(name): Text(verbatim: name)
-        case .noMock: Text("No mock")
-        }
+    /// The first row on screen and how far from the top it is. At the top there is none: the table
+    /// stays there and shows what arrives.
+    private func firstOnScreen() -> (id: Int, offset: CGFloat)? {
+        let first = table.rows(in: table.visibleRect).location
+        guard first > 0, rows.indices.contains(first) else { return nil }
+        return (rows[first].id, table.rect(ofRow: first).minY - scrollView.contentView.bounds.minY)
     }
 
-    private var explanation: Text {
-        switch author {
-        case .popup: Text("The JSON you typed")
-        case let .mock(name): Text("The mock \(name)")
-        case let .rule(name): Text("The rule \(name)")
-        case let .scenario(name): Text("The scenario \(name)")
-        case .noMock: Text("The project has no mock for it")
+    /// Keeps what the user is looking at where it is, as rows come in above it.
+    private func scroll(backTo anchor: (id: Int, offset: CGFloat)?) {
+        guard let anchor, let place = rows.firstIndex(where: { $0.id == anchor.id }) else { return }
+        let clip = scrollView.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: table.rect(ofRow: place).minY - anchor.offset))
+        scrollView.reflectScrolledClipView(clip)
+    }
+
+    @objc private func widthChanged() {
+        fill()
+    }
+
+    @objc private func scrollingBegan() {
+        scrolling = true
+    }
+
+    @objc private func scrollingEnded() {
+        scrolling = false
+        if let held {
+            takeIn(held.rows, breakpoints: held.breakpoints)
         }
     }
 }

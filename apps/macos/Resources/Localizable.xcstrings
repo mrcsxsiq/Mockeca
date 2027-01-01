@@ -11,18 +11,33 @@
         }
       }
     },
+    "%@ KB" : {
+
+    },
+    "%@ MB" : {
+
+    },
+    "%@ s" : {
+
+    },
     "%@, before it goes to the server" : {
 
     },
     "%@, before the app gets the answer" : {
 
     },
-    "%@%@" : {
+    "%lld B" : {
+
+    },
+    "%lld ms" : {
+
+    },
+    "%lld of ^[%lld request](inflect: true)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@%2$@"
+            "value" : "%1$lld of ^[%2$lld request](inflect: true)"
           }
         }
       }
@@ -34,6 +49,9 @@
 
     },
     "^[%lld request](inflect: true)" : {
+
+    },
+    "All devices" : {
 
     },
     "Android Emulator" : {
@@ -63,7 +81,13 @@
     "Capture paused, traffic passes through" : {
 
     },
+    "Check what to show and drag to reorder" : {
+
+    },
     "Choose a project folder, such as Name.mockeca." : {
+
+    },
+    "Choose columns" : {
 
     },
     "Clear" : {
@@ -76,6 +100,9 @@
 
     },
     "Close Project" : {
+
+    },
+    "Columns" : {
 
     },
     "Conditional breakpoint" : {
@@ -96,6 +123,9 @@
     "Decrypt %@ from its next connection on" : {
 
     },
+    "Device" : {
+
+    },
     "Device connected" : {
 
     },
@@ -111,6 +141,12 @@
     "Dropped" : {
 
     },
+    "Duration" : {
+
+    },
+    "Empty" : {
+
+    },
     "Enabled" : {
 
     },
@@ -120,6 +156,9 @@
     "Failed" : {
 
     },
+    "Filter" : {
+
+    },
     "Gave up" : {
 
     },
@@ -127,6 +166,9 @@
 
     },
     "Held" : {
+
+    },
+    "Host" : {
 
     },
     "iOS Simulator" : {
@@ -173,6 +215,12 @@
     "Mocks off" : {
 
     },
+    "Move %@ down" : {
+
+    },
+    "Move %@ up" : {
+
+    },
     "Never answered, on purpose" : {
 
     },
@@ -180,6 +228,9 @@
 
     },
     "No project" : {
+
+    },
+    "No request matches" : {
 
     },
     "No requests" : {
@@ -242,6 +293,12 @@
     "Replace the answer" : {
 
     },
+    "Requests" : {
+
+    },
+    "Restore default" : {
+
+    },
     "Resume Capture" : {
 
     },
@@ -273,6 +330,12 @@
 
     },
     "Settings" : {
+
+    },
+    "Show the requests of one device" : {
+
+    },
+    "Size" : {
 
     },
     "Some settings could not be restored. Run these yourself:\n%@" : {
@@ -320,6 +383,9 @@
     "The scenario %@" : {
 
     },
+    "This Mac" : {
+
+    },
     "Time" : {
 
     },
@@ -327,6 +393,9 @@
 
     },
     "Traffic" : {
+
+    },
+    "Type" : {
 
     },
     "Unmatched requests" : {

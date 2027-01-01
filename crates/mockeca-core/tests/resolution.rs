@@ -951,3 +951,65 @@ async fn the_policy_changes_while_running_and_stays_in_the_project() {
     assert_eq!(get(&bench, "/nowhere").await.status(), 418);
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_end_of_an_answer_says_how_long_it_took_and_how_big_it_was() {
+    let slow = Mock {
+        delay_ms: 200,
+        ..mock("Slow", TEXT)
+    };
+    let mut kind = endpoint("/kind", fixed(false));
+    kind.mocks = vec![slow];
+    let mut bench = bench(vec![("kind", kind)]).await;
+
+    let body = get(&bench, "/kind").await.bytes().await.unwrap();
+
+    let Event::Done {
+        id,
+        duration,
+        size,
+        content_type,
+    } = bench.done().await
+    else {
+        panic!("not the end of an answer");
+    };
+    assert_eq!((id, size), (1, body.len() as u64));
+    assert!(duration.as_millis() >= 200, "{duration:?}");
+    assert_eq!(
+        content_type.as_deref(),
+        Some("application/json; charset=utf-8")
+    );
+
+    // From the server, with what it sends.
+    let mut real = bench.send("GET", "/nothing", "").await.unwrap().unwrap();
+    assert_eq!(real.status(), 501);
+    while real.chunk().await.unwrap().is_some() {}
+    assert!(matches!(bench.done().await, Event::Done { id: 2, .. }));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_says_at_which_port_it_arrived() {
+    let mut bench = bench(Vec::new()).await;
+    let main = bench.running.address().port();
+    let other = bench.running.listen().await.unwrap();
+    assert_ne!(main, other);
+
+    get(&bench, "/first").await;
+    let proxy = reqwest::Proxy::all(format!("http://127.0.0.1:{other}")).unwrap();
+    let client = reqwest::Client::builder()
+        .proxy(proxy)
+        .tls_certs_only([reqwest::Certificate::from_der(&bench.proxy_ca).unwrap()])
+        .build()
+        .unwrap();
+    let url = bench.https("localhost", "/second");
+    // The same project answers on both.
+    assert_eq!(client.get(url).send().await.unwrap().status(), 501);
+
+    let mut arrived = Vec::new();
+    while arrived.len() < 2 {
+        if let Event::Request { via, .. } = bench.next().await {
+            arrived.push(via);
+        }
+    }
+    assert_eq!(arrived, [main, other]);
+}

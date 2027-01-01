@@ -21,6 +21,7 @@ impl Lines {
                 host,
                 port,
                 target,
+                via: _,
                 at: _,
             } => {
                 let port = port.map_or_else(String::new, |port| format!(":{port}"));
@@ -51,8 +52,11 @@ impl Lines {
                 .0
                 .remove(&id)
                 .map(|request| format!("{request} left without an answer")),
-            // The command line sets no breakpoint, and the steps are for the log screen.
-            Event::Held { .. } | Event::GaveUp { .. } | Event::Log { .. } => None,
+            // The command line sets no breakpoint, the steps are for the log screen, and the
+            // line of an answer does not wait for its end.
+            Event::Held { .. } | Event::GaveUp { .. } | Event::Log { .. } | Event::Done { .. } => {
+                None
+            }
         }
     }
 }
@@ -73,6 +77,7 @@ mod tests {
             host: "api.example.com".to_owned(),
             port: Some(8443),
             target: "/users?access_token=secret".to_owned(),
+            via: 9090,
             at: SystemTime::now(),
         };
 

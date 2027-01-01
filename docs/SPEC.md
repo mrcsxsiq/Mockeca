@@ -139,7 +139,7 @@ Reference: `design/screens/02-main-window.png`.
 
 - **Toolbar:** pause capture, clear, breakpoints list, columns, connect device, device filter, scenario, "Mocks active", text filter.
 - **Sidebar:** project switcher, Traffic, Live messages, Saved endpoints, Rules, Scenarios, Devices, Log, Settings. Then the unmatched policy and "Save everything that passes" (off by default).
-- **Traffic table:** columns Time, Method, Path, Status, Duration, Answered by; optional Device, Host, Size, Type. The user shows, hides, reorders (drag), resizes and sorts them, and the choice is remembered. "Reset to default" restores them.
+- **Traffic table:** columns Time, Method, Path, Status, Duration, Answered by; optional Device, Host, Size, Type. The user shows, hides, reorders (drag), resizes and sorts them, and the choice is remembered. "Restore default" restores them. The newest request comes first; a click on a header sorts by that column, another the other way, a third goes back. Devices are told apart by the port they use: each Android emulator gets its own, and iOS simulators, which use the proxy of the Mac, show together.
 - **Clicking a row** opens its details on the right. **Clicking the same row again** closes them. The panel is resizable.
 - **Answered by** shows "Server", the mock name, or the rule name. Anything simulated is orange.
 - **Inspector:** Repeat, Save to project, Create rule. A "Next time" box chooses who answers the next call, where to stop and the delay. Tabs: Request, Response, Timing, cURL, Mock. When a rule changed the response, the Response tab switches between "what the app received" and "what the server sent".
@@ -185,7 +185,7 @@ mockeca/
 ```
 
 - **Proxy:** `hudsucker`, on `tokio`, `hyper`, `rustls` and `rcgen`. Why, what was checked and what is ours to write: [decision 0001](decisions/0001-proxy.md).
-- **State lives in Rust.** Swift sends commands and receives events. Batch traffic events (about every 50 ms) so a burst does not flood the main thread. Fetch bodies only when a row is opened.
+- **State lives in Rust.** Swift sends commands and receives events. Batch traffic events (about every 250 ms) so a burst does not flood the main thread, and let the table hold new rows for up to two seconds while the user scrolls it. Fetch bodies only when a row is opened.
 - **Breakpoints:** each held request waits on its own one-shot channel. Also watch the client connection, to detect that the app gave up.
 - **Bodies:** keep the original bytes. Decompress gzip, br and zstd only to display. If the user edits, send it uncompressed and correct `Content-Length` and `Content-Encoding`.
 - **Large bodies:** stream them. Keep up to 10 MB in memory for display and spill the rest to a temporary file.

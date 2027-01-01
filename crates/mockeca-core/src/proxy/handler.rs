@@ -4,10 +4,10 @@ use std::{
     error::Error,
     net::IpAddr,
     sync::{Arc, atomic::Ordering},
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
-use http_body_util::{BodyExt, Full, StreamBody};
+use http_body_util::{BodyExt, Full, StreamBody, combinators::BoxBody};
 use hudsucker::{
     Body, HttpContext, HttpHandler, RequestOrResponse,
     futures::stream,
@@ -15,7 +15,7 @@ use hudsucker::{
     hyper_util::client::legacy,
 };
 
-use super::{By, Decision, Event, Origin, Shared, Side, Step};
+use super::{By, Decision, Event, Origin, Shared, Side, Step, measured::Measured};
 use crate::{
     encoding,
     facts::Facts,
@@ -34,6 +34,8 @@ const SERVER_ERROR: &str = r#"{"error":"server_error","message":"Simulated serve
 #[derive(Clone)]
 struct Exchange {
     id: u64,
+    /// When the request arrived.
+    started: Instant,
     /// The delay before the app gets the answer, of the endpoint and of the mock.
     delay_ms: u64,
     stop_response: Option<Origin>,
@@ -58,13 +60,16 @@ struct Ruling {
 #[derive(Clone)]
 pub struct Handler {
     shared: Arc<Shared>,
+    /// The port of the proxy whose requests these are.
+    via: u16,
     current: Option<Exchange>,
 }
 
 impl Handler {
-    pub fn new(shared: Arc<Shared>) -> Self {
+    pub fn new(shared: Arc<Shared>, via: u16) -> Self {
         Self {
             shared,
+            via,
             current: None,
         }
     }
@@ -81,7 +86,8 @@ impl Handler {
         let method = req.method().clone();
         let uri = req.uri().clone();
         let path = uri.path();
-        shared.send(request_event(id, &method, &uri, host.clone()));
+        let started = Instant::now();
+        shared.send(request_event(id, &method, &uri, host.clone(), self.via));
         shared.log(id, Step::Host);
 
         let breakpoints = shared.breakpoints_active();
@@ -149,6 +155,7 @@ impl Handler {
         shared.log(id, Step::Endpoint(endpoint_id.clone()));
         let mut exchange = Exchange {
             id,
+            started,
             delay_ms: 0,
             stop_response: None,
             drop_by: None,
@@ -446,7 +453,12 @@ impl Handler {
         response: Response<Body>,
         by: Option<By>,
     ) -> Response<Body> {
-        let Exchange { id, delay_ms, .. } = exchange;
+        let Exchange {
+            id,
+            started,
+            delay_ms,
+            ..
+        } = exchange;
         wait(delay_ms).await;
         let status = response.status().as_u16();
         self.shared.send(match by {
@@ -454,7 +466,28 @@ impl Handler {
             Some(by) => Event::Answered { id, status, by },
         });
         self.shared.log(id, Step::Delivered { delay_ms });
-        response
+        self.measured(id, started, response)
+    }
+
+    /// Says how long the answer took and how big it was, once the app has all of it.
+    fn measured(&self, id: u64, started: Instant, response: Response<Body>) -> Response<Body> {
+        let content_type = response
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        let shared = self.shared.clone();
+        response.map(|body| {
+            let done = move |size| {
+                shared.send(Event::Done {
+                    id,
+                    duration: started.elapsed(),
+                    size,
+                    content_type,
+                });
+            };
+            Body::from(BoxBody::new(Measured::new(body, done)))
+        })
     }
 }
 
@@ -575,7 +608,7 @@ async fn buffered(req: Request<Body>) -> Result<(Request<Body>, String), String>
     ))
 }
 
-fn request_event(id: u64, method: &Method, uri: &Uri, host: String) -> Event {
+fn request_event(id: u64, method: &Method, uri: &Uri, host: String, via: u16) -> Event {
     Event::Request {
         id,
         method: method.to_string(),
@@ -585,6 +618,7 @@ fn request_event(id: u64, method: &Method, uri: &Uri, host: String) -> Event {
         target: uri
             .path_and_query()
             .map_or_else(|| "/".to_owned(), ToString::to_string),
+        via,
         at: SystemTime::now(),
     }
 }

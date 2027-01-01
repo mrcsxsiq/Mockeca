@@ -31,6 +31,7 @@ impl Report {
                 host,
                 port,
                 target,
+                via: _,
                 at: _,
             } => {
                 let port = port.map_or_else(String::new, |port| format!(":{port}"));

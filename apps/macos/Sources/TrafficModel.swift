@@ -22,12 +22,21 @@ struct TrafficRow: Identifiable, Equatable {
         case readFromNowOn
     }
 
-    let id: Int
+    var id: Int
     let time: Date
     let method: String
     let host: String
     let path: String
     var outcome: Outcome
+    /// The port of this Mac it arrived at. A host that is not read has none.
+    var via: UInt16?
+    /// The name of the device it came from; none for this Mac.
+    var device: String?
+    /// Milliseconds until the app had the whole answer.
+    var duration: UInt64?
+    /// Bytes of the body of the answer, as they went.
+    var size: UInt64?
+    var contentType: String?
 
     /// Where a breakpoint for requests like this one goes. A host that is not read has none.
     var breakpoint: Breakpoint? {
@@ -63,6 +72,10 @@ final class TrafficModel {
     static let limit = 10000
 
     private(set) var rows: [TrafficRow] = []
+    /// The rows that are requests, and not hosts that are not read. Kept, and not counted each time.
+    private(set) var requestCount = 0
+    /// The devices that requests of the table came from.
+    private(set) var devices: Set<String> = []
     private(set) var breakpoints: Set<Breakpoint> = []
     /// Oldest first.
     private(set) var held: [HeldRequest] = []
@@ -73,13 +86,24 @@ final class TrafficModel {
     private var pending: [UInt64: HeldRequest] = [:]
     /// Row of each host that is not read, so that it shows once.
     private var unread: [String: Int] = [:]
+    /// Row of each request whose answer the app does not have whole yet.
+    private var receiving: [UInt64: Int] = [:]
+    /// Names of the devices by the port their requests arrive at.
+    private var names: [UInt16: String] = [:]
 
     func apply(_ events: [TrafficEvent], now: Date = .now) {
         for event in events {
             switch event {
-            case let .request(id, method, _, host, _, target, time):
-                waiting[id] = append(time, method, host, target, .waiting)
+            case let .request(id, method, _, host, _, target, via, time):
+                var row = TrafficRow(id: 0, time: time, method: method, host: host, path: target, outcome: .waiting)
+                row.via = via
+                row.device = names[via]
+                let place = append(row)
+                waiting[id] = place
+                receiving[id] = place
                 pending[id] = HeldRequest(id: id, method: method, host: host, path: target, since: time)
+            case let .done(id, duration, size, contentType):
+                measure(id, duration: duration, size: size, contentType: contentType)
             case let .held(id, atResponse, removable):
                 hold(id, atResponse: atResponse, removable: removable, now: now)
             case let .gaveUp(id):
@@ -91,20 +115,13 @@ final class TrafficModel {
             case let .failed(id, reason):
                 finish(id, .failed(reason))
             case let .passedThrough(host, listed):
-                if !listed, unread[host] == nil {
-                    unread[host] = append(now, "", host, "", .notRead)
-                }
+                passed(through: host, listed: listed, now: now)
             case .blocked, .projectProblem, .projectChanged:
                 // Nothing in the app blocks a host yet, and what happens to the project is not a row.
                 break
             }
         }
         trim()
-    }
-
-    /// The rows that are requests, and not hosts that are not read.
-    var requestCount: Int {
-        rows.count { !$0.method.isEmpty }
     }
 
     func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {
@@ -124,14 +141,39 @@ final class TrafficModel {
         held.remove(at: index)
     }
 
+    /// Names the device whose requests arrive at `port`. A port of its own also names the rows
+    /// that came in before its name was known; the port everything else shares does not.
+    func name(port: UInt16, _ device: String, ownPort: Bool) {
+        names[port] = device
+        guard ownPort else { return }
+        for index in rows.indices where rows[index].via == port && rows[index].device == nil {
+            rows[index].device = device
+        }
+        devices = Set(rows.compactMap(\.deviceText))
+    }
+
+    /// What arrives at `port` from now on is of this Mac again.
+    func forgetName(port: UInt16) {
+        names[port] = nil
+    }
+
     func markRead(host: String) {
         update(unread[host], to: .readFromNowOn)
     }
 
     func clear() {
         rows = []
+        requestCount = 0
+        devices = []
         waiting = [:]
         unread = [:]
+        receiving = [:]
+    }
+
+    /// A host that is not read shows once. One the user listed to pass through does not.
+    private func passed(through host: String, listed: Bool, now: Date) {
+        guard !listed, unread[host] == nil else { return }
+        unread[host] = append(TrafficRow(id: 0, time: now, method: "", host: host, path: "", outcome: .notRead))
     }
 
     /// What the project, or the user, did in place of the server.
@@ -175,31 +217,47 @@ final class TrafficModel {
         pending[id] = nil
     }
 
-    private func append(
-        _ time: Date,
-        _ method: String,
-        _ host: String,
-        _ path: String,
-        _ outcome: TrafficRow.Outcome
-    ) -> Int {
-        let row = TrafficRow(id: nextID, time: time, method: method, host: host, path: path, outcome: outcome)
+    /// Adds `row` under the next id, and returns it.
+    private func append(_ row: TrafficRow) -> Int {
+        var row = row
+        row.id = nextID
         rows.append(row)
         nextID += 1
+        if !row.method.isEmpty {
+            requestCount += 1
+        }
+        if let device = row.deviceText, !devices.contains(device) {
+            devices.insert(device)
+        }
         return row.id
     }
 
     /// Ids grow by one with each row, so the place of a row follows from the first one.
+    private func place(of id: Int?) -> Int? {
+        guard let id, let first = rows.first?.id, id >= first else { return nil }
+        return id - first
+    }
+
     private func update(_ id: Int?, to outcome: TrafficRow.Outcome) {
-        guard let id, let first = rows.first?.id, id >= first else { return }
-        rows[id - first].outcome = outcome
+        guard let index = place(of: id) else { return }
+        rows[index].outcome = outcome
+    }
+
+    private func measure(_ id: UInt64, duration: UInt64, size: UInt64, contentType: String?) {
+        guard let index = place(of: receiving.removeValue(forKey: id)) else { return }
+        rows[index].duration = duration
+        rows[index].size = size
+        rows[index].contentType = contentType
     }
 
     private func trim() {
         let extra = rows.count - Self.limit
         guard extra > 0 else { return }
+        requestCount -= rows.prefix(extra).count { !$0.method.isEmpty }
         rows.removeFirst(extra)
         let first = rows[0].id
         waiting = waiting.filter { $0.value >= first }
         unread = unread.filter { $0.value >= first }
+        receiving = receiving.filter { $0.value >= first }
     }
 }
