@@ -131,7 +131,7 @@ struct InspectorTests {
             defer: false
         )
         window.isReleasedWhenClosed = false
-        let inspector = InspectorView(row: row, load: { _ in details }, close: {}, tab: tab)
+        let inspector = InspectorView(row: row, load: { _ in details }, close: {}, tab: .constant(tab))
         window.contentView = NSHostingView(rootView: inspector)
         let content = try #require(window.contentView)
         for _ in 0 ..< 50 where textViews(in: content).first?.string.isEmpty != false {

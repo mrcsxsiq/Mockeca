@@ -31,12 +31,16 @@ struct MainView: View {
                         actions: capture.projectActions,
                         revision: capture.revision,
                         breakpoints: capture.traffic.breakpoints,
-                        setBreakpoint: { capture.setBreakpoint($0, enabled: $1) }
+                        setBreakpoint: { capture.setBreakpoint($0, enabled: $1) },
+                        repeatRequest: capture.paused || inspected.request == nil
+                            ? nil : { capture.repeatRequest(inspected) },
+                        tab: $view.tab
                     )
                     .inspectorColumnWidth(min: 380, ideal: 460, max: 720)
                 }
             }
         }
+        .focusedSceneValue(\.requestMenu, capture.requestMenu(for: inspected, view: view))
         .frame(minWidth: 960, minHeight: 560)
         .sheet(item: .constant(capture.traffic.held.first)) { held in
             HeldRequestView(capture: capture, held: held, waiting: capture.traffic.held.count - 1)
@@ -92,7 +96,8 @@ struct MainView: View {
                 onToggle: { capture.toggleBreakpoint($0) },
                 onRead: { capture.read(host: $0) },
                 selected: view.selected,
-                onSelect: { view.selected = $0 }
+                onSelect: { view.selected = $0 },
+                menu: { capture.requestMenu(for: $0, view: view) }
             )
             .overlay {
                 if shown.isEmpty {

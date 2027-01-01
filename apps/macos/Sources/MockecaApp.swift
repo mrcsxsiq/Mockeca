@@ -19,6 +19,7 @@ struct MockecaApp: App {
             }
             SidebarCommands()
             CaptureCommands(capture: delegate.capture)
+            RequestCommands()
         }
     }
 }

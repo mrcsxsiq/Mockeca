@@ -21,6 +21,8 @@ final class TrafficViewState {
     var device: String?
     /// The row whose details are open.
     var selected: TrafficRow.ID?
+    /// The tab of the details.
+    var tab = InspectorTab.response
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

@@ -4,7 +4,7 @@ mod common;
 
 use std::{collections::BTreeMap, io::Read, path::PathBuf, time::Instant};
 
-use common::Bench;
+use common::{Bench, failed};
 use flate2::{Compression, read::GzEncoder};
 use mockeca_core::{
     hosts::HostAction,
@@ -407,8 +407,8 @@ async fn a_dropped_connection_is_a_network_error_and_not_an_answer() {
         .send()
         .await;
 
-    assert!(secure.is_err(), "{secure:?}");
-    assert!(plain.is_err(), "{plain:?}");
+    assert!(failed(secure).await);
+    assert!(failed(plain).await);
     assert_eq!(bench.calls(), 0);
     assert!(matches!(bench.next().await, Event::Request { .. }));
     assert_eq!(
@@ -518,7 +518,7 @@ async fn a_mock_with_no_connection_drops_it_after_the_delays() {
 
     let answer = bench.send("GET", "/kind", "").await.unwrap();
 
-    assert!(answer.is_err(), "{answer:?}");
+    assert!(failed(answer).await);
     assert!(started.elapsed().as_millis() >= 300);
     assert!(matches!(bench.next().await, Event::Request { .. }));
     assert_eq!(
@@ -816,7 +816,7 @@ async fn a_rule_can_wait_and_drop_and_does_not_touch_what_the_popup_answered() {
     let mut bench = ruled(vec![rule("Down", Vec::new(), actions)]).await;
     let started = Instant::now();
 
-    assert!(bench.send("GET", "/down", "").await.unwrap().is_err());
+    assert!(failed(bench.send("GET", "/down", "").await.unwrap()).await);
     assert!(started.elapsed().as_millis() >= 1000);
     assert!(matches!(bench.next().await, Event::Request { .. }));
     assert_eq!(
@@ -912,7 +912,7 @@ async fn the_active_scenario_chooses_for_every_endpoint() {
         orders.text().await.unwrap(),
         r#"{"error":"server_error","message":"Simulated server error."}"#
     );
-    assert!(products.is_err(), "{products:?}");
+    assert!(failed(products).await);
     // Its own policy for what has no endpoint, and none of the rules.
     assert_eq!(other.status(), 501);
     assert_eq!(bench.calls(), 0);

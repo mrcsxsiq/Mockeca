@@ -346,6 +346,12 @@ impl Captures {
         *self = Self::default();
     }
 
+    pub fn remove(&mut self, id: u64) {
+        if let Some(record) = self.records.remove(&id) {
+            self.bytes -= record.weight();
+        }
+    }
+
     fn trim(&mut self, count: usize, bytes: usize) {
         while self.records.len() > count {
             if let Some((_, record)) = self.records.pop_first() {

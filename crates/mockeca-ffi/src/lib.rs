@@ -503,6 +503,23 @@ impl Engine {
         Some(ExchangeDetails::of(&record, curl))
     }
 
+    /// Forgets what was said in the exchange `id`.
+    pub fn forget(&self, id: u64) {
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.forget(id);
+        }
+    }
+
+    /// Sends the request of the exchange `id` again. It shows in the traffic as any other.
+    pub fn repeat_request(&self, id: u64) -> Result<(), EngineError> {
+        let proxy = lock(&self.proxy);
+        let proxy = proxy
+            .as_ref()
+            .ok_or_else(|| failed("the proxy is not running"))?;
+        self.runtime.spawn(proxy.repeat(id).map_err(failed)?);
+        Ok(())
+    }
+
     /// Forgets what was said in every exchange.
     pub fn clear_details(&self) {
         if let Some(proxy) = lock(&self.proxy).as_ref() {
@@ -835,6 +852,11 @@ mod tests {
         assert!(ask(port, "/v1/orders").starts_with("HTTP/1.1 503"));
         let next = engine.next_time(1, None).unwrap();
         assert_eq!((next.delay_ms, next.mocks.len()), (5, 1));
+
+        engine.repeat_request(1).unwrap();
+        engine.forget(1);
+        assert!(engine.details(1).is_none());
+        assert!(engine.repeat_request(1).is_err());
 
         // What is gone is an error, and not a silent change.
         assert!(engine.choose_answer(99, NextAnswer::Real).is_err());

@@ -169,6 +169,15 @@ pub fn breakpoint(method: &str, path: &str) -> Breakpoint {
     }
 }
 
+/// Whether the app got a network error, and no answer. Over `HTTP/2` the status now and then
+/// leaves before the stream is reset, and the app then fails reading the body.
+pub async fn failed(answer: reqwest::Result<reqwest::Response>) -> bool {
+    match answer {
+        Err(_) => true,
+        Ok(answer) => answer.bytes().await.is_err(),
+    }
+}
+
 pub fn authority() -> CertificateAuthority {
     CertificateAuthority::load_or_create(&InMemory::default()).unwrap()
 }
