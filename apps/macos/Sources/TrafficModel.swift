@@ -51,6 +51,13 @@ struct Breakpoint: Hashable {
     let method: String
     let host: String
     let path: String
+    /// Stops with the answer ready, and not before the server.
+    var atResponse = false
+
+    /// The same place, on one side or the other.
+    func atResponse(_ side: Bool) -> Breakpoint {
+        Breakpoint(method: method, host: host, path: path, atResponse: side)
+    }
 }
 
 /// A request waiting for the user.

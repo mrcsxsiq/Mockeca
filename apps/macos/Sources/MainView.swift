@@ -27,7 +27,11 @@ struct MainView: View {
                     InspectorView(
                         row: inspected,
                         load: { await capture.details(of: $0) },
-                        close: { view.selected = nil }
+                        close: { view.selected = nil },
+                        actions: capture.projectActions,
+                        revision: capture.revision,
+                        breakpoints: capture.traffic.breakpoints,
+                        setBreakpoint: { capture.setBreakpoint($0, enabled: $1) }
                     )
                     .inspectorColumnWidth(min: 380, ideal: 460, max: 720)
                 }
@@ -85,7 +89,7 @@ struct MainView: View {
                 breakpoints: capture.traffic.breakpoints,
                 layout: view.layout,
                 onLayout: { view.layout = $0 },
-                onToggle: { capture.setBreakpoint($0, enabled: !capture.traffic.breakpoints.contains($0)) },
+                onToggle: { capture.toggleBreakpoint($0) },
                 onRead: { capture.read(host: $0) },
                 selected: view.selected,
                 onSelect: { view.selected = $0 }

@@ -12,8 +12,10 @@ use std::{
 
 use mockeca_core::{
     ca::CertificateAuthority,
+    capture::Record,
     devices::{self, Devices},
     hosts::{HostAction, HostPolicy},
+    next::{Answer, Unusable},
     project::{Project, Snapshot, Unmatched},
     proxy::{self, Breakpoint, By, Config, Decision, Event, Origin, RunningProxy, Side},
     undo,
@@ -21,10 +23,12 @@ use mockeca_core::{
 use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 
 mod details;
+mod next;
 
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
 };
+pub use next::{MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
 
 uniffi::setup_scaffolding!();
 
@@ -387,6 +391,11 @@ impl Engine {
         Ok(())
     }
 
+    /// Makes a project of a folder that is empty or new. One that is a project already stays.
+    pub fn create_project(&self, folder: &str) -> Result<(), EngineError> {
+        Project::create(Path::new(folder)).map_err(failed)
+    }
+
     /// Stops using a project: everything goes to the server again.
     pub fn close_project(&self) {
         if let Some(watcher) = lock(&self.watcher).take() {
@@ -457,10 +466,28 @@ impl Engine {
         }
     }
 
-    /// Holds the requests to `path`, whatever their query, or stops holding them.
-    pub fn set_breakpoint(&self, method: String, host: String, path: String, on: bool) {
+    /// Holds the requests to `path`, whatever their query, before the server or with their
+    /// answer ready, or stops holding them.
+    pub fn set_breakpoint(
+        &self,
+        method: String,
+        host: String,
+        path: String,
+        at_response: bool,
+        on: bool,
+    ) {
         if let Some(proxy) = lock(&self.proxy).as_ref() {
-            let breakpoint = Breakpoint { method, host, path };
+            let side = if at_response {
+                Side::Response
+            } else {
+                Side::Request
+            };
+            let breakpoint = Breakpoint {
+                method,
+                host,
+                path,
+                side,
+            };
             proxy.set_breakpoint(breakpoint, on);
         }
     }
@@ -481,6 +508,66 @@ impl Engine {
         if let Some(proxy) = lock(&self.proxy).as_ref() {
             proxy.clear_records();
         }
+    }
+
+    /// What answers the next call like the exchange `id`, with `scenario` on. `None` with no
+    /// project, or when the exchange is not remembered.
+    pub fn next_time(&self, id: u64, scenario: Option<String>) -> Option<NextTime> {
+        let proxy = lock(&self.proxy);
+        Some(proxy.as_ref()?.next(id, scenario.as_deref())?.into())
+    }
+
+    /// Chooses who answers calls like the exchange `id`, and writes it in the project.
+    pub fn choose_answer(&self, id: u64, answer: NextAnswer) -> Result<(), EngineError> {
+        self.change_for(id, |record, project| project.choose(record, &answer.into()))
+    }
+
+    /// The delay of calls like the exchange `id`, written in the project.
+    pub fn set_delay(&self, id: u64, delay_ms: u64) -> Result<(), EngineError> {
+        self.change_for(id, |record, project| project.delay(record, delay_ms))
+    }
+
+    /// Copies the response of the exchange `id` into a mock of the project, with its secrets
+    /// hidden. `choose` also makes it the answer of the next calls.
+    pub fn mock_response(
+        &self,
+        id: u64,
+        name: &str,
+        of_server: bool,
+        choose: bool,
+    ) -> Result<MockRef, EngineError> {
+        self.change_for(id, |record, project| {
+            let (endpoint, mock) = project.mock_of(record, name, of_server)?;
+            if choose {
+                project.choose(record, &Answer::Mock(mock.clone()))?;
+            }
+            Ok(MockRef { endpoint, mock })
+        })
+    }
+
+    /// A mock of the open project, to edit.
+    pub fn mock(&self, mock: MockRef) -> Option<MockDetails> {
+        let endpoint = lock(&self.proxy).as_ref()?.endpoint(&mock.endpoint)?;
+        Some(MockDetails::of(&endpoint, endpoint.mock(&mock.mock)?))
+    }
+
+    /// Writes what was edited of a mock.
+    pub fn change_mock(&self, endpoint: &str, changed: MockDetails) -> Result<(), EngineError> {
+        let proxy = lock(&self.proxy);
+        let proxy = proxy
+            .as_ref()
+            .ok_or_else(|| failed("the proxy is not running"))?;
+        let change = |project: &mut Project| {
+            let mock = project.endpoints.get(endpoint);
+            let mock = mock.and_then(|endpoint| endpoint.mock(&changed.id));
+            let mock = mock.ok_or(Unusable::Gone)?;
+            let once = changed.once;
+            let mock = changed.applied_to(mock);
+            let id = mock.id.clone();
+            project.change_mock(endpoint, mock)?;
+            project.set_once(endpoint, &id, once)
+        };
+        proxy.change_project(change).map_err(failed)
     }
 
     /// Sends a held request to the server. `false` when the app is no longer waiting.
@@ -542,6 +629,24 @@ impl Engine {
 }
 
 impl Engine {
+    /// Changes the open project out of what was said in the exchange `id`.
+    fn change_for<T>(
+        &self,
+        id: u64,
+        change: impl FnOnce(&Record, &mut Project) -> Result<T, Unusable>,
+    ) -> Result<T, EngineError> {
+        let proxy = lock(&self.proxy);
+        let proxy = proxy
+            .as_ref()
+            .ok_or_else(|| failed("the proxy is not running"))?;
+        let record = proxy
+            .record(id)
+            .ok_or_else(|| failed("the request is no longer kept"))?;
+        proxy
+            .change_project(|project| change(&record, project))
+            .map_err(failed)
+    }
+
     /// The port of an emulator, opened the first time it connects.
     fn port_of(&self, serial: &str) -> io::Result<u16> {
         let mut ports = lock(&self.ports);
@@ -634,6 +739,7 @@ async fn forward(mut events: mpsc::UnboundedReceiver<Event>, listener: Arc<dyn T
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mockeca_core::secrets::InMemory;
 
     #[test]
     fn reports_the_engine_version() {
@@ -665,6 +771,78 @@ mod tests {
         assert!(problem.contains("project.json"), "{problem}");
 
         watcher.abort();
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// Asks the proxy of `engine` for a path of a server that is never reached.
+    fn ask(port: u16, path: &str) -> String {
+        use std::io::{Read, Write};
+
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let request = format!(
+            "GET http://api.example.com{path} HTTP/1.1\r\nHost: api.example.com\r\n\
+             Connection: close\r\n\r\n"
+        );
+        stream.write_all(request.as_bytes()).unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        answer
+    }
+
+    #[test]
+    fn a_response_is_made_a_mock_and_edited_through_the_bridge() {
+        let folder = std::env::temp_dir().join(format!("mockeca-bridge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        // With no mock, the proxy answers by itself: nothing leaves this machine.
+        let settings = r#"{"version": 1, "unmatched": {"policy": "error", "status": 503}}"#;
+        std::fs::write(folder.join("project.json"), settings).unwrap();
+
+        // A proxy with an authority of its own, and not the one of the Keychain.
+        let engine = Engine::new().unwrap();
+        let (sender, _events) = mpsc::unbounded_channel();
+        let mut hosts = HostPolicy::default();
+        hosts.set("api.example.com", HostAction::Read);
+        let config = Config {
+            listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            hosts,
+            authority: CertificateAuthority::load_or_create(&InMemory::default()).unwrap(),
+            extra_roots: Vec::new(),
+        };
+        let proxy = engine
+            .runtime
+            .block_on(proxy::start(config, sender))
+            .unwrap();
+        let port = proxy.address().port();
+        proxy.set_project(Project::load(&folder).unwrap(), folder.clone());
+        *lock(&engine.proxy) = Some(proxy);
+
+        assert!(ask(port, "/v1/orders").starts_with("HTTP/1.1 503"));
+        let next = engine.next_time(1, None).unwrap();
+        assert_eq!(next.answer, NextAnswer::Unmatched);
+
+        let made = engine.mock_response(1, "Copy", false, true).unwrap();
+        let mut mock = engine.mock(made.clone()).unwrap();
+        assert_eq!((mock.status, mock.once), (503, false));
+
+        mock.status = 200;
+        mock.body = Some(r#"{"total": 2}"#.to_owned());
+        engine.change_mock(&made.endpoint, mock.clone()).unwrap();
+        engine.set_delay(1, 5).unwrap();
+        assert_eq!(engine.mock(made.clone()).unwrap(), mock);
+        let answer = ask(port, "/v1/orders");
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        assert!(answer.ends_with(r#"{"total": 2}"#), "{answer}");
+
+        engine.choose_answer(1, NextAnswer::Unmatched).unwrap();
+        assert!(ask(port, "/v1/orders").starts_with("HTTP/1.1 503"));
+        let next = engine.next_time(1, None).unwrap();
+        assert_eq!((next.delay_ms, next.mocks.len()), (5, 1));
+
+        // What is gone is an error, and not a silent change.
+        assert!(engine.choose_answer(99, NextAnswer::Real).is_err());
+        mock.id = "gone".to_owned();
+        assert!(engine.change_mock(&made.endpoint, mock).is_err());
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

@@ -207,7 +207,7 @@ impl Handler {
         }
         let origin = if !breakpoints {
             None
-        } else if shared.stops(&method, &host, path) {
+        } else if shared.stops(&method, &host, path, Side::Request) {
             Some(Origin::App)
         } else if stops_here {
             Some(Origin::Project)
@@ -238,6 +238,9 @@ impl Handler {
             }
             let stops = breakpoints && endpoint.breakpoint.response;
             exchange.stop_response = stops.then_some(Origin::Project);
+        }
+        if breakpoints && shared.stops(&method, &host, path, Side::Response) {
+            exchange.stop_response = Some(Origin::App);
         }
         // The body leaves with the request: it is taken in now for what may be typed when the
         // answer stops.

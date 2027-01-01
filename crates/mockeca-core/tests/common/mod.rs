@@ -27,7 +27,7 @@ use hyper_util::{
 use mockeca_core::{
     ca::CertificateAuthority,
     hosts::{HostAction, HostPolicy},
-    proxy::{self, Breakpoint, Config, Event, RunningProxy, Step},
+    proxy::{self, Breakpoint, Config, Event, RunningProxy, Side, Step},
     secrets::InMemory,
 };
 use rustls_pki_types::CertificateDer;
@@ -162,6 +162,7 @@ impl Bench {
 
 pub fn breakpoint(method: &str, path: &str) -> Breakpoint {
     Breakpoint {
+        side: Side::Request,
         method: method.to_owned(),
         host: "localhost".to_owned(),
         path: path.to_owned(),

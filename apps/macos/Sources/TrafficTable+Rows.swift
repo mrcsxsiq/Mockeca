@@ -45,7 +45,7 @@ extension TrafficTableController: NSTableViewDataSource, NSTableViewDelegate {
     private func gutterCell(_ row: TrafficRow) -> NSView? {
         guard let breakpoint = row.breakpoint else { return nil }
         let cell = reuse(BreakpointCell(frame: .zero))
-        cell.show(path: row.path, isSet: breakpoints.contains(breakpoint)) { [weak self] in
+        cell.show(path: row.path, sides: breakpoints.sides(of: breakpoint)) { [weak self] in
             self?.onToggle(breakpoint)
         }
         return cell

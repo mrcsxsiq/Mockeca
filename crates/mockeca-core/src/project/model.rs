@@ -169,6 +169,16 @@ impl Respond {
         }
     }
 
+    pub fn delay_ms_mut(&mut self) -> &mut u64 {
+        match self {
+            Self::None { delay_ms }
+            | Self::Real { delay_ms }
+            | Self::Fixed { delay_ms, .. }
+            | Self::Sequence { delay_ms, .. }
+            | Self::Random { delay_ms, .. } => delay_ms,
+        }
+    }
+
     /// Every `use` of the mode: ids of mocks, or [`REAL`].
     pub fn answers(&self) -> Vec<&str> {
         match self {

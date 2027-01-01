@@ -83,6 +83,25 @@ impl Project {
         Ok(project)
     }
 
+    /// Makes a project of `folder`, which may not exist yet, unless it is one already. A
+    /// folder with other things in it is left alone.
+    pub fn create(folder: &Path) -> Result<(), ProjectError> {
+        if folder.join(SETTINGS).exists() {
+            return Ok(());
+        }
+        // Hidden files, such as those of the Finder or of Git, do not count.
+        let used = fs::read_dir(folder).is_ok_and(|entries| {
+            entries
+                .flatten()
+                .any(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+        });
+        if used {
+            let reason = "choose an empty folder or a project folder";
+            return Err(ProjectError::new(SETTINGS, reason));
+        }
+        Self::default().save(folder)
+    }
+
     /// Writes the files whose content changed, each one in full or not at all. Files of
     /// endpoints that are not in `self` are left alone: see [`delete_endpoint`].
     pub fn save(&self, folder: &Path) -> Result<(), ProjectError> {
@@ -105,6 +124,23 @@ impl Project {
             scenarios: self.scenarios.clone(),
         };
         write(folder, SCENARIOS, &scenarios)
+    }
+
+    /// Writes the endpoints and settings that differ from those of `before`, and no other file,
+    /// so that what was written by hand stays as it is.
+    pub fn save_changes(&self, before: &Self, folder: &Path) -> Result<(), ProjectError> {
+        self.validate()?;
+        if before.settings != self.settings {
+            write(folder, SETTINGS, &self.settings)?;
+        }
+        let directory = folder.join(ENDPOINTS);
+        fs::create_dir_all(&directory).map_err(|error| ProjectError::new(ENDPOINTS, error))?;
+        for (id, endpoint) in &self.endpoints {
+            if before.endpoints.get(id) != Some(endpoint) {
+                write(folder, &endpoint_file(id), endpoint)?;
+            }
+        }
+        Ok(())
     }
 
     /// An id for a new endpoint, from its method and path, that no other has.
