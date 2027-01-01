@@ -155,7 +155,10 @@ async fn a_name_that_is_not_plain_text_is_encoded_in_the_header() {
 
     let response = get(&bench, "/name").await;
 
-    assert_eq!(response.headers()["x-mockeca"], "Caf%C3%A9 cr%C3%A8me, 100%25");
+    assert_eq!(
+        response.headers()["x-mockeca"],
+        "Caf%C3%A9 cr%C3%A8me, 100%25"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
