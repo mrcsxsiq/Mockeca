@@ -41,6 +41,17 @@ CODE_SIGN_IDENTITY = Apple Development
 DEVELOPMENT_TEAM = YOUR_TEAM_ID
 ```
 
+## Command line
+
+The proxy runs on its own, without the window. It listens on this Mac only, decrypts the hosts you name and tunnels the others:
+
+```sh
+cargo run -p mockeca-cli -- run --read api.example.com
+cargo run -p mockeca-cli -- certificate > mockeca-ca.pem
+```
+
+A device has to trust that certificate to be read. The first run creates it, with its private key in your Keychain.
+
 ## Documents
 
 | Document | What is in it |

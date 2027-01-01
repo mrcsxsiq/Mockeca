@@ -1187,6 +1187,7 @@ name = "mockeca-cli"
 version = "0.1.0"
 dependencies = [
  "mockeca-core",
+ "tokio",
 ]
 
 [[package]]
@@ -1201,6 +1202,7 @@ dependencies = [
  "rcgen",
  "reqwest",
  "rustls-pki-types",
+ "rustls-platform-verifier",
  "security-framework",
  "thiserror",
  "time",

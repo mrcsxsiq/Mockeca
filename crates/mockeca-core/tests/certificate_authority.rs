@@ -1,10 +1,10 @@
 //! A client that trusts the authority must accept its certificates without warnings.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use mockeca_core::{
     ca::{CertificateAuthority, CertificateError},
-    secrets::{SecretError, SecretStore},
+    secrets::{InMemory, SecretStore},
 };
 use rustls_pki_types::{CertificateDer, ServerName};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -14,22 +14,8 @@ use tokio_rustls::{
 };
 use x509_parser::prelude::{FromDer, GeneralName, X509Certificate};
 
-#[derive(Default)]
-struct Memory(Mutex<Option<Vec<u8>>>);
-
-impl SecretStore for Memory {
-    fn read(&self) -> Result<Option<Vec<u8>>, SecretError> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-
-    fn write(&self, secret: &[u8]) -> Result<(), SecretError> {
-        *self.0.lock().unwrap() = Some(secret.to_vec());
-        Ok(())
-    }
-}
-
 fn new_authority() -> CertificateAuthority {
-    CertificateAuthority::load_or_create(&Memory::default()).unwrap()
+    CertificateAuthority::load_or_create(&InMemory::default()).unwrap()
 }
 
 #[tokio::test]
@@ -96,7 +82,7 @@ fn two_certificates_never_share_a_serial_number() {
 
 #[test]
 fn the_authority_is_created_once_for_each_store() {
-    let store = Memory::default();
+    let store = InMemory::default();
 
     let first = CertificateAuthority::load_or_create(&store).unwrap();
     let again = CertificateAuthority::load_or_create(&store).unwrap();
@@ -108,7 +94,7 @@ fn the_authority_is_created_once_for_each_store() {
 
 #[tokio::test]
 async fn a_loaded_authority_signs_as_the_one_that_was_created() {
-    let store = Memory::default();
+    let store = InMemory::default();
     let created = CertificateAuthority::load_or_create(&store).unwrap();
 
     let loaded = CertificateAuthority::load_or_create(&store).unwrap();
@@ -125,7 +111,7 @@ fn what_is_exported_has_no_private_key() {
 
 #[test]
 fn a_damaged_authority_is_reported_and_kept() {
-    let store = Memory::default();
+    let store = InMemory::default();
     store.write(b"not a certificate").unwrap();
 
     let result = CertificateAuthority::load_or_create(&store);

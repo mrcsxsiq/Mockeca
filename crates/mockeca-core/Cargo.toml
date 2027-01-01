@@ -8,16 +8,18 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+hudsucker = { version = "0.25", default-features = false, features = ["rcgen-ca", "rustls-client", "http2"] }
+hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "tls12", "aws-lc-rs"] }
 rcgen = { version = "0.14", features = ["x509-parser"] }
 rustls-pki-types = "1"
+rustls-platform-verifier = "0.7"
 thiserror = "2"
 time = "0.3"
+tokio = { version = "1", features = ["net", "rt", "sync", "time"] }
 
 [dev-dependencies]
 http-body-util = "0.1"
-hudsucker = { version = "0.25", default-features = false, features = ["rcgen-ca", "rustls-client", "http2"] }
 hyper = { version = "1", features = ["server", "http1", "http2"] }
-hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "tls12", "aws-lc-rs"] }
 hyper-util = { version = "0.1", features = ["tokio", "server-auto"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "stream"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time"] }

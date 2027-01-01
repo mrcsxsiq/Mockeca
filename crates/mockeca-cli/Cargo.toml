@@ -13,3 +13,4 @@ path = "src/main.rs"
 
 [dependencies]
 mockeca-core.workspace = true
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync"] }
