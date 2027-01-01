@@ -1,7 +1,10 @@
 //! Which hosts Mockeca reads: the first step of what happens to a request (SPEC section 3).
 
+use serde::{Deserialize, Serialize};
+
 /// What to do with the traffic of a host.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum HostAction {
     /// Decrypt it. Everything else in the product applies only to these hosts.
     Read,
