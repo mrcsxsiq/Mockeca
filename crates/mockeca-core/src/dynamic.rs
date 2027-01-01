@@ -44,25 +44,34 @@ pub fn uses_body(text: &str) -> bool {
 /// A body. In JSON, a token that is a whole string keeps the type of its value, and one inside
 /// a longer string stays text. Nothing else of the body changes.
 pub fn body(text: &str, facts: &Facts) -> String {
+    filled(text, Some(facts))
+}
+
+/// A body as it could look, for the editor: made up values stand where a request gives one.
+pub fn sample(text: &str) -> String {
+    filled(text, None)
+}
+
+fn filled(text: &str, request: Option<&Facts>) -> String {
     if !text.contains("{{") {
         return text.to_owned();
     }
     let now = OffsetDateTime::now_utc();
     let Some(strings) = json_text::find(text, |_, first| first == b'"') else {
-        return replaced(text, facts, now, str::to_owned);
+        return replaced(text, request, now, str::to_owned);
     };
     let whole: Vec<_> = strings
         .into_iter()
         .filter_map(|span| {
             let string = json_text::as_text(&text[span.clone()]);
             let token = string.strip_prefix("{{")?.strip_suffix("}}")?;
-            let value = value(token, facts, now)?;
+            let value = value(token, request, now)?;
             Some((span, value.as_json()))
         })
         .collect();
     let text = json_text::splice(text, &whole);
     // What is left is inside longer strings.
-    replaced(&text, facts, now, |value| {
+    replaced(&text, request, now, |value| {
         let quoted = quoted(value);
         quoted[1..quoted.len() - 1].to_owned()
     })
@@ -70,13 +79,13 @@ pub fn body(text: &str, facts: &Facts) -> String {
 
 /// A header, where everything is text.
 pub fn header(text: &str, facts: &Facts) -> String {
-    replaced(text, facts, OffsetDateTime::now_utc(), str::to_owned)
+    replaced(text, Some(facts), OffsetDateTime::now_utc(), str::to_owned)
 }
 
 /// `text` with its tokens replaced. One that is not known stays as it is written.
 fn replaced(
     text: &str,
-    facts: &Facts,
+    request: Option<&Facts>,
     now: OffsetDateTime,
     escape: impl Fn(&str) -> String,
 ) -> String {
@@ -86,7 +95,7 @@ fn replaced(
         let (before, from) = rest.split_at(open);
         result.push_str(before);
         let found = from[2..].find("}}").and_then(|close| {
-            let value = value(&from[2..close + 2], facts, now)?;
+            let value = value(&from[2..close + 2], request, now)?;
             Some((value, close + 4))
         });
         match found {
@@ -104,7 +113,7 @@ fn replaced(
     result
 }
 
-fn value(token: &str, facts: &Facts, now: OffsetDateTime) -> Option<Value> {
+fn value(token: &str, request: Option<&Facts>, now: OffsetDateTime) -> Option<Value> {
     let token = token.trim();
     let text = |value: String| Some(Value::Text(value));
     match token {
@@ -116,7 +125,10 @@ fn value(token: &str, facts: &Facts, now: OffsetDateTime) -> Option<Value> {
             let last = LAST_NAMES[below(LAST_NAMES.len())];
             return text(format!("{first} {last}"));
         }
-        "count" => return Some(Value::Json(facts.call.to_string())),
+        "count" => {
+            let call = request.map_or(1, |facts| facts.call);
+            return Some(Value::Json(call.to_string()));
+        }
         _ => {}
     }
     if let Some(range) = token.strip_prefix("number ") {
@@ -127,6 +139,14 @@ fn value(token: &str, facts: &Facts, now: OffsetDateTime) -> Option<Value> {
         return Some(Value::Json(number(low, high).to_string()));
     }
     let (source, name) = token.split_once('.')?;
+    let Some(facts) = request else {
+        return match source {
+            "path" => text("1042".to_owned()),
+            "query" => text("1".to_owned()),
+            "body" => Some(Value::Json("1042".to_owned())),
+            _ => None,
+        };
+    };
     match source {
         "path" => text(facts.params.get(name)?.clone()),
         "query" => {

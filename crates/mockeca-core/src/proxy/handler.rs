@@ -17,7 +17,7 @@ use hudsucker::{
 
 use super::{By, Decision, Event, Origin, Shared, Side, Step, measured::Measured};
 use crate::{
-    encoding,
+    dynamic, encoding,
     facts::Facts,
     hosts::HostAction,
     matching::Call,
@@ -101,8 +101,9 @@ impl Handler {
             device: own.as_deref(),
             active: active.as_deref(),
         };
-        // The body is taken in only when choosing the endpoint, or a rule, needs it. With the
-        // mocks off, the scenario is skipped too, and rules are only there to stop.
+        // The body is taken in only when choosing the endpoint, a rule, or what may be typed at
+        // a popup needs it. With the mocks off, the scenario is skipped too, and rules are only
+        // there to stop.
         let (set, needs_body) = {
             let session = shared.session();
             let set = if mocks {
@@ -114,11 +115,13 @@ impl Handler {
                 && session
                     .rules()
                     .need_request_body(&set, method.as_str(), path);
-            let needs = for_rules || session.needs_body(method.as_str(), &host, path);
+            let may_stop = breakpoints && session.rules().may_stop(&set, method.as_str(), path);
+            let needs = for_rules || may_stop || session.needs_body(method.as_str(), &host, path);
             (set, needs)
         };
         let headers = req.headers().clone();
-        let (req, body) = if needs_body {
+        let mut body_read = needs_body;
+        let (mut req, body) = if needs_body {
             match buffered(req).await {
                 Ok(read) => read,
                 Err(reason) => {
@@ -204,8 +207,8 @@ impl Handler {
             && let Decision::Answer { status, body } = shared.hold(id, Side::Request, origin).await
         {
             // An answer given at the popup is final.
-            let answer = given(status, body);
-            return self.deliver(exchange, answer, Some(By::Popup)).await.into();
+            let unread = (!body_read).then_some(req);
+            return self.typed(exchange, unread, status, &body).await;
         }
 
         // 4. Who answers. With the mocks off, the server, and no delay either.
@@ -223,6 +226,21 @@ impl Handler {
             }
             let stops = breakpoints && endpoint.breakpoint.response;
             exchange.stop_response = stops.then_some(Origin::Project);
+        }
+        // The body leaves with the request: it is taken in now for what may be typed when the
+        // answer stops.
+        if exchange.stop_response.is_some() && !body_read {
+            match buffered(req).await {
+                Ok((rebuilt, body)) => {
+                    req = rebuilt;
+                    exchange.facts.body = body;
+                    body_read = true;
+                }
+                Err(reason) => {
+                    shared.send(Event::Failed { id, reason });
+                    return not_received();
+                }
+            }
         }
         // A choice that stops, of the policy or of a scenario. Nothing is asked twice: not
         // after the breakpoint of the request.
@@ -242,8 +260,8 @@ impl Handler {
         if let Some(origin) = asks {
             return match shared.hold(id, Side::Request, origin).await {
                 Decision::Answer { status, body } => {
-                    let answer = given(status, body);
-                    self.deliver(exchange, answer, Some(By::Popup)).await.into()
+                    let unread = (!body_read).then_some(req);
+                    self.typed(exchange, unread, status, &body).await
                 }
                 Decision::Continue => self.forward(exchange, req),
             };
@@ -251,7 +269,7 @@ impl Handler {
         match reply {
             Reply::Mock(mock) => {
                 exchange.delay_ms += mock.delay_ms;
-                if mock::needs_body(&mock) && !needs_body {
+                if mock::needs_body(&mock) && !body_read {
                     match buffered(req).await {
                         Ok((_, body)) => exchange.facts.body = body,
                         Err(reason) => {
@@ -312,6 +330,33 @@ impl Handler {
                 }
             }
         }
+    }
+
+    /// Answers with what was typed at the popup. `unread` is the request, when its body was
+    /// not taken in.
+    async fn typed(
+        &self,
+        mut exchange: Exchange,
+        unread: Option<Request<Body>>,
+        status: u16,
+        body: &str,
+    ) -> RequestOrResponse {
+        if let Some(req) = unread
+            && dynamic::uses_body(body)
+        {
+            match buffered(req).await {
+                Ok((_, read)) => exchange.facts.body = read,
+                Err(reason) => {
+                    self.shared.send(Event::Failed {
+                        id: exchange.id,
+                        reason,
+                    });
+                    return not_received();
+                }
+            }
+        }
+        let answer = given(status, body, &exchange.facts);
+        self.deliver(exchange, answer, Some(By::Popup)).await.into()
     }
 
     /// Never answers. The app closes the connection when it has waited enough, and `hyper`
@@ -436,7 +481,7 @@ impl Handler {
             && let Decision::Answer { status, body } =
                 self.shared.hold(id, Side::Response, origin).await
         {
-            response = given(status, body);
+            response = given(status, &body, &exchange.facts);
             by = Some(By::Popup);
             exchange.drop_by = None;
         }
@@ -624,8 +669,9 @@ fn request_event(id: u64, method: &Method, uri: &Uri, host: String, via: u16) ->
 }
 
 /// A JSON given at a breakpoint.
-fn given(status: u16, body: String) -> Response<Body> {
-    mock::marked(mock::json(status, body), "breakpoint")
+/// What was typed at the popup, its dynamic values filled in.
+fn given(status: u16, body: &str, facts: &Facts) -> Response<Body> {
+    mock::marked(mock::json(status, dynamic::body(body, facts)), "breakpoint")
 }
 
 /// For a body that stopped half way.

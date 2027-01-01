@@ -4,6 +4,7 @@ pub mod android;
 pub mod ca;
 pub mod devices;
 mod dynamic;
+pub mod editor;
 mod encoding;
 pub mod facts;
 pub mod hosts;

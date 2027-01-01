@@ -110,6 +110,12 @@ impl Rules {
             .any(|compiled| compiled.reads(&[Field::RequestBody]))
     }
 
+    /// Whether one of them may hold the request or its answer.
+    pub fn may_stop(&self, set: &RuleSet, method: &str, path: &str) -> bool {
+        self.in_scope(set, method, path)
+            .any(|compiled| compiled.rule.actions.contains(&Action::Breakpoint))
+    }
+
     /// Whether it takes the body of the response.
     pub fn need_response_body(&self, set: &RuleSet, method: &str, path: &str) -> bool {
         self.in_scope(set, method, path).any(|compiled| {

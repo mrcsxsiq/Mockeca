@@ -146,7 +146,7 @@ pub fn splice(text: &str, changes: &[(Range<usize>, String)]) -> String {
 }
 
 /// The byte after the quote that closes the string that opens at `start`.
-fn end_of_string(bytes: &[u8], start: usize) -> usize {
+pub fn end_of_string(bytes: &[u8], start: usize) -> usize {
     let mut at = start + 1;
     while let Some(&byte) = bytes.get(at) {
         match byte {

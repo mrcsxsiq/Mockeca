@@ -29,6 +29,30 @@ const BATCH: Duration = Duration::from_millis(250);
 /// How often the files of the open project are looked at.
 const LOOK: Duration = Duration::from_millis(500);
 
+/// The line, from 1, where the text stops being JSON. `None` when it is JSON.
+#[uniffi::export]
+pub fn json_error_line(text: &str) -> Option<u32> {
+    mockeca_core::editor::error_line(text).map(|line| u32::try_from(line).unwrap_or(u32::MAX))
+}
+
+/// The JSON indented, its numbers and strings as they were. `None` when it is not JSON.
+#[uniffi::export]
+pub fn json_formatted(text: &str) -> Option<String> {
+    mockeca_core::editor::format(text)
+}
+
+/// The JSON with no space between its parts. `None` when it is not JSON.
+#[uniffi::export]
+pub fn json_compacted(text: &str) -> Option<String> {
+    mockeca_core::editor::compact(text)
+}
+
+/// The text with made up values in place of its dynamic ones.
+#[uniffi::export]
+pub fn json_preview(text: &str) -> String {
+    mockeca_core::editor::preview(text)
+}
+
 /// Version of the engine linked into the app.
 #[uniffi::export]
 pub fn engine_version() -> String {

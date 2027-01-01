@@ -239,6 +239,56 @@ async fn a_response_breakpoint_holds_what_the_server_said_and_can_replace_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn what_is_typed_at_a_popup_has_its_dynamic_values_filled_in() {
+    let post = |path: &str, respond| {
+        let mut endpoint = endpoint(path, respond);
+        endpoint.method = "POST".to_owned();
+        endpoint
+    };
+    let mut at_request = post("/ask/:id", fixed(false));
+    at_request.breakpoint.request = true;
+    let mut at_response = post("/real", Respond::Real { delay_ms: 0 });
+    at_response.breakpoint.response = true;
+    let ruled = post("/ruled", Respond::Real { delay_ms: 0 });
+    let project = Project {
+        endpoints: BTreeMap::from([
+            ("ask".to_owned(), at_request),
+            ("real".to_owned(), at_response),
+            ("ruled".to_owned(), ruled),
+        ]),
+        rules: vec![Rule {
+            path: "/ruled".to_owned(),
+            ..rule(
+                "stop",
+                vec![condition(Field::Status, Op::Is, "201")],
+                vec![Action::Breakpoint],
+            )
+        }],
+        ..Project::default()
+    };
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    bench.running.set_project(project, PathBuf::new());
+
+    let typed = r#"{"order":"{{body.order}}","call":"{{count}}","note":"order {{body.order}}"}"#;
+    let filled = r#"{"order":7.50,"call":1,"note":"order 7.50"}"#;
+    for (id, path) in [(1, "/ask/9"), (2, "/real"), (3, "/ruled")] {
+        let request = bench.send("POST", path, r#"{"order": 7.50}"#);
+        assert!(matches!(bench.next().await, Event::Request { .. }));
+        let event = bench.next().await;
+        assert!(matches!(event, Event::Held { .. }), "{path}: {event:?}");
+        let answer = Decision::Answer {
+            status: 200,
+            body: typed.to_owned(),
+        };
+        assert!(bench.running.decide(id, answer));
+
+        let response = request.await.unwrap().unwrap();
+        assert_eq!(response.text().await.unwrap(), filled, "{path}");
+        assert!(matches!(bench.next().await, Event::Answered { .. }));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn while_paused_traffic_goes_to_the_server_unseen() {
     let mut stopped = endpoint("/paused", fixed(false));
     stopped.breakpoint.request = true;
