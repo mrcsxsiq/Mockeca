@@ -1,9 +1,13 @@
 //! Builds the answers that do not come from the server.
 
+use std::io;
+
 use hudsucker::{
     Body,
+    futures::stream,
     hyper::{
         Response, StatusCode,
+        body::Bytes,
         header::{CONTENT_TYPE, HeaderName, HeaderValue},
     },
 };
@@ -50,6 +54,14 @@ pub fn json(status: u16, body: String) -> Response<Body> {
 pub fn no_mock(status: u16) -> Response<Body> {
     let body = r#"{"error":"no_mock","message":"No mock for this endpoint."}"#;
     marked(json(status, body.to_owned()), "no mock")
+}
+
+/// No answer at all. The body fails before anything is written, so the connection is closed
+/// (HTTP/1.1) or the stream is reset (HTTP/2) and the app sees a network error.
+pub fn dropped() -> Response<Body> {
+    let failure = io::Error::other("the connection was dropped on purpose");
+    let body = stream::iter([Err::<Bytes, _>(failure)]);
+    Response::new(Body::from_stream(body))
 }
 
 /// Says in a header that the answer is simulated, and by what. Names that are not plain text
