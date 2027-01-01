@@ -14,6 +14,8 @@ struct PopupActions {
     var abort: () -> Void
     var saveMock: (_ name: String, _ status: UInt16, _ headers: [NameValue], _ body: String) async -> Void
     var removeBreakpoint: () -> Void
+    /// Lets every other request that waits go on as it is.
+    var resumeOthers: () -> Void
     /// Closes the popup of a request the app gave up on.
     var dismiss: () -> Void
 }
@@ -135,6 +137,13 @@ final class PopupModel {
             let headers = RequestDraft.values(response.headers)
             await actions.saveMock(response.savedName(), code, headers, response.body)
         }
+    }
+
+    /// Lets this one go on with what is on screen, and the others as they are.
+    func continueAll() {
+        guard canSend else { return }
+        goOn()
+        actions.resumeOthers()
     }
 
     func abort() {

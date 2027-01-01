@@ -220,3 +220,37 @@ async fn an_answer_can_be_swapped_for_a_mock_or_aborted() {
     let mut bench = common::Bench::start("localhost", HostAction::Read).await;
     assert!(failed(decide_on_the_answer(&mut bench, Decision::Abort).await).await);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_request_blocks_no_other() {
+    let mut bench = bench().await;
+    bench.stop_at("POST", "/payments");
+    // One client: the two share a connection.
+    let client = bench.client(bench.proxy_ca.clone());
+    let url = bench.https("localhost", "/payments");
+    let send = |body: &'static str| {
+        let request = client.post(&url);
+        tokio::spawn(request.body(body).send())
+    };
+    let first = send("first");
+    let (first_id, _) = held(&mut bench).await;
+    let second = send("second");
+    let (second_id, _) = held(&mut bench).await;
+    let free = send_to(&client, bench.https("localhost", "/free"));
+    assert_eq!(free.await.unwrap().unwrap().text().await.unwrap(), "");
+
+    // The newest goes first, while the oldest still waits.
+    bench.running.decide(second_id, Decision::Continue);
+    let second = second.await.unwrap().unwrap();
+    assert_eq!(second.text().await.unwrap(), "second");
+    bench.running.decide(first_id, Decision::Continue);
+    let first = first.await.unwrap().unwrap();
+    assert_eq!(first.text().await.unwrap(), "first");
+}
+
+fn send_to(
+    client: &reqwest::Client,
+    url: String,
+) -> tokio::task::JoinHandle<reqwest::Result<reqwest::Response>> {
+    tokio::spawn(client.get(url).send())
+}

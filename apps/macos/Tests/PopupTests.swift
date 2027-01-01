@@ -91,6 +91,7 @@ struct PopupTests {
             abort: { sent.log.append("abort") },
             saveMock: { name, status, _, _ in sent.log.append("save \(name) \(status)") },
             removeBreakpoint: { sent.log.append("remove") },
+            resumeOthers: { sent.log.append("others") },
             dismiss: { sent.log.append("dismiss") }
         )
     }
@@ -191,6 +192,39 @@ struct PopupTests {
         await model.edit(error)
         #expect(model.response?.status == "500")
         #expect(model.response?.body.isEmpty == false)
+    }
+
+    @Test func continueAllSendsThisOneAsItIsOnScreenAndTheOthersAsTheyAre() async {
+        let sent = Sent()
+        let model = await model(sent)
+        model.request?.method = "PUT"
+        model.continueAll()
+        #expect(sent.changes?.method == "PUT")
+        #expect(sent.log == ["others"])
+    }
+
+    @Test func theQueueCountsOnlyThoseTheAppStillWaitsFor() {
+        let traffic = TrafficModel()
+        for id in UInt64(1) ... 3 {
+            traffic.apply([
+                .request(
+                    id: id,
+                    method: "GET",
+                    scheme: "https",
+                    host: "api.example.com",
+                    port: nil,
+                    target: "/v1/\(id)",
+                    via: 9090,
+                    at: .now
+                ),
+                .held(id: id, atResponse: false, removable: true),
+            ])
+        }
+        traffic.apply([.gaveUp(id: 3)])
+
+        // Oldest first.
+        #expect(traffic.held.map(\.id) == [1, 2, 3])
+        #expect(traffic.waiting(besides: 1).map(\.id) == [2])
     }
 
     private func answerModel(_ sent: Sent) async -> PopupModel {

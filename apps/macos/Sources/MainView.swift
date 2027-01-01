@@ -63,7 +63,7 @@ struct MainView: View {
         BreakpointPopup(
             held: held,
             device: capture.traffic.device(of: held.id),
-            waiting: capture.traffic.held.count - 1,
+            waiting: capture.traffic.waiting(besides: held.id).count,
             actions: capture.popupActions(for: held),
             stopsAtResponse: capture.traffic.breakpoints.contains(held.breakpoint.atResponse(true))
         )
