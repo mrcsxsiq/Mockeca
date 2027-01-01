@@ -141,6 +141,8 @@ final class PopupModel {
         guard response == nil, let answer, let code = answer.code, answer.changes != nil else { return }
         let typed = MockDetails(
             id: "",
+            name: "",
+            delayMs: 0,
             status: code,
             headers: RequestDraft.values(answer.headers),
             body: answer.body,

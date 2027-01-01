@@ -9,6 +9,8 @@ struct NextCallTests {
         var next = NextTime(endpoint: nil, answer: .unmatched, mocks: [], once: false, delayMs: 0, unmatched: .pass)
         var mock = MockDetails(
             id: "copy",
+            name: "copy",
+            delayMs: 0,
             status: 200,
             headers: [NameValue(name: "content-type", value: "application/json")],
             body: "{}",

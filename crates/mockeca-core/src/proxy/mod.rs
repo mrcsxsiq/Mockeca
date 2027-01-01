@@ -341,6 +341,15 @@ impl RunningProxy {
         self.shared.session().next(&record, scenario).ok()
     }
 
+    /// The endpoints of the open project, by their ids, in its order.
+    pub fn endpoints(&self) -> Vec<(String, Endpoint)> {
+        let session = self.shared.session();
+        let endpoints = session.project().endpoints.iter();
+        endpoints
+            .map(|(id, endpoint)| (id.clone(), endpoint.clone()))
+            .collect()
+    }
+
     /// Changes the open project, writes the files that changed and uses it from now on.
     pub fn change_project<T>(
         &self,

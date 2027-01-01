@@ -5,6 +5,7 @@ pub mod ca;
 pub mod capture;
 pub mod devices;
 mod dynamic;
+pub mod edit;
 pub mod editor;
 mod encoding;
 pub mod facts;

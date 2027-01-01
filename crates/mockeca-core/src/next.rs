@@ -199,26 +199,7 @@ impl Project {
     /// Makes `answer` the choice of the endpoint of `record`. Its delay stays.
     pub fn choose(&mut self, record: &Record, answer: &Answer) -> Result<(), Unusable> {
         let id = self.endpoint_for(record)?;
-        let endpoint = self.endpoints.get_mut(&id).ok_or(Unusable::Gone)?;
-        let delay_ms = endpoint.respond.delay_ms();
-        let fixed = |answer| Respond::Fixed {
-            answer,
-            once: false,
-            delay_ms,
-        };
-        endpoint.respond = match answer {
-            Answer::Unmatched => Respond::None { delay_ms },
-            Answer::Real => Respond::Real { delay_ms },
-            Answer::Mock(mock) => {
-                endpoint.mock(mock).ok_or(Unusable::Gone)?;
-                fixed(mock.clone())
-            }
-            Answer::ServerError => fixed(preset(endpoint, server_error())),
-            Answer::NoConnection => fixed(preset(endpoint, no_connection())),
-            // These are set up on the screens of the endpoint and of the scenario.
-            Answer::Sequence | Answer::Random | Answer::Breakpoint => return Ok(()),
-        };
-        Ok(())
+        self.set_answer(&id, answer)
     }
 
     /// The delay of the endpoint of `record`, which also applies to the server.
@@ -289,6 +270,36 @@ impl Project {
         {
             *kept = once;
         }
+        Ok(())
+    }
+}
+
+impl Endpoint {
+    /// Who answers when no scenario says otherwise.
+    pub fn own_answer(&self) -> Answer {
+        own_answer(self)
+    }
+
+    /// Makes `answer` the choice of this endpoint. Its delay stays. A sequence, a random
+    /// answer and a stop are set up elsewhere, and change nothing here.
+    pub(crate) fn answer_with(&mut self, answer: &Answer) -> Result<(), Unusable> {
+        let delay_ms = self.respond.delay_ms();
+        let fixed = |answer| Respond::Fixed {
+            answer,
+            once: false,
+            delay_ms,
+        };
+        self.respond = match answer {
+            Answer::Unmatched => Respond::None { delay_ms },
+            Answer::Real => Respond::Real { delay_ms },
+            Answer::Mock(mock) => {
+                self.mock(mock).ok_or(Unusable::Gone)?;
+                fixed(mock.clone())
+            }
+            Answer::ServerError => fixed(preset(self, server_error())),
+            Answer::NoConnection => fixed(preset(self, no_connection())),
+            Answer::Sequence | Answer::Random | Answer::Breakpoint => return Ok(()),
+        };
         Ok(())
     }
 }
@@ -371,7 +382,7 @@ pub fn no_connection() -> Mock {
 }
 
 /// An id made of the words of `name` that no mock of the endpoint has.
-fn free_id(endpoint: &Endpoint, name: &str) -> String {
+pub(crate) fn free_id(endpoint: &Endpoint, name: &str) -> String {
     let words: Vec<String> = name
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|word| !word.is_empty())

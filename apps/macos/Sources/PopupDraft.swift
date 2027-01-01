@@ -144,6 +144,8 @@ struct ResponseDraft: Equatable {
         let json = NameValue(name: "Content-Type", value: "application/json; charset=utf-8")
         let response = MockDetails(
             id: "",
+            name: "",
+            delayMs: 0,
             status: 200,
             headers: [json],
             body: "{\n  \n}",

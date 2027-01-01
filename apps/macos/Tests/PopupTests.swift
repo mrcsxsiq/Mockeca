@@ -54,6 +54,8 @@ struct PopupTests {
     var declined: MockDetails {
         MockDetails(
             id: "declined",
+            name: "declined",
+            delayMs: 0,
             status: 402,
             headers: [NameValue(name: "x-a", value: "1")],
             body: #"{"status": "declined"}"#,

@@ -4,6 +4,8 @@ import Observation
 /// A mock while it is edited.
 struct MockDraft: Equatable {
     let id: String
+    var name: String
+    var delayMs: UInt64
     var status: String
     var headers: [HeaderLine]
     var body: String
@@ -13,6 +15,8 @@ struct MockDraft: Equatable {
 
     init(_ mock: MockDetails) {
         id = mock.id
+        name = mock.name
+        delayMs = mock.delayMs
         status = String(mock.status)
         headers = mock.headers.map { HeaderLine(name: $0.name, value: $0.value) }
         body = mock.body ?? ""
@@ -24,8 +28,12 @@ struct MockDraft: Equatable {
     /// What goes to the project. A status or a header that is still being typed is left as it was.
     func details(over saved: MockDetails) -> MockDetails {
         let typed = UInt16(status).flatMap { (100 ... 599).contains($0) ? $0 : nil }
+        // A name that was erased is kept.
+        let called = name.trimmingCharacters(in: .whitespaces).isEmpty ? saved.name : name
         return MockDetails(
             id: id,
+            name: called,
+            delayMs: delayMs,
             status: typed ?? saved.status,
             headers: headers
                 .filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }

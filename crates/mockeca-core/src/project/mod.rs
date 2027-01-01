@@ -126,12 +126,27 @@ impl Project {
         write(folder, SCENARIOS, &scenarios)
     }
 
-    /// Writes the endpoints and settings that differ from those of `before`, and no other file,
-    /// so that what was written by hand stays as it is.
+    /// Writes the files that differ from those of `before`, and no other, so that what was
+    /// written by hand stays as it is. The file of an endpoint that was removed goes too.
     pub fn save_changes(&self, before: &Self, folder: &Path) -> Result<(), ProjectError> {
         self.validate()?;
         if before.settings != self.settings {
             write(folder, SETTINGS, &self.settings)?;
+        }
+        // Before the endpoints, so that no rule or scenario points to what is gone.
+        if before.rules != self.rules {
+            let rules = Rules {
+                version: VERSION,
+                rules: self.rules.clone(),
+            };
+            write(folder, RULES, &rules)?;
+        }
+        if before.scenarios != self.scenarios {
+            let scenarios = Scenarios {
+                version: VERSION,
+                scenarios: self.scenarios.clone(),
+            };
+            write(folder, SCENARIOS, &scenarios)?;
         }
         let directory = folder.join(ENDPOINTS);
         fs::create_dir_all(&directory).map_err(|error| ProjectError::new(ENDPOINTS, error))?;
@@ -140,7 +155,11 @@ impl Project {
                 write(folder, &endpoint_file(id), endpoint)?;
             }
         }
-        Ok(())
+        let mut removed = before.endpoints.keys();
+        removed.try_for_each(|id| match self.endpoints.contains_key(id) {
+            true => Ok(()),
+            false => delete_endpoint(folder, id),
+        })
     }
 
     /// An id for a new endpoint, from its method and path, that no other has.
