@@ -27,6 +27,7 @@ use super::{
     connector::Link,
     gate::{Asked, gate},
     measured::Measured,
+    refusals,
 };
 use crate::{
     capture::{Answer, Kept, Message, Record},
@@ -867,6 +868,13 @@ impl HttpHandler for Handler {
             return req.into();
         }
 
+        if req.method() != Method::CONNECT {
+            refusals::settled(ctx.client_addr);
+            if req.uri().scheme_str() == Some("https") {
+                self.shared.trusts(ctx.client_addr.ip(), self.via);
+            }
+        }
+
         match self.shared.action(&host) {
             HostAction::Block => {
                 self.shared.send(Event::Blocked { host });
@@ -878,7 +886,10 @@ impl HttpHandler for Handler {
                 req.into()
             }
             // The request that opens a tunnel says nothing; those inside it come next.
-            HostAction::Read if req.method() == Method::CONNECT => req.into(),
+            HostAction::Read if req.method() == Method::CONNECT => {
+                refusals::watch(ctx.client_addr, &self.shared, self.via);
+                req.into()
+            }
             HostAction::Read => self.read(req, host, ctx.client_addr.ip()).await,
         }
     }

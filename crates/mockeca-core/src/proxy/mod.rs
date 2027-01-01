@@ -9,6 +9,7 @@ mod connector;
 mod gate;
 mod handler;
 mod measured;
+mod refusals;
 mod repeat;
 mod setup;
 #[cfg(test)]
@@ -57,6 +58,7 @@ use crate::{
 use certificates::Certificates;
 use connector::Connector;
 use handler::Handler;
+use refusals::Ending;
 
 /// How long [`RunningProxy::stop`] waits for open connections.
 const STOP_WAIT: Duration = Duration::from_secs(2);
@@ -281,6 +283,18 @@ pub enum Event {
     DeviceAsks {
         address: IpAddr,
         name: String,
+    },
+    /// An app did not accept the certificate it was shown for a host: it pins the server's, or
+    /// its device does not trust ours.
+    Refused {
+        host: String,
+        /// The address of the device, when it is not this Mac.
+        from: Option<IpAddr>,
+        /// The port of this Mac it arrived at.
+        via: u16,
+        /// Whether the same device accepted the certificate for another request, which says
+        /// that it is the app that pins.
+        trusted: bool,
     },
 }
 
@@ -726,12 +740,15 @@ pub async fn start(
         .with_no_client_auth();
     let connector = Connector::new(upstream.clone());
 
+    refusals::listen();
     let listener = TcpListener::bind(config.listen).await?;
     let shared = Arc::new(Shared {
         certificate_pem: config.authority.certificate_pem().to_owned(),
         approvals: Mutex::default(),
         network: Mutex::default(),
         ports: Mutex::default(),
+        trusting: Mutex::default(),
+        left: Mutex::default(),
         hosts: Mutex::new(Hosts::new(config.hosts)),
         session: Mutex::default(),
         folder: Mutex::default(),
@@ -825,6 +842,10 @@ struct Shared {
     network: Mutex<Option<IpAddr>>,
     /// The ports the proxy listens on.
     ports: Mutex<HashSet<u16>>,
+    /// The devices that accepted the certificate, by address and port of arrival.
+    trusting: Mutex<HashSet<(IpAddr, u16)>>,
+    /// The hosts a device left a handshake of, once.
+    left: Mutex<HashSet<(IpAddr, String)>>,
     /// The user can change it while the proxy runs, as well as what follows.
     hosts: Mutex<Hosts>,
     session: Mutex<Session>,
@@ -869,6 +890,35 @@ impl Shared {
             let mut scenarios = session.project().scenarios.iter();
             scenarios.any(|scenario| scenario.name == name)
         })
+    }
+
+    /// A device accepted the certificate: a request of its came through it.
+    fn trusts(&self, device: IpAddr, via: u16) {
+        self.trusting
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert((device.to_canonical(), via));
+    }
+
+    /// A handshake for `host` failed. The port it arrived at is the one it asked.
+    fn refused(&self, client: SocketAddr, host: &str, ending: Ending, via: u16) {
+        let device = client.ip().to_canonical();
+        if ending == Ending::Left {
+            // Once may be a client that gave up; the second time it is the certificate.
+            let mut left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
+            if left.insert((device, host.to_owned())) {
+                return;
+            }
+        }
+        let trusting = self.trusting.lock().unwrap_or_else(PoisonError::into_inner);
+        let trusted = trusting.contains(&(device, via));
+        drop(trusting);
+        self.send(Event::Refused {
+            host: host.to_owned(),
+            from: self.is_device(device).then_some(device),
+            via,
+            trusted,
+        });
     }
 
     fn approvals(&self) -> MutexGuard<'_, Approvals> {
