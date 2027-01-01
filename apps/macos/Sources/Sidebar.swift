@@ -167,7 +167,7 @@ private struct UnmatchedPicker: View {
         let choice = UnmatchedChoice(capture.summary.unmatched)
         VStack(alignment: .leading, spacing: 6) {
             Text("Unmatched requests").fontWeight(.semibold)
-            Picker("Unmatched requests", selection: Binding(get: { choice }, set: choose)) {
+            Picker("Unmatched requests", selection: Binding(get: { choice }, set: { choose($0) })) {
                 ForEach(UnmatchedChoice.allCases) { choice in
                     Text(choice.title).tag(choice)
                 }
