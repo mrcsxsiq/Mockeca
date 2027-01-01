@@ -5,13 +5,15 @@ mod emulators;
 mod output;
 #[cfg(target_os = "macos")]
 mod run;
+#[cfg(target_os = "macos")]
+mod simulators;
 
 use std::process::ExitCode;
 
 use command::Command;
 
 const USAGE: &str = "Usage:
-  mockeca run [--port PORT] [--read HOST]... [--emulator] [--system-proxy]
+  mockeca run [--port PORT] [--read HOST]... [--emulator] [--simulator] [--system-proxy]
   mockeca certificate
   mockeca --version | --help";
 

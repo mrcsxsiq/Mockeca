@@ -22,6 +22,8 @@ pub struct Options {
     pub read: Vec<String>,
     pub emulator: bool,
     pub system_proxy: bool,
+    /// Implies the system proxy: a simulator has no proxy of its own.
+    pub simulator: bool,
 }
 
 impl Default for Options {
@@ -31,6 +33,7 @@ impl Default for Options {
             read: Vec::new(),
             emulator: false,
             system_proxy: false,
+            simulator: false,
         }
     }
 }
@@ -56,6 +59,11 @@ fn parse_run(mut args: &[&str]) -> Option<Options> {
             [] => return Some(options),
             ["--emulator", rest @ ..] => {
                 options.emulator = true;
+                args = rest;
+            }
+            ["--simulator", rest @ ..] => {
+                options.simulator = true;
+                options.system_proxy = true;
                 args = rest;
             }
             ["--system-proxy", rest @ ..] => {
@@ -107,8 +115,18 @@ mod tests {
                 read: vec!["api.example.com".to_owned(), "*.test".to_owned()],
                 emulator: true,
                 system_proxy: true,
+                simulator: false,
             }))
         );
+    }
+
+    #[test]
+    fn a_simulator_needs_the_system_proxy() {
+        let Some(Command::Run(options)) = parse(&["run", "--simulator"]) else {
+            panic!("not understood");
+        };
+
+        assert!(options.simulator && options.system_proxy);
     }
 
     #[test]
