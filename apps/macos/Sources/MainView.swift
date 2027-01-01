@@ -4,6 +4,7 @@ struct MainView: View {
     @Bindable var capture: Capture
     @State private var view = TrafficViewState()
     @State private var endpoints = EndpointsModel()
+    @State private var rules = RulesModel()
 
     var body: some View {
         NavigationSplitView {
@@ -12,6 +13,7 @@ struct MainView: View {
         } detail: {
             switch capture.page {
             case .endpoints: savedEndpoints
+            case .rules: rulesPage
             default: traffic
             }
         }
@@ -72,6 +74,8 @@ struct MainView: View {
                     repeatRequest: capture.paused || inspected.request == nil
                         ? nil : { capture.repeatRequest(inspected) },
                     save: inspected.hasServerResponse ? { await capture.save(inspected) != nil } : nil,
+                    createRule: inspected.request == nil
+                        ? nil : { Task { await capture.createRule(from: inspected) } },
                     tab: $view.tab
                 )
                 .inspectorColumnWidth(min: 380, ideal: 460, max: 720)
@@ -97,13 +101,35 @@ struct MainView: View {
         .navigationSubtitle(subtitleOfProject)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Toggle("Mocks active", isOn: Binding(
-                    get: { capture.mocksActive },
-                    set: { capture.setMocksActive($0) }
-                ))
-                .toggleStyle(.checkbox)
-                .help("With the mocks off, everything goes to the server")
+                MocksToggle(capture: capture)
                 Button("New Endpoint…") { endpoints.open(.endpoint) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(capture.project == nil)
+            }
+        }
+    }
+
+    private var rulesPage: some View {
+        RulesView(
+            model: rules,
+            hasProject: capture.project != nil,
+            reload: "\(capture.projectFolder?.path ?? "") \(capture.revision)",
+            samples: RuleSample.latest(of: capture.traffic.rows),
+            openProjects: { capture.showingProjects = true }
+        )
+        .onAppear {
+            rules.actions = capture.ruleActions
+            if let reveal = capture.revealRule {
+                rules.reveal = reveal
+                capture.revealRule = nil
+            }
+        }
+        .navigationTitle("Rules")
+        .navigationSubtitle(subtitleOfProject)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                MocksToggle(capture: capture)
+                Button("New Rule") { Task { await rules.add() } }
                     .buttonStyle(.borderedProminent)
                     .disabled(capture.project == nil)
             }
@@ -195,6 +221,20 @@ struct MainView: View {
             get: { capture[keyPath: message] != nil },
             set: { if !$0 { capture[keyPath: message] = nil } }
         )
+    }
+}
+
+/// Whether the project answers, or everything goes to the server.
+private struct MocksToggle: View {
+    let capture: Capture
+
+    var body: some View {
+        Toggle("Mocks active", isOn: Binding(
+            get: { capture.mocksActive },
+            set: { capture.setMocksActive($0) }
+        ))
+        .toggleStyle(.checkbox)
+        .help("With the mocks off, everything goes to the server")
     }
 }
 

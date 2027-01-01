@@ -23,7 +23,7 @@ extension Capture {
         case .remove: remove(row, view: view)
         case .save: Task { _ = await save(row) }
         case .saveAndEdit: Task { await saveAndEdit(row) }
-        case .createRule: break
+        case .createRule: Task { await createRule(from: row) }
         }
     }
 

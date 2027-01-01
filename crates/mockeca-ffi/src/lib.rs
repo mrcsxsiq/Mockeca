@@ -27,6 +27,7 @@ mod endpoints;
 mod next;
 mod popup;
 mod recordings;
+mod rules;
 
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
@@ -1084,6 +1085,60 @@ mod tests {
         let card = project_card(&path).unwrap();
         assert_eq!(card.hosts, ["api.example.com", "*.example.org"]);
         assert_eq!((card.endpoints, card.rules), (0, 0));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn rules_are_written_to_the_project_and_keep_their_order() {
+        let folder = std::env::temp_dir().join(format!("mockeca-rules-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let engine = Engine::new().unwrap();
+        let (sender, _events) = mpsc::unbounded_channel();
+        let config = Config {
+            listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            hosts: HostPolicy::default(),
+            authority: CertificateAuthority::load_or_create(&InMemory::default()).unwrap(),
+            extra_roots: Vec::new(),
+        };
+        let proxy = engine
+            .runtime
+            .block_on(proxy::start(config, sender))
+            .unwrap();
+        *lock(&engine.proxy) = Some(proxy);
+        engine
+            .create_project(&folder.to_string_lossy(), Vec::new())
+            .unwrap();
+        lock(&engine.proxy)
+            .as_ref()
+            .unwrap()
+            .set_project(Project::load(&folder).unwrap(), folder.clone());
+
+        let first = engine.create_rule("One").unwrap();
+        let second = engine.create_rule("Two").unwrap();
+        let mut rule = engine.rules().remove(1);
+        rule.enabled = true;
+        rule.path = "/v1/*".to_owned();
+        rule.conditions[0].starts_group = false;
+        rule.conditions[0].comparison = rules::RuleOp::Exists;
+        rule.actions.push(rules::RuleAction::Wait { seconds: 2 });
+        engine.change_rule(rule.clone()).unwrap();
+        engine.move_rule(&second, 0).unwrap();
+
+        // A value that an operator does not take is not kept.
+        rule.conditions[0].value = String::new();
+        let written = Project::load(&folder).unwrap();
+        assert_eq!(written.rules.len(), 2);
+        assert_eq!(engine.rules()[0], rule);
+
+        // What cannot be written is refused, and the file stays as it was.
+        let mut broken = rule.clone();
+        broken.conditions[0].field = rules::RuleField::RequestHeader;
+        assert!(engine.change_rule(broken).is_err());
+        assert_eq!(Project::load(&folder).unwrap(), written);
+
+        assert_eq!(engine.try_rule(rule, 99), None);
+        engine.remove_rule(&first).unwrap();
+        assert_eq!(engine.rules().len(), 1);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

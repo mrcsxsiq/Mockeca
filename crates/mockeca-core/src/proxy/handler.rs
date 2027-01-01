@@ -175,6 +175,7 @@ impl Handler {
             (found, endpoint, call)
         };
         let endpoint_id = found.as_ref().map(|found| found.id.clone());
+        shared.captures().change(id, |record| record.call = call);
         shared.log(id, Step::Endpoint(endpoint_id.clone()));
         let mut exchange = Exchange {
             id,

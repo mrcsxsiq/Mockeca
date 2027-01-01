@@ -17,6 +17,8 @@ final class Capture {
     var showingProjects = false
     /// A response to open on the screen of the saved endpoints.
     var reveal: MockRef?
+    /// A rule to open on the screen of the rules.
+    var revealRule: RuleReveal?
     /// "Save everything that passes": every answer of the server is recorded. Off each time the
     /// app opens.
     var savesAll = false

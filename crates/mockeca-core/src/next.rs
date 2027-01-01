@@ -63,6 +63,8 @@ pub enum Unusable {
     NotFromServer,
     #[error("there is already an endpoint for this method and path")]
     Exists,
+    #[error("the scenario `{0}` uses this rule")]
+    InScenario(String),
 }
 
 struct Asked {

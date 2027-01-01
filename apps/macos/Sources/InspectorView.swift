@@ -85,6 +85,8 @@ struct InspectorView: View {
     var repeatRequest: (() -> Void)?
     /// Records what the server sent. `nil` when there is nothing of the server to record.
     var save: (() async -> Bool)?
+    /// Makes a rule for requests like this one. `nil` for a host that is not read.
+    var createRule: (() -> Void)?
     /// The request that was just saved.
     @State private var saved: TrafficRow.ID?
 
@@ -187,9 +189,8 @@ struct InspectorView: View {
                     }
                 }
                 .disabled(save == nil || saved == row.id)
-                // This comes with the screen of the rules.
-                Button("Create rule") {}
-                    .disabled(true)
+                Button("Create rule") { createRule?() }
+                    .disabled(createRule == nil)
             }
         }
         .padding(12)
