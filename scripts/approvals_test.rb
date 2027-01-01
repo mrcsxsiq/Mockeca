@@ -27,8 +27,8 @@ class ApprovalsTest < Minitest::Test
     [run_of('CI', 'success'), run_of('PR rules', 'success'), run_of('CodeQL', 'success')]
   end
 
-  def passed?(runs: green, checks: [], author: OWNER)
-    Approvals.passed?(runs: runs, checks: checks, author: author)
+  def passed?(runs: green, checks: [])
+    Approvals.passed?(runs: runs, checks: checks)
   end
 
   def test_the_maintainer_needs_only_the_bot
@@ -72,13 +72,12 @@ class ApprovalsTest < Minitest::Test
   def test_skipped_pull_request_rules_pass
     runs = [run_of('CI', 'success'), run_of('PR rules', 'skipped'), run_of('CodeQL', 'success')]
 
-    assert passed?(runs: runs, author: 'dependabot[bot]')
+    assert passed?(runs: runs)
   end
 
-  def test_only_the_release_pull_request_passes_without_codeql
-    runs = [run_of('CI', 'success'), run_of('PR rules', 'skipped'), run_of('CodeQL', 'action_required')]
+  def test_codeql_has_to_have_run
+    runs = [run_of('CI', 'success'), run_of('PR rules', 'success'), run_of('CodeQL', 'action_required')]
 
-    assert passed?(runs: runs, author: Approvals::RELEASE_AUTHOR)
     refute passed?(runs: runs)
   end
 

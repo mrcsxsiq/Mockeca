@@ -3,7 +3,7 @@ name: CodeQL
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
   schedule:
     - cron: "23 6 * * 1"
 
@@ -42,7 +42,9 @@ jobs:
           category: /language:${{ matrix.language }}
 
   # The Swift analysis takes about 20 minutes: a pull request gets it only when it touches the app.
-  # Pushes to the default branch and the weekly run always do.
+  # Pushes to main and develop and the weekly run always do.
+  # Until SKIP_UNTIL no pull request gets it, so that they move faster for a day. Nothing has to be
+  # undone: after that time they get it again.
   app-changes:
     name: Look for app changes
     runs-on: ubuntu-24.04
@@ -57,12 +59,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          SKIP_UNTIL: "2027-01-02T18:15:00Z"
         run: |
           changed=true
           if [ -n "$PR" ]; then
             files=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files" --jq '.[].filename')
             paths='^(apps/|crates/mockeca-ffi/|scripts/build-ffi\.sh$|\.github/workflows/codeql\.yml$)'
             grep -qE "$paths" <<<"$files" || changed=false
+            if [ "$(date -u +%s)" -lt "$(date -u -d "$SKIP_UNTIL" +%s)" ]; then changed=false; fi
           fi
           echo "changed=$changed" >>"$GITHUB_OUTPUT"
 

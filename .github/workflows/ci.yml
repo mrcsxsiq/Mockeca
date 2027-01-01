@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
@@ -206,7 +206,7 @@ jobs:
           path: swift.json
 
   # One comment per run with how much of the code the tests run (scripts/coverage.rb). It only informs:
-  # neither `CI` nor a rule of `main` depends on it.
+  # neither `CI` nor a rule of a branch depends on it.
   coverage:
     name: Coverage
     needs: [engine, app]
@@ -252,7 +252,7 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
         run: gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -F body=@build/coverage/comment.md --silent
 
-  # The only check that `main` requires. It always reports, whatever happens to the jobs above.
+  # The only check of this workflow that the branch rules require. It always reports, whatever happens to the jobs above.
   ci:
     name: CI
     if: always()

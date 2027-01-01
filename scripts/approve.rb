@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run by the Approvals workflow. For each open pull request into main: drops the approvals of older
+# Run by the Approvals workflow. For each open pull request into main or develop: drops the approvals of older
 # commits, lets the review bot approve what passed and publishes the check "Approvals" on the last commit.
 # With DRY_RUN set it changes nothing and only says what it would do.
 
@@ -37,12 +37,12 @@ def reviews_of(number)
   end
 end
 
-def passed?(head, author)
+def passed?(head)
   runs = get("repos/#{REPO}/actions/runs?head_sha=#{head}&per_page=100")['workflow_runs']
   checks = get("repos/#{REPO}/commits/#{head}/check-runs?per_page=100")['check_runs'].map do |check|
     check.slice('id', 'name', 'conclusion').merge('app' => check.dig('app', 'slug'))
   end
-  Approvals.passed?(runs: runs, checks: checks, author: author)
+  Approvals.passed?(runs: runs, checks: checks)
 end
 
 def open_threads?(number)
@@ -88,7 +88,7 @@ def evaluate(pull)
   dismiss_stale(number, reviews, head)
 
   if !pull['draft'] && !Approvals.approved?(reviews, Approvals::BOT, head) &&
-     passed?(head, author) && !open_threads?(number)
+     passed?(head) && !open_threads?(number)
     approve(number, reviews, head)
   end
 
@@ -100,7 +100,8 @@ end
 
 # One pull request that cannot be evaluated does not hold back the others.
 failed = false
-get("repos/#{REPO}/pulls?state=open&base=main&per_page=100").each do |pull|
+pulls = get("repos/#{REPO}/pulls?state=open&per_page=100")
+pulls.select { |pull| %w[main develop].include?(pull.dig('base', 'ref')) }.each do |pull|
   evaluate(pull)
 rescue StandardError => e
   warn "##{pull['number']}: #{e.message}"

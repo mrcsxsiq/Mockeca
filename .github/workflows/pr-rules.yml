@@ -3,8 +3,6 @@ name: PR rules
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
-  # Only so that the release workflow can report this check on its own pull request.
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,11 +14,8 @@ concurrency:
 jobs:
   rules:
     name: PR rules
-    # Dependabot and the release workflow write their own pull requests. A skipped job counts as passed.
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.event.pull_request.user.login != 'github-actions[bot]'
+    # Dependabot writes its own pull requests. A skipped job counts as passed.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     # Its Ruby is recent enough for the gems.
     runs-on: ubuntu-26.04
     permissions:
