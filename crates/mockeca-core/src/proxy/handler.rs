@@ -15,6 +15,7 @@ use hudsucker::{
 
 use super::{By, Decision, Event, Origin, Shared, Side, Step};
 use crate::{
+    facts::Facts,
     hosts::HostAction,
     matching::Call,
     mock,
@@ -29,6 +30,7 @@ struct Exchange {
     /// The delay before the app gets the answer, of the endpoint and of the mock.
     delay_ms: u64,
     stop_response: Option<Origin>,
+    facts: Facts,
 }
 
 /// `hudsucker` clones it for each request, so `current` pairs a response with its request.
@@ -63,34 +65,46 @@ impl Handler {
                 Ok(read) => read,
                 Err(reason) => {
                     shared.send(Event::Failed { id, reason });
-                    return plain(StatusCode::BAD_REQUEST, "The request did not arrive.\n").into();
+                    return not_received();
                 }
             }
         } else {
             (req, String::new())
         };
 
-        // 2. The endpoint.
-        let (endpoint_id, endpoint) = {
-            let session = shared.session();
+        // 2. The endpoint, and which call of it this is.
+        let query = uri.query().unwrap_or_default();
+        let (found, endpoint, call) = {
+            let mut session = shared.session();
             let found = session.find(&Call {
                 method: method.as_str(),
                 host: &host,
                 path,
-                query: uri.query().unwrap_or_default(),
+                query,
                 body: &body,
             });
             let endpoint = found
                 .as_ref()
                 .and_then(|found| session.endpoint(&found.id))
                 .cloned();
-            (found.map(|found| found.id), endpoint)
+            let call = match &found {
+                Some(found) => session.count(&found.id),
+                None => session.count(&format!("{method} {host}{path}")),
+            };
+            (found, endpoint, call)
         };
+        let endpoint_id = found.as_ref().map(|found| found.id.clone());
         shared.log(id, Step::Endpoint(endpoint_id.clone()));
         let mut exchange = Exchange {
             id,
             delay_ms: 0,
             stop_response: None,
+            facts: Facts {
+                query: query.to_owned(),
+                params: found.map(|found| found.params).unwrap_or_default(),
+                body,
+                call,
+            },
         };
 
         // 3. The request breakpoint.
@@ -137,6 +151,15 @@ impl Handler {
         match reply {
             Reply::Mock(mock) => {
                 exchange.delay_ms += mock.delay_ms;
+                if mock::needs_body(&mock) && !needs_body {
+                    match buffered(req).await {
+                        Ok((_, body)) => exchange.facts.body = body,
+                        Err(reason) => {
+                            shared.send(Event::Failed { id, reason });
+                            return not_received();
+                        }
+                    }
+                }
                 self.mocked(exchange, *mock).await
             }
             Reply::Unmatched(Unmatched::Error { status }) => {
@@ -168,7 +191,7 @@ impl Handler {
             Some(Failure::Timeout) => self.stall(exchange, by).await,
             None => {
                 let folder = self.shared.folder().clone();
-                match mock::response(&mock, folder.as_deref()).await {
+                match mock::response(&mock, folder.as_deref(), &exchange.facts).await {
                     Ok(response) => self.finish(exchange, response, Some(by)).await.into(),
                     Err(reason) => {
                         self.shared.send(Event::Failed {
@@ -362,6 +385,11 @@ fn request_event(id: u64, method: &Method, uri: &Uri, host: String) -> Event {
 /// A JSON given at a breakpoint.
 fn given(status: u16, body: String) -> Response<Body> {
     mock::marked(mock::json(status, body), "breakpoint")
+}
+
+/// For a body that stopped half way.
+fn not_received() -> RequestOrResponse {
+    plain(StatusCode::BAD_REQUEST, "The request did not arrive.\n").into()
 }
 
 fn plain(status: StatusCode, text: &'static str) -> Response<Body> {
