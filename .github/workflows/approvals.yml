@@ -1,0 +1,50 @@
+name: Approvals
+
+# Publishes the required check "Approvals" on each open pull request and lets the review bot approve what
+# passed (scripts/approvals.rb). It runs the code on main: nothing of a pull request is checked out or run.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [CI, CodeQL, PR rules, Review]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Every run looks at all the open pull requests, so a run that waits can be replaced by a newer one.
+concurrency:
+  group: approvals
+  cancel-in-progress: false
+
+jobs:
+  approvals:
+    name: Evaluate approvals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Token of the review app
+        id: review-app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.REVIEW_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Approve what passed and set the check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          REVIEW_TOKEN: ${{ steps.review-app.outputs.token }}
+        run: ruby scripts/approve.rb

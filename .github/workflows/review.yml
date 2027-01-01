@@ -1,0 +1,17 @@
+name: Review
+
+# A review changes who has approved. This workflow does nothing by itself: its end starts Approvals from
+# main, which can write even when the pull request comes from a fork.
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+jobs:
+  note:
+    name: Note the review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: "true"
