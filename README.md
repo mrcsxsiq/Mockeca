@@ -45,7 +45,9 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 
 `make run` opens it. It listens on this Mac only, on port 9090. "Connect device" points the running Android emulators or the booted iOS simulators at it, as the command line options below do. A host shows as "Not read" until you press "Read"; its requests are listed from its next connection on. Quitting puts every setting back.
 
-This is a first version of the window in the images above: a table with time, method, path and status.
+The tag at the left of a request stops the next ones with the same method, host and path, before they reach the server. A popup lets you continue, or answer with a JSON of your own, which the app receives byte for byte.
+
+This is a first version of the windows in the images above.
 
 ## Command line
 

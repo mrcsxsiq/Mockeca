@@ -4,11 +4,11 @@
 //! was: whoever saves, copies or prints them must mask it first (SPEC section 9).
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     error::Error,
     net::SocketAddr,
     sync::{
-        Arc, Mutex, PoisonError, RwLock, RwLockReadGuard,
+        Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard,
         atomic::{AtomicU64, Ordering},
     },
     time::{Duration, SystemTime},
@@ -17,7 +17,11 @@ use std::{
 use hudsucker::{
     Body, HttpContext, HttpHandler, Proxy, RequestOrResponse,
     certificate_authority::CertificateAuthority as Issuer,
-    hyper::{Method, Request, Response, StatusCode, Uri, http::uri::Authority},
+    hyper::{
+        Method, Request, Response, StatusCode, Uri,
+        header::{CONTENT_TYPE, HeaderValue},
+        http::uri::Authority,
+    },
     hyper_util::client::legacy,
     rustls::{ClientConfig, ServerConfig, crypto::CryptoProvider, crypto::aws_lc_rs},
     tokio_tungstenite::Connector,
@@ -37,6 +41,23 @@ use crate::{
 
 /// How long [`RunningProxy::stop`] waits for open connections.
 const STOP_WAIT: Duration = Duration::from_secs(2);
+
+/// Where requests are held before they go to the server. The query does not count.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Breakpoint {
+    pub method: String,
+    pub host: String,
+    pub path: String,
+}
+
+/// What to do with a request that is held.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decision {
+    /// Send it to the server as it came.
+    Continue,
+    /// Answer the app with this JSON, byte for byte. The server is not called.
+    Answer { status: u16, body: String },
+}
 
 pub struct Config {
     pub listen: SocketAddr,
@@ -60,6 +81,19 @@ pub enum Event {
         at: SystemTime,
     },
     Response {
+        id: u64,
+        status: u16,
+    },
+    /// The request stopped at a breakpoint and waits for [`RunningProxy::decide`].
+    Held {
+        id: u64,
+    },
+    /// The app closed the connection while the request was held.
+    GaveUp {
+        id: u64,
+    },
+    /// The app got the answer given to a held request, not one from the server.
+    Answered {
         id: u64,
         status: u16,
     },
@@ -91,7 +125,7 @@ pub enum ProxyError {
 
 pub struct RunningProxy {
     address: SocketAddr,
-    hosts: Arc<RwLock<HostPolicy>>,
+    shared: Arc<Shared>,
     stop: oneshot::Sender<()>,
     task: JoinHandle<Result<(), hudsucker::Error>>,
 }
@@ -103,8 +137,33 @@ impl RunningProxy {
 
     /// Lists a host. It applies to the connections made from now on.
     pub fn set_host(&self, pattern: &str, action: HostAction) {
-        let mut hosts = self.hosts.write().unwrap_or_else(PoisonError::into_inner);
+        let hosts = &self.shared.hosts;
+        let mut hosts = hosts.write().unwrap_or_else(PoisonError::into_inner);
         hosts.set(pattern, action);
+    }
+
+    /// Adds or removes a breakpoint. It applies to the requests made from now on.
+    pub fn set_breakpoint(&self, breakpoint: Breakpoint, on: bool) {
+        let breakpoints = &self.shared.breakpoints;
+        let mut breakpoints = breakpoints.write().unwrap_or_else(PoisonError::into_inner);
+        if on {
+            breakpoints.insert(breakpoint);
+        } else {
+            breakpoints.remove(&breakpoint);
+        }
+    }
+
+    /// Lets a held request go. `false` when it is no longer waiting.
+    pub fn decide(&self, id: u64, decision: Decision) -> bool {
+        // Taken out first, so that it is not reported as given up as well.
+        let Some(waiting) = self.shared.held().remove(&id) else {
+            return false;
+        };
+        let delivered = waiting.send(decision).is_ok();
+        if !delivered {
+            self.shared.send(Event::GaveUp { id });
+        }
+        delivered
     }
 
     /// Stops taking connections. Those still open after a moment are dropped.
@@ -142,7 +201,13 @@ pub async fn start(
         .build();
 
     let listener = TcpListener::bind(config.listen).await?;
-    let hosts = Arc::new(RwLock::new(config.hosts));
+    let shared = Arc::new(Shared {
+        hosts: RwLock::new(config.hosts),
+        breakpoints: RwLock::default(),
+        held: Mutex::default(),
+        events,
+        next_id: AtomicU64::new(1),
+    });
     let address = listener.local_addr()?;
     let (stop, stopped) = oneshot::channel::<()>();
     let proxy = Proxy::builder()
@@ -155,11 +220,7 @@ pub async fn start(
         .with_http_connector(connector)
         .with_websocket_connector(Connector::Rustls(Arc::new(upstream)))
         .with_http_handler(Handler {
-            shared: Arc::new(Shared {
-                hosts: hosts.clone(),
-                events,
-                next_id: AtomicU64::new(1),
-            }),
+            shared: shared.clone(),
             current: None,
         })
         .with_graceful_shutdown(async {
@@ -169,7 +230,7 @@ pub async fn start(
 
     Ok(RunningProxy {
         address,
-        hosts,
+        shared,
         stop,
         task: tokio::spawn(proxy.start()),
     })
@@ -209,8 +270,11 @@ impl Issuer for Certificates {
 }
 
 struct Shared {
-    /// The user can change it while the proxy runs.
-    hosts: Arc<RwLock<HostPolicy>>,
+    /// The user can change it while the proxy runs, as well as the breakpoints.
+    hosts: RwLock<HostPolicy>,
+    breakpoints: RwLock<HashSet<Breakpoint>>,
+    /// One channel for each request held, so that none waits for another.
+    held: Mutex<HashMap<u64, oneshot::Sender<Decision>>>,
     events: UnboundedSender<Event>,
     next_id: AtomicU64,
 }
@@ -223,6 +287,45 @@ impl Shared {
     fn send(&self, event: Event) {
         // Nobody listening is fine: traffic must flow anyway.
         let _ = self.events.send(event);
+    }
+
+    fn held(&self) -> MutexGuard<'_, HashMap<u64, oneshot::Sender<Decision>>> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn stops(&self, method: &Method, host: &str, path: &str) -> bool {
+        let breakpoints = &self.breakpoints;
+        let breakpoints = breakpoints.read().unwrap_or_else(PoisonError::into_inner);
+        breakpoints.iter().any(|breakpoint| {
+            breakpoint.method == method.as_str()
+                && breakpoint.host == host
+                && breakpoint.path == path
+        })
+    }
+
+    /// Waits for the decision about one request.
+    async fn hold(&self, id: u64) -> Decision {
+        let (decide, decided) = oneshot::channel();
+        self.held().insert(id, decide);
+        let _waiting = Waiting { shared: self, id };
+        self.send(Event::Held { id });
+        // The sender stays in the map until it is used, so this does not fail.
+        decided.await.unwrap_or(Decision::Continue)
+    }
+}
+
+/// `hyper` drops the request of an app that closed its connection: this notices it.
+struct Waiting<'a> {
+    shared: &'a Shared,
+    id: u64,
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        // Still there means that nobody decided.
+        if self.shared.held().remove(&self.id).is_some() {
+            self.shared.send(Event::GaveUp { id: self.id });
+        }
     }
 }
 
@@ -260,7 +363,14 @@ impl HttpHandler for Handler {
             HostAction::Read => {
                 let id = self.shared.next_id.fetch_add(1, Ordering::Relaxed);
                 self.current = Some(id);
+                let stops = self.shared.stops(req.method(), &host, uri.path());
                 self.shared.send(request_event(id, req.method(), uri, host));
+                if stops && let Decision::Answer { status, body } = self.shared.hold(id).await {
+                    let response = json(status, body);
+                    let status = response.status().as_u16();
+                    self.shared.send(Event::Answered { id, status });
+                    return response.into();
+                }
             }
         }
 
@@ -310,6 +420,14 @@ fn request_event(id: u64, method: &Method, uri: &Uri, host: String) -> Event {
 fn plain(status: StatusCode, text: &'static str) -> Response<Body> {
     let mut response = Response::new(Body::from(text));
     *response.status_mut() = status;
+    response
+}
+
+fn json(status: u16, body: String) -> Response<Body> {
+    let mut response = Response::new(Body::from(body));
+    *response.status_mut() = StatusCode::from_u16(status).unwrap_or(StatusCode::OK);
+    let json = HeaderValue::from_static("application/json");
+    response.headers_mut().insert(CONTENT_TYPE, json);
     response
 }
 

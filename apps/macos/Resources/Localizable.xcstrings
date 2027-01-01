@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@, before it goes to the server" : {
+
+    },
     "%@%@" : {
       "localizations" : {
         "en" : {
@@ -11,16 +14,34 @@
         }
       }
     },
+    "^[%lld more request](inflect: true) waiting" : {
+
+    },
     "Android Emulator" : {
 
     },
+    "Answer with this JSON" : {
+
+    },
+    "Answer without calling the server" : {
+
+    },
+    "Answered by" : {
+
+    },
     "Clear" : {
+
+    },
+    "Close" : {
 
     },
     "Connect a simulator or an emulator, then open your app." : {
 
     },
     "Connect device" : {
+
+    },
+    "Continue" : {
 
     },
     "Decrypt %@ from its next connection on" : {
@@ -35,7 +56,16 @@
     "Failed" : {
 
     },
+    "Gave up" : {
+
+    },
+    "Held" : {
+
+    },
     "iOS Simulator" : {
+
+    },
+    "JSON of the answer" : {
 
     },
     "Listening on %@" : {
@@ -64,16 +94,31 @@
     "Not read" : {
 
     },
+    "Not valid JSON" : {
+
+    },
     "OK" : {
 
     },
     "Path" : {
 
     },
+    "Raise its timeout: timeoutIntervalForRequest on iOS, readTimeout on OkHttp." : {
+
+    },
     "Read" : {
 
     },
     "Read from now on" : {
+
+    },
+    "Remove breakpoint from %@" : {
+
+    },
+    "Remove this breakpoint" : {
+
+    },
+    "Server" : {
 
     },
     "Sets the proxy of this Mac while connected" : {
@@ -88,6 +133,18 @@
     "Status" : {
 
     },
+    "Stop at %@" : {
+
+    },
+    "The app closed the connection while held" : {
+
+    },
+    "The app gave up" : {
+
+    },
+    "The server was not called" : {
+
+    },
     "Time" : {
 
     },
@@ -97,11 +154,17 @@
     "Traffic" : {
 
     },
+    "Valid JSON" : {
+
+    },
     "Waiting" : {
 
     },
     "Waiting for the first request" : {
       "comment" : "Title of the empty traffic list."
+    },
+    "Your JSON" : {
+
     }
   },
   "version" : "1.0"

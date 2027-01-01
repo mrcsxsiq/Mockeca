@@ -1,6 +1,14 @@
 //! The proxy reads the hosts that are listed, tunnels the others and refuses the blocked ones.
 
-use std::{convert::Infallible, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    convert::Infallible,
+    net::SocketAddr,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use http_body_util::{BodyExt, Full};
 use hyper::{
@@ -15,11 +23,11 @@ use hyper_util::{
 use mockeca_core::{
     ca::CertificateAuthority,
     hosts::{HostAction, HostPolicy},
-    proxy::{self, Config, Event, RunningProxy},
+    proxy::{self, Breakpoint, Config, Decision, Event, RunningProxy},
     secrets::InMemory,
 };
 use rustls_pki_types::CertificateDer;
-use tokio::{net::TcpListener, sync::mpsc, time::timeout};
+use tokio::{net::TcpListener, sync::mpsc, task::JoinHandle, time::timeout};
 use tokio_rustls::{
     TlsAcceptor,
     rustls::{ServerConfig, crypto::aws_lc_rs},
@@ -166,6 +174,94 @@ async fn plain_http_is_forwarded_and_reported() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_request_at_a_breakpoint_goes_on_when_told_to() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    bench.stop_at("POST", "/orders");
+
+    let request = bench.send("POST", "/orders?page=2", "sent");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(bench.next().await, Event::Held { id: 1 });
+    assert_eq!(bench.calls(), 0);
+    assert!(bench.running.decide(1, Decision::Continue));
+    let response = request.await.unwrap().unwrap();
+
+    assert_eq!(response.status(), 201);
+    assert_eq!(response.bytes().await.unwrap(), "sent".as_bytes());
+    assert_eq!(bench.next().await, Event::Response { id: 1, status: 201 });
+    assert_eq!(bench.calls(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_reaches_the_app_and_the_server_is_not_called() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    bench.stop_at("GET", "/user.json");
+    let typed = "{ \"b\" : 1.50, \"a\": \"\\u00e9\" }\n";
+
+    let request = bench.send("GET", "/user.json", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(bench.next().await, Event::Held { id: 1 });
+    let answer = Decision::Answer {
+        status: 418,
+        body: typed.to_owned(),
+    };
+    assert!(bench.running.decide(1, answer));
+    let response = request.await.unwrap().unwrap();
+
+    assert_eq!(response.status(), 418);
+    assert_eq!(response.headers()["content-type"], "application/json");
+    assert_eq!(response.bytes().await.unwrap(), typed.as_bytes());
+    assert_eq!(bench.next().await, Event::Answered { id: 1, status: 418 });
+    assert_eq!(bench.calls(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_request_does_not_delay_the_others() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    bench.stop_at("GET", "/held");
+
+    let held = bench.send("GET", "/held", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(bench.next().await, Event::Held { id: 1 });
+    // Another path, and the same path with another method.
+    for (method, path) in [("GET", "/free"), ("POST", "/held")] {
+        let response = bench.send(method, path, "").await.unwrap().unwrap();
+        assert_eq!(response.status(), 201);
+    }
+
+    assert!(!held.is_finished());
+    assert!(bench.running.decide(1, Decision::Continue));
+    assert_eq!(held.await.unwrap().unwrap().status(), 201);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_breakpoint_holds_nothing() {
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    bench.stop_at("GET", "/users");
+    bench
+        .running
+        .set_breakpoint(breakpoint("GET", "/users"), false);
+
+    let response = bench.send("GET", "/users", "").await.unwrap().unwrap();
+
+    assert_eq!(response.status(), 201);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_that_stops_waiting_is_reported() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    bench.stop_at("GET", "/slow");
+
+    let request = bench.send("GET", "/slow", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(bench.next().await, Event::Held { id: 1 });
+    // Dropping the client closes its connection, as a timeout in the app would.
+    request.abort();
+
+    assert_eq!(bench.next().await, Event::GaveUp { id: 1 });
+    assert!(!bench.running.decide(1, Decision::Continue));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_port_is_free_after_stopping() {
     let bench = Bench::start("localhost", HostAction::Read).await;
     let address = bench.running.address();
@@ -181,6 +277,7 @@ struct Bench {
     running: RunningProxy,
     proxy_ca: CertificateDer<'static>,
     events: mpsc::UnboundedReceiver<Event>,
+    calls: Arc<AtomicUsize>,
 }
 
 impl Bench {
@@ -188,7 +285,8 @@ impl Bench {
     async fn start(pattern: &str, action: HostAction) -> Self {
         let origin_authority = authority();
         let origin_ca = origin_authority.certificate_der().clone();
-        let origin = tls_origin(&origin_authority).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        let origin = tls_origin(&origin_authority, calls.clone()).await;
 
         let authority = authority();
         let proxy_ca = authority.certificate_der().clone();
@@ -209,7 +307,31 @@ impl Bench {
             running,
             proxy_ca,
             events,
+            calls,
         }
+    }
+
+    fn stop_at(&self, method: &str, path: &str) {
+        self.running.set_breakpoint(breakpoint(method, path), true);
+    }
+
+    /// Sends a request through the proxy, without waiting for its answer.
+    fn send(
+        &self,
+        method: &str,
+        path: &str,
+        body: &'static str,
+    ) -> JoinHandle<reqwest::Result<reqwest::Response>> {
+        let client = self.client(self.proxy_ca.clone());
+        let request = client
+            .request(method.parse().unwrap(), self.https("localhost", path))
+            .body(body);
+        tokio::spawn(request.send())
+    }
+
+    /// How many requests reached the server.
+    fn calls(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
     }
 
     fn https(&self, host: &str, path: &str) -> String {
@@ -232,6 +354,14 @@ impl Bench {
     }
 }
 
+fn breakpoint(method: &str, path: &str) -> Breakpoint {
+    Breakpoint {
+        method: method.to_owned(),
+        host: "localhost".to_owned(),
+        path: path.to_owned(),
+    }
+}
+
 fn authority() -> CertificateAuthority {
     CertificateAuthority::load_or_create(&InMemory::default()).unwrap()
 }
@@ -245,7 +375,7 @@ async fn echo(req: Request<Incoming>) -> Result<Response<Full<Bytes>>, Infallibl
         .unwrap())
 }
 
-async fn tls_origin(authority: &CertificateAuthority) -> SocketAddr {
+async fn tls_origin(authority: &CertificateAuthority, calls: Arc<AtomicUsize>) -> SocketAddr {
     let leaf = authority.issue("localhost").unwrap();
     let mut tls = ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
         .with_safe_default_protocol_versions()
@@ -262,12 +392,17 @@ async fn tls_origin(authority: &CertificateAuthority) -> SocketAddr {
         loop {
             let (socket, _) = listener.accept().await.unwrap();
             let acceptor = acceptor.clone();
+            let calls = calls.clone();
             tokio::spawn(async move {
                 let Ok(socket) = acceptor.accept(socket).await else {
                     return;
                 };
+                let service = service_fn(move |req| {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    echo(req)
+                });
                 let _ = auto::Builder::new(TokioExecutor::new())
-                    .serve_connection(TokioIo::new(socket), service_fn(echo))
+                    .serve_connection(TokioIo::new(socket), service)
                     .await;
             });
         }

@@ -71,6 +71,26 @@ final class Capture {
         traffic.markRead(host: host)
     }
 
+    func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {
+        engine?.setBreakpoint(method: breakpoint.method, host: breakpoint.host, path: breakpoint.path, on: enabled)
+        traffic.setBreakpoint(breakpoint, enabled: enabled)
+    }
+
+    func resume(_ held: HeldRequest) {
+        _ = engine?.continueRequest(id: held.id)
+        traffic.release(held.id)
+    }
+
+    func answer(_ held: HeldRequest, status: UInt16, json: String) {
+        _ = engine?.answerRequest(id: held.id, status: status, body: json)
+        traffic.release(held.id)
+    }
+
+    /// Closes the popup of a request the app gave up on.
+    func dismiss(_ held: HeldRequest) {
+        traffic.release(held.id)
+    }
+
     /// Called while quitting: it returns once the devices have their settings back.
     func stop() {
         // What fails here is tried again by the helper once the app is gone.

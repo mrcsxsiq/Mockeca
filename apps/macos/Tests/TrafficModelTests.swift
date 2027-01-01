@@ -57,4 +57,39 @@ struct TrafficModelTests {
 
         #expect(traffic.rows.map(\.outcome) == [.waiting])
     }
+
+    @Test func aHeldRequestWaitsForTheUser() {
+        let traffic = TrafficModel()
+
+        traffic.apply([request(1), .held(id: 1), request(2), .held(id: 2)])
+        #expect(traffic.held.map(\.id) == [1, 2])
+        #expect(traffic.rows.map(\.outcome) == [.held, .held])
+
+        traffic.release(1)
+        traffic.apply([.answered(id: 1, status: 418)])
+
+        #expect(traffic.held.map(\.id) == [2])
+        #expect(traffic.rows.map(\.outcome) == [.mocked(418), .held])
+    }
+
+    @Test func aRequestTheAppGaveUpOnStaysUntilClosed() {
+        let traffic = TrafficModel()
+
+        traffic.apply([request(1), .held(id: 1), .gaveUp(id: 1)])
+        #expect(traffic.held.map(\.gaveUp) == [true])
+
+        traffic.release(1)
+
+        #expect(traffic.held.isEmpty)
+        #expect(traffic.rows.map(\.outcome) == [.gaveUp])
+    }
+
+    @Test func aBreakpointIgnoresTheQuery() {
+        let traffic = TrafficModel()
+
+        traffic.apply([request(1), .passedThrough(host: "example.com", listed: false)])
+
+        #expect(traffic.rows.first?.breakpoint?.path == "/v1/orders")
+        #expect(traffic.rows.last?.breakpoint == nil)
+    }
 }

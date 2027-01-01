@@ -26,6 +26,10 @@ struct MainView: View {
                 .disabled(capture.traffic.rows.isEmpty)
             ConnectMenu(capture: capture)
         }
+        .sheet(item: .constant(capture.traffic.held.first)) { held in
+            HeldRequestView(capture: capture, held: held, waiting: capture.traffic.held.count - 1)
+                .id(held.id)
+        }
         .alert("Something went wrong", isPresented: shows(\.problem), presenting: capture.problem) { _ in
             Button("OK") {}
         } message: { problem in
