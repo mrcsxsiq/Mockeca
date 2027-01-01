@@ -10,7 +10,7 @@ struct PairingTests {
         var connecting: [Bool] = []
         var decided: [String: Bool] = [:]
         var devices: [DeviceInfo] = []
-        var address: NetworkAddress? = NetworkAddress(host: "192.168.0.14", port: 9090)
+        var address: NetworkAddress? = NetworkAddress(host: "192.0.2.14", port: 9090)
 
         @MainActor var actions: PairingActions {
             PairingActions(
@@ -41,7 +41,7 @@ struct PairingTests {
         let model = model()
 
         await model.opened()
-        #expect(model.address?.host == "192.168.0.14")
+        #expect(model.address?.host == "192.0.2.14")
         await model.closed()
         #expect(model.address == nil)
         #expect(fake.connecting == [true, false])
@@ -55,43 +55,43 @@ struct PairingTests {
         var named: [String: String] = [:]
         model.named = { named[$0] = $1 }
 
-        model.asks("192.168.0.52", name: "Device")
-        model.asks("192.168.0.52", name: "iPhone, iOS 26")
-        model.asks("192.168.0.53", name: "Android device")
+        model.asks("192.0.2.52", name: "Device")
+        model.asks("192.0.2.52", name: "iPhone, iOS 26")
+        model.asks("192.0.2.53", name: "Android device")
         #expect(model.asking.map(\.name) == ["iPhone, iOS 26", "Android device"])
 
         try await model.answer(#require(model.asking.first), allow: true)
         try await model.answer(#require(model.asking.first), allow: false)
 
         #expect(model.asking.isEmpty)
-        #expect(fake.decided == ["192.168.0.52": true, "192.168.0.53": false])
-        #expect(model.allowed.map(\.address) == ["192.168.0.52"])
-        #expect(named == ["192.168.0.52": "iPhone, iOS 26"])
+        #expect(fake.decided == ["192.0.2.52": true, "192.0.2.53": false])
+        #expect(model.allowed.map(\.address) == ["192.0.2.52"])
+        #expect(named == ["192.0.2.52": "iPhone, iOS 26"])
     }
 
     @Test func rowsOfADeviceTakeItsName() {
         let traffic = TrafficModel()
         traffic.apply([.request(
             id: 1, method: "GET", scheme: "https", host: "api.example.com", port: nil,
-            target: "/v1/orders", via: 9090, from: "192.168.0.52", at: .now
+            target: "/v1/orders", via: 9090, from: "192.0.2.52", at: .now
         )])
-        #expect(traffic.rows.first?.device == "192.168.0.52")
+        #expect(traffic.rows.first?.device == "192.0.2.52")
 
-        traffic.name(address: "192.168.0.52", "iPhone, iOS 26")
-        traffic.apply([.deviceAsks(address: "192.168.0.53", name: "Device")])
+        traffic.name(address: "192.0.2.52", "iPhone, iOS 26")
+        traffic.apply([.deviceAsks(address: "192.0.2.53", name: "Device")])
 
         #expect(traffic.rows.map(\.device) == ["iPhone, iOS 26"])
     }
 
     @Test func theStepsSayWhereTheProxyIs() {
         for tab in ConnectTab.allCases {
-            #expect(tab.steps(host: "192.168.0.14", port: "9090").count >= 3)
+            #expect(tab.steps(host: "192.0.2.14", port: "9090").count >= 3)
         }
         #expect(ConnectTab.allCases.filter(\.wireless) == [.iPhone])
     }
 
     @Test func aCameraReadsTheAddressInTheCode() throws {
-        let page = "http://192.168.0.14:9090/cert"
+        let page = "http://192.0.2.14:9090/cert"
         let code = try CIImage(cgImage: #require(QRCode.image(of: page)))
         // The white margin of the view, which readers look for.
         let margin = CIImage(color: .white).cropped(to: code.extent.insetBy(dx: -48, dy: -48))
@@ -110,13 +110,13 @@ struct PairingTests {
             try await draw(ConnectSheet(capture: capture))
         }
         capture.pairing.tab = .iPhone
-        capture.pairing.asks("192.168.0.52", name: "iPhone, iOS 26")
+        capture.pairing.asks("192.0.2.52", name: "iPhone, iOS 26")
         try await draw(ConnectSheet(capture: capture))
 
-        await capture.pairing.answer(AskingDevice(address: "192.168.0.52", name: ""), allow: true)
+        await capture.pairing.answer(AskingDevice(address: "192.0.2.52", name: ""), allow: true)
         capture.traffic.apply([.request(
             id: 1, method: "GET", scheme: "https", host: "api.example.com", port: nil,
-            target: "/", via: 9090, from: "192.168.0.52", at: .now
+            target: "/", via: 9090, from: "192.0.2.52", at: .now
         )])
         try await draw(ConnectSheet(capture: capture))
         fake.address = nil
@@ -131,7 +131,7 @@ struct PairingTests {
 
         #expect(await actions.connecting(true) == nil)
         #expect(await actions.follow() == nil)
-        #expect(await actions.decide("192.168.0.52", true) == false)
+        #expect(await actions.decide("192.0.2.52", true) == false)
         #expect(await actions.devices().isEmpty)
     }
 
