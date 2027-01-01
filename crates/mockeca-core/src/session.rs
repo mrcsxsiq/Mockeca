@@ -4,8 +4,12 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
+    dynamic,
     matching::{Call, Found, Matcher},
-    project::{Choice, Endpoint, Mock, Project, REAL, Respond, Scenario, Unmatched},
+    project::{
+        Chance, Choice, Endpoint, Mock, Project, REAL, Respond, Scenario, SequenceEnd, Step,
+        Unmatched,
+    },
 };
 
 /// What answers a request, short of an answer given at a breakpoint.
@@ -50,6 +54,9 @@ pub struct Session {
     calls: HashMap<String, u32>,
     /// Mocks meant for one use that have had it, as endpoint and mock.
     used: HashSet<(String, String)>,
+    /// How many answers the sequence of an endpoint has given. Calls that a scenario answers
+    /// do not move it.
+    steps: HashMap<String, u32>,
 }
 
 impl Session {
@@ -66,6 +73,7 @@ impl Session {
         let same = |id: &String| old.get(id) == project.endpoints.get(id);
         self.calls.retain(|id, _| same(id));
         self.used.retain(|(id, _)| same(id));
+        self.steps.retain(|id, _| same(id));
         self.matcher = Matcher::new(&project.endpoints);
         self.project = project;
     }
@@ -91,6 +99,11 @@ impl Session {
         let calls = self.calls.entry(key.to_owned()).or_default();
         *calls += 1;
         *calls
+    }
+
+    /// Takes the sequence of an endpoint back to its first step.
+    pub fn restart_sequence(&mut self, endpoint: &str) {
+        self.steps.remove(endpoint);
     }
 
     /// The first level that has a choice for this endpoint wins: the scenario of the device,
@@ -121,8 +134,15 @@ impl Session {
                 let spent = *once && !self.used.insert((id.clone(), answer.clone()));
                 (!spent).then(|| reply_of(endpoint, answer))
             }
-            // Sequence and random answers come with their own change.
-            Respond::Sequence { .. } | Respond::Random { .. } => Some(Reply::Server),
+            Respond::Sequence { steps, end, .. } => {
+                let given = self.steps.entry(id.clone()).or_default();
+                let answer = step_for(steps, *end, *given);
+                *given = given.saturating_add(1);
+                Some(reply_of(endpoint, answer))
+            }
+            Respond::Random { choices, .. } => {
+                Some(reply_of(endpoint, chance_for(choices, dynamic::below(100))))
+            }
         };
         match reply {
             Some(reply) => (reply, Source::Endpoint),
@@ -145,6 +165,36 @@ impl Session {
             Some(Choice::Breakpoint) => Reply::Breakpoint,
         }
     }
+}
+
+/// The `use` of a sequence that has already given `given` answers.
+fn step_for(steps: &[Step], end: SequenceEnd, given: u32) -> &str {
+    let total = steps.iter().map(|step| u64::from(step.times)).sum::<u64>();
+    let mut position = u64::from(given);
+    if end == SequenceEnd::Restart && total > 0 {
+        position %= total;
+    }
+    for step in steps {
+        let times = u64::from(step.times);
+        if position < times {
+            return &step.answer;
+        }
+        position -= times;
+    }
+    // Past the end, it stays on the last step.
+    steps.last().map_or(REAL, |step| &step.answer)
+}
+
+/// The `use` that a number from 0 to 99 falls on. What the percentages leave is the server.
+fn chance_for(choices: &[Chance], drawn: usize) -> &str {
+    let mut upto = 0;
+    for choice in choices {
+        upto += usize::from(choice.percent);
+        if drawn < upto {
+            return &choice.answer;
+        }
+    }
+    REAL
 }
 
 /// The reply that a `use` of an endpoint names.
@@ -296,6 +346,80 @@ mod tests {
         changed.endpoints.get_mut("orders").unwrap().path = "/v2/orders".to_owned();
         session.replace(changed);
         assert_eq!(reply(&mut session, InForce::default()), mocked("empty"));
+    }
+
+    fn answers(session: &mut Session, count: usize) -> Vec<String> {
+        let name = |reply| match reply {
+            Reply::Mock(mock) => mock.id,
+            other => format!("{other:?}"),
+        };
+        (0..count)
+            .map(|_| name(reply(session, InForce::default())))
+            .collect()
+    }
+
+    fn sequence(end: SequenceEnd) -> Respond {
+        let step = |answer: &str, times| Step {
+            answer: answer.to_owned(),
+            times,
+        };
+        Respond::Sequence {
+            steps: vec![step("empty", 2), step("canceled", 1)],
+            end,
+            delay_ms: 0,
+        }
+    }
+
+    #[test]
+    fn a_sequence_stays_on_its_last_step_or_starts_again() {
+        let mut stays = session(sequence(SequenceEnd::Stay));
+        let mut restarts = session(sequence(SequenceEnd::Restart));
+
+        assert_eq!(
+            answers(&mut stays, 5),
+            ["empty", "empty", "canceled", "canceled", "canceled"]
+        );
+        assert_eq!(
+            answers(&mut restarts, 5),
+            ["empty", "empty", "canceled", "empty", "empty"]
+        );
+        stays.restart_sequence("orders");
+        assert_eq!(answers(&mut stays, 2), ["empty", "empty"]);
+    }
+
+    #[test]
+    fn a_scenario_does_not_move_a_sequence() {
+        let mut session = session(sequence(SequenceEnd::Stay));
+        let active = InForce {
+            device: None,
+            active: Some("Canceled"),
+        };
+
+        assert_eq!(answers(&mut session, 1), ["empty"]);
+        assert_eq!(reply(&mut session, active), mocked("canceled"));
+        assert_eq!(answers(&mut session, 2), ["empty", "canceled"]);
+    }
+
+    #[test]
+    fn what_the_percentages_leave_goes_to_the_server() {
+        let chance = |answer: &str, percent| Chance {
+            answer: answer.to_owned(),
+            percent,
+        };
+        let choices = [chance("empty", 30), chance("canceled", 20)];
+
+        for (drawn, expected) in [(0, "empty"), (29, "empty"), (30, "canceled")] {
+            assert_eq!(chance_for(&choices, drawn), expected, "{drawn}");
+        }
+        assert_eq!(chance_for(&choices, 49), "canceled");
+        assert_eq!(chance_for(&choices, 50), REAL);
+        assert_eq!(chance_for(&choices, 99), REAL);
+
+        let mut always = session(Respond::Random {
+            choices: vec![chance("empty", 100)],
+            delay_ms: 0,
+        });
+        assert_eq!(answers(&mut always, 20), ["empty"; 20]);
     }
 
     #[test]
