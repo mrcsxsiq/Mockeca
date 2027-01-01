@@ -22,6 +22,8 @@ targets:
     dependencies:
       - framework: ../../build/MockecaFFI.xcframework
         embed: false
+      # Used by the engine: the Keychain and the trust policy of the system.
+      - sdk: Security.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mockeca

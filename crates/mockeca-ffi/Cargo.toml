@@ -21,4 +21,9 @@ bindgen = ["uniffi/cli"]
 
 [dependencies]
 mockeca-core.workspace = true
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 uniffi = "0.33"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }

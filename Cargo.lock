@@ -1218,6 +1218,8 @@ name = "mockeca-ffi"
 version = "0.1.0"
 dependencies = [
  "mockeca-core",
+ "thiserror",
+ "tokio",
  "uniffi",
 ]
 
