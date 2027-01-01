@@ -14,6 +14,14 @@ final class Capture {
     private(set) var connecting = false
     /// The name of the open project.
     private(set) var project: String?
+    /// What that project holds and does.
+    private(set) var summary = ProjectSummary.empty
+    /// The active scenario of the project.
+    private(set) var scenario: String?
+    /// While paused, traffic goes straight to the server, unseen.
+    private(set) var paused = false
+    private(set) var mocksActive = true
+    private(set) var breakpointsActive = true
     /// Something to tell the user that is not a failure.
     var notice: String?
     var problem: String?
@@ -36,6 +44,9 @@ final class Capture {
             for await batch in stream {
                 traffic.apply(batch)
                 report(projectProblemsIn: batch)
+                if batch.contains(.projectChanged) {
+                    refreshSummary()
+                }
             }
         }
         let listener = Listener(continuation)
@@ -85,6 +96,9 @@ final class Capture {
             let opened: Void? = await perform { try engine.openProject(folder: folder.path) }
             if opened != nil {
                 project = folder.deletingPathExtension().lastPathComponent
+                // The engine starts a project with no scenario.
+                scenario = nil
+                refreshSummary()
             }
         }
     }
@@ -92,6 +106,48 @@ final class Capture {
     func closeProject() {
         engine?.closeProject()
         project = nil
+        scenario = nil
+        refreshSummary()
+    }
+
+    func setPaused(_ paused: Bool) {
+        engine?.setPaused(paused: paused)
+        self.paused = paused
+    }
+
+    func setMocksActive(_ active: Bool) {
+        engine?.setMocksActive(active: active)
+        mocksActive = active
+    }
+
+    func setBreakpointsActive(_ active: Bool) {
+        engine?.setBreakpointsActive(active: active)
+        breakpointsActive = active
+    }
+
+    func choose(scenario name: String?) {
+        guard let engine, engine.setScenario(name: name) else { return }
+        scenario = name
+        refreshSummary()
+    }
+
+    /// Changes what happens to a request with no mock, also in the open project.
+    func setUnmatched(_ policy: UnmatchedPolicy) {
+        guard let engine else { return }
+        Task {
+            await perform { try engine.setUnmatched(policy: policy) }
+            refreshSummary()
+        }
+    }
+
+    private func refreshSummary() {
+        guard let engine else { return }
+        // A scenario that the files no longer have is not active anymore.
+        if let scenario, !engine.summary().scenarios.contains(scenario) {
+            _ = engine.setScenario(name: nil)
+            self.scenario = nil
+        }
+        summary = engine.summary()
     }
 
     func read(host: String) {
@@ -169,6 +225,11 @@ final class Capture {
         }
         return error.localizedDescription
     }
+}
+
+extension ProjectSummary {
+    /// With no project open.
+    static let empty = ProjectSummary(endpoints: 0, mocked: 0, rules: 0, scenarios: [], unmatched: .pass)
 }
 
 /// Receives the batches of the engine, on its threads, and passes them on in order.

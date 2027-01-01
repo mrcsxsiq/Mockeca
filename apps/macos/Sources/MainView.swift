@@ -4,28 +4,20 @@ struct MainView: View {
     @Bindable var capture: Capture
 
     var body: some View {
-        Group {
-            if capture.traffic.rows.isEmpty {
-                ContentUnavailableView {
-                    Label("Waiting for the first request", systemImage: "arrow.left.arrow.right")
-                } description: {
-                    Text("Connect a simulator or an emulator, then open your app.")
-                } actions: {
-                    ConnectMenu(capture: capture).fixedSize()
-                }
-            } else {
-                TrafficTable(capture: capture)
+        NavigationSplitView {
+            Sidebar(capture: capture)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 208, max: 280)
+        } detail: {
+            VStack(spacing: 0) {
+                traffic.frame(maxWidth: .infinity, maxHeight: .infinity)
+                Divider()
+                StatusBar(capture: capture)
             }
+            .navigationTitle("Traffic")
+            .navigationSubtitle(titled(subtitle))
+            .toolbar { MainToolbar(capture: capture) }
         }
-        .frame(minWidth: 720, minHeight: 480)
-        .navigationTitle("Traffic")
-        .navigationSubtitle(titled(subtitle))
-        .toolbar {
-            Button("Clear", systemImage: "trash") { capture.traffic.clear() }
-                .keyboardShortcut("k")
-                .disabled(capture.traffic.rows.isEmpty)
-            ConnectMenu(capture: capture)
-        }
+        .frame(minWidth: 960, minHeight: 560)
         .sheet(item: .constant(capture.traffic.held.first)) { held in
             HeldRequestView(capture: capture, held: held, waiting: capture.traffic.held.count - 1)
                 // A request can be held twice: before the server and with its answer.
@@ -43,6 +35,30 @@ struct MainView: View {
         }
     }
 
+    @ViewBuilder private var traffic: some View {
+        if capture.traffic.rows.isEmpty {
+            ContentUnavailableView {
+                VStack(spacing: 12) {
+                    Image(.bowl)
+                        .resizable()
+                        .frame(width: 64, height: 64)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text("Waiting for the first request")
+                }
+            } description: {
+                Text("Connect a simulator or an emulator, then open your app.")
+            } actions: {
+                ConnectMenu(capture: capture)
+                    .menuStyle(.button)
+                    .buttonStyle(.borderedProminent)
+                    .fixedSize()
+            }
+        } else {
+            TrafficTable(capture: capture)
+        }
+    }
+
     private func titled(_ state: Text) -> Text {
         guard let project = capture.project else { return state }
         return Text("\(state) · \(Text(verbatim: project))")
@@ -50,6 +66,9 @@ struct MainView: View {
 
     private var subtitle: Text {
         guard let port = capture.listeningPort else { return Text("Not listening") }
+        if capture.paused {
+            return Text("Capture paused, traffic passes through")
+        }
         let address = "127.0.0.1:\(port)"
         if capture.devices.isEmpty {
             return Text("Listening on \(address)")
@@ -65,24 +84,30 @@ struct MainView: View {
     }
 }
 
-private struct ConnectMenu: View {
+/// How many requests there are and how much of the project answers them.
+private struct StatusBar: View {
     let capture: Capture
 
     var body: some View {
-        Menu {
-            Button("Android Emulator") { capture.connectEmulators() }
-            Button {
-                capture.connectSimulators()
-            } label: {
-                Text("iOS Simulator")
-                Text("Sets the proxy of this Mac while connected")
+        HStack {
+            requests
+            Spacer()
+            if capture.project != nil {
+                if capture.mocksActive {
+                    Text("^[\(Int(capture.summary.mocked)) mocked endpoint](inflect: true)")
+                } else {
+                    Text("Mocks off")
+                }
             }
-            Divider()
-            Button("Disconnect All") { capture.disconnect() }
-                .disabled(capture.devices.isEmpty)
-        } label: {
-            Label("Connect device", systemImage: "iphone")
         }
-        .disabled(capture.listeningPort == nil || capture.connecting)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 16)
+        .frame(height: 28)
+    }
+
+    private var requests: Text {
+        let count = capture.traffic.requestCount
+        return count == 0 ? Text("No requests") : Text("^[\(count) request](inflect: true)")
     }
 }

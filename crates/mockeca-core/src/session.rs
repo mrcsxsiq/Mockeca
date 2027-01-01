@@ -46,6 +46,19 @@ pub struct InForce<'a> {
     pub active: Option<&'a str>,
 }
 
+/// What a project holds and what it does right now, for a screen to show.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Summary {
+    pub endpoints: usize,
+    /// Endpoints that something other than the server answers right now.
+    pub mocked: usize,
+    pub rules: usize,
+    /// Names, in the order of the project.
+    pub scenarios: Vec<String>,
+    /// The policy in force: that of the active scenario, or else that of the project.
+    pub unmatched: Unmatched,
+}
+
 /// The project in use. An empty one lets everything through to the server.
 #[derive(Debug, Default)]
 pub struct Session {
@@ -90,6 +103,39 @@ impl Session {
 
     pub fn rules(&self) -> &Rules {
         &self.rules
+    }
+
+    pub fn set_unmatched(&mut self, unmatched: Unmatched) {
+        self.project.settings.unmatched = unmatched;
+    }
+
+    /// What the project does with `active` as its scenario.
+    pub fn summary(&self, active: Option<&str>) -> Summary {
+        let project = &self.project;
+        let mut scenarios = project.scenarios.iter();
+        let active = active.and_then(|name| scenarios.find(|scenario| scenario.name == name));
+        let mocked = project.endpoints.iter().filter(|(id, endpoint)| {
+            if let Some(scenario) = active {
+                return !matches!(scenario.choices.get(*id), None | Some(Choice::Real));
+            }
+            match &endpoint.respond {
+                Respond::Fixed { answer, .. } => answer != REAL,
+                Respond::Sequence { .. } | Respond::Random { .. } => true,
+                Respond::None { .. } | Respond::Real { .. } => false,
+            }
+        });
+        let unmatched = active.map_or(&project.settings.unmatched, |scenario| &scenario.unmatched);
+        Summary {
+            endpoints: project.endpoints.len(),
+            mocked: mocked.count(),
+            rules: project.rules.len(),
+            scenarios: project
+                .scenarios
+                .iter()
+                .map(|scenario| scenario.name.clone())
+                .collect(),
+            unmatched: unmatched.clone(),
+        }
     }
 
     /// The rules that are on: those the scenario in force asks for, or else the project's.
@@ -342,6 +388,25 @@ mod tests {
         }
         let without = session(Respond::default()).choose(None, InForce::default());
         assert_eq!(without, (policy, Source::Unmatched));
+    }
+
+    #[test]
+    fn the_summary_says_what_answers_now() {
+        let summary = |respond, active| session(respond).summary(active);
+
+        let plain = summary(fixed("empty", false), None);
+        assert_eq!((plain.endpoints, plain.mocked), (1, 1));
+        assert_eq!(plain.unmatched, Unmatched::Error { status: 501 });
+        assert_eq!(plain.scenarios, ["Canceled", "Untouched"]);
+        assert_eq!(summary(fixed(REAL, false), None).mocked, 0);
+        assert_eq!(summary(Respond::default(), None).mocked, 0);
+        // A scenario wins over the endpoint, and brings its own policy.
+        assert_eq!(summary(Respond::default(), Some("Canceled")).mocked, 1);
+        let untouched = summary(fixed("empty", false), Some("Untouched"));
+        assert_eq!(
+            (untouched.mocked, untouched.unmatched),
+            (0, Unmatched::Drop)
+        );
     }
 
     #[test]

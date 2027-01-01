@@ -33,8 +33,8 @@ use tokio::{
 use crate::{
     ca::CertificateAuthority,
     hosts::{HostAction, HostPolicy},
-    project::Project,
-    session::{Session, Source},
+    project::{self, Project, ProjectError, Unmatched},
+    session::{Session, Source, Summary},
 };
 use certificates::Certificates;
 use handler::Handler;
@@ -288,6 +288,23 @@ impl RunningProxy {
             name: mock.name.clone(),
         });
         unused.collect()
+    }
+
+    /// Changes what happens to a request with no mock. The open project keeps the choice in
+    /// its file; when that cannot be written, nothing changes.
+    pub fn set_unmatched(&self, unmatched: Unmatched) -> Result<(), ProjectError> {
+        let folder = self.shared.folder().clone();
+        if let Some(folder) = folder {
+            project::set_unmatched(&folder, unmatched.clone())?;
+        }
+        self.shared.session().set_unmatched(unmatched);
+        Ok(())
+    }
+
+    /// What the project in use holds, with the active scenario applied.
+    pub fn summary(&self) -> Summary {
+        let active = self.shared.in_force().project.clone();
+        self.shared.session().summary(active.as_deref())
     }
 
     /// With the mocks off, mocks, scenarios, rules and the unmatched policy are skipped and

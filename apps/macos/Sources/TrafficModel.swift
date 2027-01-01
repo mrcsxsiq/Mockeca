@@ -94,12 +94,17 @@ final class TrafficModel {
                 if !listed, unread[host] == nil {
                     unread[host] = append(now, "", host, "", .notRead)
                 }
-            case .blocked, .projectProblem:
-                // Nothing in the app blocks a host yet, and the problem is not a row.
+            case .blocked, .projectProblem, .projectChanged:
+                // Nothing in the app blocks a host yet, and what happens to the project is not a row.
                 break
             }
         }
         trim()
+    }
+
+    /// The rows that are requests, and not hosts that are not read.
+    var requestCount: Int {
+        rows.count { !$0.method.isEmpty }
     }
 
     func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {

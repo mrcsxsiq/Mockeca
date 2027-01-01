@@ -79,19 +79,20 @@ private struct StatusCell: View {
         case .waiting:
             Text("Waiting").foregroundStyle(.secondary)
         case .held:
-            Text("Held").fontWeight(.semibold).foregroundStyle(.blue)
+            Text("Held").fontWeight(.semibold).foregroundStyle(Color.accentColor)
         case .gaveUp:
-            Text("Gave up").foregroundStyle(.red).help("The app closed the connection without an answer")
+            Text("Gave up").foregroundStyle(Color(.failure)).help("The app closed the connection without an answer")
         case .dropped:
-            Text("Dropped").foregroundStyle(.red).help("The connection was closed with no answer, on purpose")
+            Text("Dropped").foregroundStyle(Color(.failure))
+                .help("The connection was closed with no answer, on purpose")
         case .stalled:
             Text("Waiting").foregroundStyle(.secondary).help("Never answered, on purpose")
         case let .answered(status), let .mocked(status, _):
             Text(verbatim: String(status))
                 .fontWeight(.semibold)
-                .foregroundStyle(status >= 400 ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                .foregroundStyle(status >= 400 ? AnyShapeStyle(Color(.failure)) : AnyShapeStyle(.primary))
         case let .failed(reason):
-            Text("Failed").foregroundStyle(.red).help(reason)
+            Text("Failed").foregroundStyle(Color(.failure)).help(reason)
         case .notRead, .readFromNowOn:
             EmptyView()
         }
@@ -109,7 +110,7 @@ private struct BreakpointButton: View {
     var body: some View {
         Button(action: toggle) {
             Image(systemName: isSet || hovering ? "tag.fill" : "tag")
-                .foregroundStyle(isSet ? AnyShapeStyle(.blue) : AnyShapeStyle(.quaternary))
+                .foregroundStyle(isSet ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -145,9 +146,9 @@ private struct SimulatedTag: View {
         name
             .font(.callout.weight(.medium))
             .lineLimit(1)
-            .foregroundStyle(.orange)
+            .foregroundStyle(Color(.simulated))
             .padding(.horizontal, 6)
-            .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 5))
+            .background(Color(.simulatedBackground), in: RoundedRectangle(cornerRadius: 5))
             .help(explanation)
     }
 
