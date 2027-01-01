@@ -52,6 +52,10 @@ cargo run -p mockeca-cli -- certificate > mockeca-ca.pem
 
 A device has to trust that certificate to be read. The first run creates it, with its private key in your Keychain.
 
+With `--emulator`, the running Android emulators use the proxy until it stops, and the certificate is left in their Downloads folder. Install it once: search for "CA certificate" in the Settings of the emulator. Browsers accept it; an app has to allow user certificates in its `network_security_config`.
+
+A build you compile yourself is not signed with a stable identity, so macOS asks again for the Keychain item after each build.
+
 ## Documents
 
 | Document | What is in it |
