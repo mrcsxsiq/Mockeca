@@ -60,6 +60,9 @@
     "^[%lld request](inflect: true)" : {
 
     },
+    "^[%lld request](inflect: true) stopped" : {
+
+    },
     "<1 ms" : {
 
     },
@@ -335,6 +338,12 @@
       "comment" : "Product name.",
       "shouldTranslate" : false
     },
+    "Mockeca, capturing" : {
+
+    },
+    "Mockeca, paused" : {
+
+    },
     "Mocks active" : {
 
     },
@@ -494,6 +503,9 @@
     "Query" : {
 
     },
+    "Quit Mockeca" : {
+
+    },
     "Raise the limit in the debug build to get more time at the breakpoint." : {
 
     },
@@ -551,6 +563,9 @@
     "Request field" : {
 
     },
+    "Request stopped" : {
+
+    },
     "Requests" : {
 
     },
@@ -558,6 +573,9 @@
 
     },
     "Response body" : {
+
+    },
+    "Response stopped" : {
 
     },
     "Restore default" : {
@@ -627,6 +645,9 @@
 
     },
     "Settings" : {
+
+    },
+    "Show Mockeca" : {
 
     },
     "Show the requests of one device" : {

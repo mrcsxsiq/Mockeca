@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 struct MockecaApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
@@ -54,11 +55,14 @@ private struct CaptureCommands: Commands {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let capture = Capture()
+    private var menuBar: MenuBarItem?
 
     func applicationDidFinishLaunching(_: Notification) {
         // Tests launch the app too, and must not touch the Keychain or the network.
         let testing = ProcessInfo.processInfo.environment.keys.contains { $0.hasPrefix("XCTest") }
         if !testing {
+            UNUserNotificationCenter.current().delegate = self
+            menuBar = MenuBarItem(capture: capture)
             capture.start()
         }
     }
@@ -70,5 +74,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// With no window there is nothing to show that devices are still connected.
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {
         true
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    /// A notification was clicked: the request it tells of is in the window.
+    nonisolated func userNotificationCenter(
+        _: UNUserNotificationCenter,
+        didReceive _: UNNotificationResponse
+    ) async {
+        await MenuBarItem.showWindow()
     }
 }

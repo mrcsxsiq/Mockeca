@@ -152,6 +152,10 @@ private struct StatusBar: View {
         HStack {
             requests
             Spacer()
+            let stopped = capture.traffic.held.count { !$0.gaveUp }
+            if stopped > 0 {
+                Text("^[\(stopped) request](inflect: true) stopped")
+            }
             if capture.project != nil {
                 if capture.mocksActive {
                     Text("^[\(Int(capture.summary.mocked)) mocked endpoint](inflect: true)")
