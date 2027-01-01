@@ -6,7 +6,7 @@ DERIVED := build/DerivedData
 XCODEBUILD := xcodebuild -project $(APP_PROJECT) -scheme Mockeca \
 	-destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED) -quiet
 
-.PHONY: build test run lint format dmg ffi project clean
+.PHONY: build test run lint format strings dmg ffi project clean
 
 build: project
 	cargo build --workspace
@@ -15,6 +15,7 @@ build: project
 test: project
 	cargo test --workspace
 	$(XCODEBUILD) test
+	scripts/check-strings.sh
 
 run: build
 	open $(DERIVED)/Build/Products/Debug/Mockeca.app
@@ -30,6 +31,10 @@ lint:
 format:
 	cargo fmt --all
 	swiftformat --quiet .
+
+# Adds new text to the String Catalog and marks what is no longer used.
+strings: build
+	scripts/check-strings.sh --update
 
 # Unsigned unless SIGNING_IDENTITY is set; see scripts/package-dmg.sh.
 dmg:

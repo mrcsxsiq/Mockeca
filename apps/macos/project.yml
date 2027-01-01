@@ -18,7 +18,7 @@ targets:
     type: application
     platform: macOS
     # Generated holds the Swift side of the engine, written by scripts/build-ffi.sh.
-    sources: [Sources, Generated]
+    sources: [Sources, Resources, Generated]
     dependencies:
       - framework: ../../build/MockecaFFI.xcframework
         embed: false
@@ -26,6 +26,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mockeca
         GENERATE_INFOPLIST_FILE: true
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_EMIT_LOC_STRINGS: true
+        LOCALIZATION_PREFERS_STRING_CATALOGS: true
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         ENABLE_HARDENED_RUNTIME: true
   MockecaTests:
