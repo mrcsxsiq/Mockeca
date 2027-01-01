@@ -2,17 +2,17 @@
 
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
-use hudsucker::{
-    Body,
-    hyper::{Method, Request, StatusCode, header},
-};
+use hudsucker::hyper::{Method, StatusCode};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
     sync::mpsc::{UnboundedReceiver, unbounded_channel},
 };
 
-use super::*;
+use super::{
+    gate::{Asked, gate},
+    *,
+};
 use crate::secrets::InMemory;
 
 const PHONE: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)";
@@ -28,23 +28,23 @@ async fn proxy() -> (RunningProxy, UnboundedReceiver<Event>) {
     (start(config, sender).await.unwrap(), events)
 }
 
-fn request(method: Method, uri: &str) -> Request<Body> {
-    Request::builder()
-        .method(method)
-        .uri(uri)
-        .header(header::USER_AGENT, PHONE)
-        .body(Body::empty())
-        .unwrap()
+fn asked(from: IpAddr, method: Method, uri: &str) -> Asked {
+    Asked {
+        from,
+        method,
+        uri: uri.parse().unwrap(),
+        agent: Some(PHONE.to_owned()),
+    }
 }
 
 #[tokio::test]
 async fn a_device_carries_nothing_until_it_is_allowed() {
     let (running, mut events) = proxy().await;
     let port = running.address().port();
-    let handler = Handler::new(running.shared.clone(), port);
     let phone = IpAddr::from([192, 168, 0, 52]);
-    let status = |method: Method, uri: &str| {
-        let response = handler.gate(phone, &request(method, uri));
+    let shared = running.shared.clone();
+    let status = async |method: Method, uri: &str| {
+        let response = gate(&shared, asked(phone, method, uri)).await;
         response.map(|response| response.status())
     };
     running
@@ -53,7 +53,7 @@ async fn a_device_carries_nothing_until_it_is_allowed() {
     let own = format!("http://192.168.0.14:{port}");
 
     assert_eq!(
-        status(Method::GET, "http://api.example.com/users"),
+        status(Method::GET, "http://api.example.com/users").await,
         Some(StatusCode::FORBIDDEN)
     );
     let name = "iPhone, iOS 26".to_owned();
@@ -65,51 +65,58 @@ async fn a_device_carries_nothing_until_it_is_allowed() {
         }
     );
     assert_eq!(
-        status(Method::CONNECT, "api.example.com:443"),
+        status(Method::CONNECT, "api.example.com:443").await,
         Some(StatusCode::FORBIDDEN)
     );
     assert!(events.try_recv().is_err(), "asked twice");
     // The certificate is there before the answer, asked either way.
-    assert_eq!(status(Method::GET, "/cert"), Some(StatusCode::OK));
+    assert_eq!(status(Method::GET, "/cert").await, Some(StatusCode::OK));
     assert_eq!(
-        status(Method::GET, &format!("{own}/cert")),
+        status(Method::GET, &format!("{own}/cert")).await,
         Some(StatusCode::OK)
     );
     // With the capture paused it is refused all the same.
     running.set_paused(true);
     assert_eq!(
-        status(Method::GET, "http://api.example.com/"),
+        status(Method::GET, "http://api.example.com/").await,
         Some(StatusCode::FORBIDDEN)
     );
     running.set_paused(false);
 
     assert!(running.decide_device(phone, true).unwrap());
 
-    assert_eq!(status(Method::GET, "http://api.example.com/users"), None);
-    assert_eq!(status(Method::CONNECT, "api.example.com:443"), None);
-    assert_eq!(status(Method::GET, "http://192.168.0.14:3000/"), None);
+    assert_eq!(
+        status(Method::GET, "http://api.example.com/users").await,
+        None
+    );
+    assert_eq!(status(Method::CONNECT, "api.example.com:443").await, None);
+    assert_eq!(status(Method::GET, "http://192.168.0.14:3000/").await, None);
     for mine in [
         "http://127.0.0.1:3000/",
         "http://localhost/",
         "http://[::1]:8000/",
         "http://app.localhost./",
         "http://0.0.0.0:3000/",
+        // Other ways to write the same address.
+        "http://127.1/",
+        "http://2130706433/",
+        "http://[::ffff:127.0.0.1]/",
     ] {
         assert_eq!(
-            status(Method::GET, mine),
+            status(Method::GET, mine).await,
             Some(StatusCode::FORBIDDEN),
             "{mine}"
         );
     }
     let connect = format!("192.168.0.14:{port}");
     assert_eq!(
-        status(Method::CONNECT, &connect),
+        status(Method::CONNECT, &connect).await,
         Some(StatusCode::FORBIDDEN)
     );
     assert_eq!(running.known_devices().len(), 1);
     assert!(running.forget_device(phone).unwrap());
     assert_eq!(
-        status(Method::GET, "http://api.example.com/"),
+        status(Method::GET, "http://api.example.com/").await,
         Some(StatusCode::FORBIDDEN)
     );
     running.stop().await;
@@ -118,14 +125,14 @@ async fn a_device_carries_nothing_until_it_is_allowed() {
 #[tokio::test]
 async fn this_mac_is_never_asked_about() {
     let (running, mut events) = proxy().await;
-    let handler = Handler::new(running.shared.clone(), running.address().port());
     let here = IpAddr::from([127, 0, 0, 1]);
+    let shared = running.shared.clone();
 
-    let gate = |uri: &str| handler.gate(here, &request(Method::GET, uri));
+    let answer = async |uri: &str| gate(&shared, asked(here, Method::GET, uri)).await;
 
-    assert!(gate("http://api.example.com/").is_none());
-    assert!(gate("http://127.0.0.1:1/").is_none());
-    assert_eq!(gate("/").unwrap().status(), StatusCode::BAD_REQUEST);
+    assert!(answer("http://api.example.com/").await.is_none());
+    assert!(answer("http://127.0.0.1:1/").await.is_none());
+    assert_eq!(answer("/").await.unwrap().status(), StatusCode::BAD_REQUEST);
     assert!(events.try_recv().is_err());
     running.stop().await;
 }

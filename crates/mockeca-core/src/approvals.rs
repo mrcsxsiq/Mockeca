@@ -154,7 +154,7 @@ impl Approvals {
         let kept: Vec<_> = self
             .decided
             .iter()
-            .filter(|device| !device.network.is_empty())
+            .filter(|device| !device.network.is_empty() && !device.network.starts_with('?'))
             .collect();
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder)?;
@@ -278,7 +278,7 @@ mod tests {
         assert!(matches!(again.admit(address(52), None), Verdict::Ask(_)));
 
         // With no router to tell it apart, nothing is written.
-        again.on_network("");
+        again.on_network("?10.0.0.7");
         again.admit(address(60), None);
         again.decide(address(60), true).unwrap();
         let read = fs::read_to_string(&file).unwrap();

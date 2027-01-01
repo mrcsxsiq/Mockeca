@@ -6,6 +6,7 @@
 
 mod certificates;
 mod connector;
+mod gate;
 mod handler;
 mod measured;
 mod repeat;
@@ -59,6 +60,9 @@ use handler::Handler;
 
 /// How long [`RunningProxy::stop`] waits for open connections.
 const STOP_WAIT: Duration = Duration::from_secs(2);
+
+/// How long closing the port of the network waits for them.
+const CLOSE_WAIT: Duration = Duration::from_millis(100);
 
 /// Where requests are held, before they go to the server or with the answer ready. The query
 /// does not count.
@@ -625,7 +629,7 @@ impl RunningProxy {
     /// Stops taking connections. Those still open after a moment are dropped.
     pub async fn stop(self) {
         let network = self.network.map(|(_, listening)| listening);
-        end(self.listening.into_iter().chain(network)).await;
+        end(self.listening.into_iter().chain(network), STOP_WAIT).await;
     }
 
     /// Uses the approvals kept in a file, in place of those of this run only.
@@ -643,7 +647,13 @@ impl RunningProxy {
     ) -> Result<Option<SocketAddr>, ProxyError> {
         let wanted = {
             let mut approvals = self.shared.approvals();
-            approvals.on_network(network.map_or("", |network| &network.router));
+            // A router that cannot be told apart is kept apart by the address of the Mac,
+            // and what is decided there is not written.
+            let router = network.map(|network| match network.router.as_str() {
+                "" => format!("?{}", network.address),
+                router => router.to_owned(),
+            });
+            approvals.on_network(&router.unwrap_or_default());
             let wanted = connecting || approvals.any_allowed();
             network.filter(|_| wanted).map(|network| network.address)
         };
@@ -651,7 +661,9 @@ impl RunningProxy {
         if self.network.as_ref().map(|(address, _)| *address) != wanted {
             if let Some((_, listening)) = self.network.take() {
                 self.shared.set_network_address(None);
-                end([listening]).await;
+                // Only the port has to be free: what is still open goes on by itself, and is
+                // asked about at each request. The app waits for this call.
+                end([listening], CLOSE_WAIT).await;
             }
             if let Some(address) = wanted {
                 let listener = TcpListener::bind((address, self.address.port())).await?;
@@ -681,16 +693,18 @@ impl RunningProxy {
 }
 
 /// Stops taking connections on ports. Those still open after a moment are dropped.
-async fn end(listening: impl IntoIterator<Item = Listening>) {
+async fn end(listening: impl IntoIterator<Item = Listening>, wait: Duration) {
     let mut tasks = Vec::new();
     for listening in listening {
         let _ = listening.stop.send(());
         tasks.push(listening.task);
     }
-    let deadline = tokio::time::Instant::now() + STOP_WAIT;
+    let deadline = tokio::time::Instant::now() + wait;
     for mut task in tasks {
         if tokio::time::timeout_at(deadline, &mut task).await.is_err() {
             task.abort();
+            // The port is free once the task is gone.
+            let _ = task.await;
         }
     }
 }
@@ -869,6 +883,12 @@ impl Shared {
 
     fn network_address(&self) -> Option<IpAddr> {
         *self.network.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether an address is of a device of the network, and not of this Mac.
+    fn is_device(&self, address: IpAddr) -> bool {
+        let address = address.to_canonical();
+        !address.is_loopback() && self.network_address() != Some(address)
     }
 
     fn set_network_address(&self, address: Option<IpAddr>) {

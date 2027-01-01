@@ -1,11 +1,12 @@
 //! The devices of the local network, for the app.
 
 use std::{
+    io,
     net::{IpAddr, SocketAddr},
     sync::atomic::Ordering,
 };
 
-use mockeca_core::lan;
+use mockeca_core::{lan, proxy::RunningProxy};
 
 use crate::{Engine, EngineError, failed, lock};
 
@@ -63,25 +64,20 @@ impl Engine {
     /// Lets a device that tried to use the proxy do so, or not.
     pub fn decide_device(&self, address: &str, allowed: bool) -> Result<(), EngineError> {
         let address: IpAddr = address.parse().map_err(failed)?;
-        let proxy = lock(&self.proxy);
-        let proxy = proxy
-            .as_ref()
-            .ok_or_else(|| failed("the proxy is not running"))?;
-        if proxy.decide_device(address, allowed).map_err(failed)? {
-            Ok(())
-        } else {
-            Err(failed("that device is no longer waiting"))
+        let decided = self.with_proxy(|proxy| proxy.decide_device(address, allowed))?;
+        if !decided {
+            return Err(failed("that device is no longer waiting"));
         }
+        // The port stays open for one that is allowed, and closes with none.
+        self.follow_network()?;
+        Ok(())
     }
 
     /// Drops what was said about a device, which is asked about again.
     pub fn forget_device(&self, address: &str) -> Result<(), EngineError> {
         let address: IpAddr = address.parse().map_err(failed)?;
-        let proxy = lock(&self.proxy);
-        let proxy = proxy
-            .as_ref()
-            .ok_or_else(|| failed("the proxy is not running"))?;
-        proxy.forget_device(address).map_err(failed)?;
+        self.with_proxy(|proxy| proxy.forget_device(address))?;
+        self.follow_network()?;
         Ok(())
     }
 
@@ -98,5 +94,19 @@ impl Engine {
                 allowed: device.allowed,
             })
             .collect()
+    }
+}
+
+impl Engine {
+    /// Runs on the proxy and lets go of it, so that the network can be followed after.
+    fn with_proxy<T>(
+        &self,
+        work: impl FnOnce(&RunningProxy) -> io::Result<T>,
+    ) -> Result<T, EngineError> {
+        let proxy = lock(&self.proxy);
+        let proxy = proxy
+            .as_ref()
+            .ok_or_else(|| failed("the proxy is not running"))?;
+        work(proxy).map_err(failed)
     }
 }
