@@ -105,6 +105,9 @@
     "Columns" : {
 
     },
+    "Compact" : {
+
+    },
     "Conditional breakpoint" : {
 
     },
@@ -118,6 +121,9 @@
 
     },
     "Continue" : {
+
+    },
+    "Current date and time" : {
 
     },
     "Decrypt %@ from its next connection on" : {
@@ -159,6 +165,9 @@
     "Filter" : {
 
     },
+    "Format" : {
+
+    },
     "Gave up" : {
 
     },
@@ -169,6 +178,12 @@
 
     },
     "Host" : {
+
+    },
+    "Insert value" : {
+
+    },
+    "Invalid JSON on line %lld" : {
 
     },
     "iOS Simulator" : {
@@ -245,10 +260,13 @@
     "Not read" : {
 
     },
-    "Not valid JSON" : {
+    "Nothing reaches the server. The app gets the error." : {
 
     },
-    "Nothing reaches the server. The app gets the error." : {
+    "Number from 1 to 100" : {
+
+    },
+    "Number of this call" : {
 
     },
     "OK" : {
@@ -269,13 +287,28 @@
     "Path" : {
 
     },
+    "Path parameter" : {
+
+    },
     "Pause Capture" : {
 
     },
     "paused" : {
 
     },
+    "Person name" : {
+
+    },
+    "Preview" : {
+
+    },
+    "Preview with sample values" : {
+
+    },
     "Raise its timeout: timeoutIntervalForRequest on iOS, readTimeout on OkHttp." : {
+
+    },
+    "Random ID" : {
 
     },
     "Read" : {
@@ -291,6 +324,9 @@
 
     },
     "Replace the answer" : {
+
+    },
+    "Request field" : {
 
     },
     "Requests" : {
@@ -353,6 +389,9 @@
     "Stop at breakpoint" : {
 
     },
+    "Syntax colors" : {
+
+    },
     "The app closed the connection without an answer" : {
 
     },
@@ -392,6 +431,9 @@
     "To read HTTPS, install the certificate once: search for \"CA certificate\" in the Settings of the emulator and pick mockeca-ca.crt in Downloads." : {
 
     },
+    "Today’s date" : {
+
+    },
     "Traffic" : {
 
     },
@@ -399,6 +441,9 @@
 
     },
     "Unmatched requests" : {
+
+    },
+    "URL parameter" : {
 
     },
     "Valid JSON" : {

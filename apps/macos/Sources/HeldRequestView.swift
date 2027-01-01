@@ -21,15 +21,10 @@ struct HeldRequestView: View {
             } else {
                 Text("Answer without calling the server").font(.headline)
             }
-            JSONEditor(text: $json)
+            JSONEditor(text: $json, label: String(localized: "JSON of the answer"), offersValues: true)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(.separator))
             HStack {
-                if isValidJSON {
-                    Text("Valid JSON").foregroundStyle(.secondary)
-                } else {
-                    Text("Not valid JSON").foregroundStyle(.red)
-                }
                 Spacer()
                 TextField("Status", value: $status, format: .number.grouping(.never))
                     .frame(width: 130)
@@ -98,10 +93,6 @@ struct HeldRequestView: View {
                     .buttonStyle(.borderedProminent)
             }
         }
-    }
-
-    private var isValidJSON: Bool {
-        (try? JSONSerialization.jsonObject(with: Data(json.utf8), options: .fragmentsAllowed)) != nil
     }
 
     private func finish(_ action: () -> Void) {
