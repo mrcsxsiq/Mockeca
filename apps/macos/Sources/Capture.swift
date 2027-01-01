@@ -159,6 +159,13 @@ final class Capture {
         refreshSummary()
     }
 
+    /// The engine keeps a scenario on under its new name; this says which name that is.
+    func scenarioWasRenamed(_ old: String, to new: String) {
+        if scenario == old {
+            scenario = new
+        }
+    }
+
     /// Changes what happens to a request with no mock, also in the open project.
     func setUnmatched(_ policy: UnmatchedPolicy) {
         guard let engine else { return }

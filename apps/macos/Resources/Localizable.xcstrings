@@ -11,6 +11,9 @@
         }
       }
     },
+    "%@ (copy)" : {
+
+    },
     "%@ (edited)" : {
 
     },
@@ -39,6 +42,16 @@
     },
     "%@ and its responses are removed from the project." : {
 
+    },
+    "%@ in %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ in %2$@"
+          }
+        }
+      }
     },
     "%@ is removed from the project." : {
 
@@ -110,6 +123,9 @@
         }
       }
     },
+    "^[%lld mock](inflect: true)" : {
+
+    },
     "^[%lld mocked endpoint](inflect: true)" : {
 
     },
@@ -131,10 +147,19 @@
     "A rule changes the answers that match it: the status, the body, the wait or the connection." : {
 
     },
+    "A scenario turns on several mocks at once, with one choice for each endpoint." : {
+
+    },
     "A status goes from 100 to 599. The rule is saved once it does." : {
 
     },
     "Abort" : {
+
+    },
+    "Active" : {
+
+    },
+    "Active, %@" : {
 
     },
     "Add action" : {
@@ -192,6 +217,9 @@
 
     },
     "App name" : {
+
+    },
+    "Applies to everything else" : {
 
     },
     "At the end" : {
@@ -314,6 +342,9 @@
     "Copy as cURL" : {
 
     },
+    "Copy Command" : {
+
+    },
     "Copy of %@" : {
 
     },
@@ -368,6 +399,12 @@
     "Delete this rule?" : {
 
     },
+    "Delete this scenario?" : {
+
+    },
+    "Delete…" : {
+
+    },
     "Device" : {
 
     },
@@ -401,7 +438,13 @@
     "drops the connection" : {
 
     },
+    "Duplicate" : {
+
+    },
     "Duration" : {
+
+    },
+    "Each column turns on several mocks at once" : {
 
     },
     "Each project is a folder of JSON files. You can version it in Git and share it with your team." : {
@@ -423,6 +466,9 @@
 
     },
     "Enabled" : {
+
+    },
+    "Endpoint" : {
 
     },
     "Endpoints are saved in a project." : {
@@ -690,6 +736,12 @@
     "New Rule" : {
 
     },
+    "New scenario" : {
+
+    },
+    "New Scenario" : {
+
+    },
     "New value" : {
 
     },
@@ -897,6 +949,9 @@
     "Preview with sample values" : {
 
     },
+    "Project rules" : {
+
+    },
     "Projects" : {
 
     },
@@ -1062,6 +1117,9 @@
     "Rules are saved in a project." : {
 
     },
+    "Rules in %@" : {
+
+    },
     "Save" : {
 
     },
@@ -1098,7 +1156,13 @@
     "Scenario" : {
 
     },
+    "Scenario name" : {
+
+    },
     "Scenarios" : {
+
+    },
+    "Scenarios are saved in a project." : {
 
     },
     "Seconds" : {
@@ -1392,6 +1456,9 @@
     "Traffic" : {
 
     },
+    "Turn Off Scenario" : {
+
+    },
     "Type" : {
 
     },
@@ -1408,6 +1475,9 @@
 
     },
     "Unmatched requests" : {
+
+    },
+    "Unmatched requests in %@" : {
 
     },
     "URL parameter" : {
@@ -1465,6 +1535,9 @@
 
     },
     "When" : {
+
+    },
+    "Which ones stay on" : {
 
     },
     "Which response to view" : {
