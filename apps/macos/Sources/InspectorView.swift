@@ -23,7 +23,50 @@ private struct Loaded {
 }
 
 enum InspectorTab {
-    case request, response, timing, curl
+    case request, response, timing, curl, mock
+}
+
+/// Mocking the response and choosing what comes next.
+private extension InspectorView {
+    /// What the app received of this request, once it has all of it.
+    var response: AnswerDetails? {
+        guard let loaded, loaded.row == row.id, row.duration != nil else { return nil }
+        return loaded.details.response
+    }
+
+    /// Whether the response on screen is the one the server sent.
+    var showsServer: Bool {
+        tab == .response && ofServer && loaded?.details.server != nil
+    }
+
+    var mockTitle: String {
+        String(localized: "Mock")
+    }
+
+    var copyName: String {
+        String(localized: "Copy of \(row.timeText)")
+    }
+
+    var mockThis: (() -> Void)? {
+        guard response != nil else { return nil }
+        return {
+            Task {
+                if await call.mockResponse(named: copyName, ofServer: showsServer) {
+                    tab = .mock
+                }
+            }
+        }
+    }
+
+    func setStop(_ breakpoint: Breakpoint, atResponse: Bool, enabled: Bool) {
+        setBreakpoint(breakpoint.atResponse(atResponse), enabled)
+    }
+}
+
+/// What the panel is read again for.
+private struct Reading: Equatable {
+    let row: TrafficRow
+    let revision: Int
 }
 
 private enum Part {
@@ -36,8 +79,14 @@ struct InspectorView: View {
     /// Reads what was said in a request. Nil when nothing is remembered of it.
     let load: (TrafficRow) async -> ExchangeDetails?
     let close: () -> Void
+    var actions = ProjectActions.none
+    /// Changes when the project does, so that it is read again.
+    var revision = 0
+    var breakpoints: Set<Breakpoint> = []
+    var setBreakpoint: (Breakpoint, Bool) -> Void = { _, _ in }
 
     @State var tab = InspectorTab.response
+    @State private var call = NextCall()
     @State private var requestPart = Part.body
     @State private var responsePart = Part.body
     /// Shows what the server sent, and not what the app received.
@@ -50,12 +99,25 @@ struct InspectorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+            if let breakpoint = row.breakpoint {
+                NextTimeBox(
+                    call: call,
+                    stops: breakpoints.sides(of: breakpoint),
+                    setStop: { setStop(breakpoint, atResponse: $0, enabled: $1) },
+                    mock: mockThis,
+                    edit: { tab = .mock }
+                )
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+            }
             Divider()
             Picker("Inspect", selection: $tab) {
                 Text("Request").tag(InspectorTab.request)
                 Text("Response").tag(InspectorTab.response)
                 Text("Timing").tag(InspectorTab.timing)
                 Text(verbatim: "cURL").tag(InspectorTab.curl)
+                // The dot says that a mock answers the next call.
+                Text(verbatim: call.chosenMock == nil ? mockTitle : mockTitle + " •").tag(InspectorTab.mock)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -65,8 +127,9 @@ struct InspectorView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        // Again each time the row says something new, such as that the answer arrived.
-        .task(id: row) {
+        // Again each time the row says something new, such as that the answer arrived, and when
+        // the project changes.
+        .task(id: Reading(row: row, revision: revision)) {
             if loaded?.row != row.id {
                 ofServer = false
                 forgotten = false
@@ -76,7 +139,16 @@ struct InspectorView: View {
             guard !Task.isCancelled else { return }
             loaded = details.map { Loaded(row: row.id, details: $0) }
             forgotten = details == nil
+            call.actions = actions
+            await call.load(row)
         }
+        // What is typed in the mock is written once the typing pauses.
+        .task(id: call.draft) {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            await call.save()
+        }
+        .onDisappear { Task { await call.save() } }
     }
 
     private var header: some View {
@@ -99,7 +171,7 @@ struct InspectorView: View {
                 .buttonStyle(.borderless)
                 .help("Hide details")
             }
-            // These come with the screens they lead to.
+            // These come with what they lead to: repeating, recordings and rules.
             HStack {
                 Button("Repeat") {}
                 Button("Save to project") {}
@@ -111,12 +183,15 @@ struct InspectorView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let loaded, loaded.row == row.id {
+        if tab == .mock {
+            MockTab(call: call, mock: mockThis)
+        } else if let loaded, loaded.row == row.id {
             switch tab {
             case .request: request(loaded)
             case .response: response(loaded)
             case .timing: TimingView(row: row, details: loaded.details)
             case .curl: curl(loaded.details.curl)
+            case .mock: EmptyView()
             }
         } else if forgotten {
             note(Text("The details of this request are no longer kept."))

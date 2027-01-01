@@ -42,6 +42,9 @@
         }
       }
     },
+    "%lld s" : {
+
+    },
     "^[%lld mocked endpoint](inflect: true)" : {
 
     },
@@ -58,6 +61,9 @@
 
     },
     "All devices" : {
+
+    },
+    "Always" : {
 
     },
     "Android Emulator" : {
@@ -141,6 +147,9 @@
     "Copy" : {
 
     },
+    "Copy of %@" : {
+
+    },
     "Create rule" : {
 
     },
@@ -183,6 +192,9 @@
     "Duration" : {
 
     },
+    "Edit" : {
+
+    },
     "Empty" : {
 
     },
@@ -217,6 +229,9 @@
 
     },
     "Host" : {
+
+    },
+    "How long it applies" : {
 
     },
     "Insert value" : {
@@ -259,6 +274,15 @@
     "Method" : {
 
     },
+    "Mock" : {
+
+    },
+    "Mock body" : {
+
+    },
+    "Mock this response" : {
+
+    },
     "Mockeca" : {
       "comment" : "Product name.",
       "shouldTranslate" : false
@@ -267,6 +291,9 @@
 
     },
     "Mocks Active" : {
+
+    },
+    "Mocks are saved in a project folder. Choose one, or make a new one." : {
 
     },
     "Mocks off" : {
@@ -284,13 +311,31 @@
     "Never answered, on purpose" : {
 
     },
+    "Next time" : {
+
+    },
     "No body" : {
+
+    },
+    "No delay" : {
 
     },
     "No headers." : {
 
     },
     "No mock" : {
+
+    },
+    "No mock (drop the connection)" : {
+
+    },
+    "No mock (pass through)" : {
+
+    },
+    "No mock (return error %lld)" : {
+
+    },
+    "No mock (stop and ask)" : {
 
     },
     "No project" : {
@@ -338,6 +383,9 @@
     "OK" : {
 
     },
+    "Only once" : {
+
+    },
     "Only what you save" : {
 
     },
@@ -345,6 +393,9 @@
 
     },
     "Opens the popup and waits for you to continue." : {
+
+    },
+    "Part of the mock" : {
 
     },
     "Part of the request" : {
@@ -386,6 +437,9 @@
     "Raise its timeout: timeoutIntervalForRequest on iOS, readTimeout on OkHttp." : {
 
     },
+    "Random" : {
+
+    },
     "Random ID" : {
 
     },
@@ -396,6 +450,9 @@
 
     },
     "Read only" : {
+
+    },
+    "Real server" : {
 
     },
     "Received" : {
@@ -464,7 +521,13 @@
     "Sent" : {
 
     },
+    "Sequence" : {
+
+    },
     "Server" : {
+
+    },
+    "Server error, 500" : {
 
     },
     "Server IP" : {
@@ -494,6 +557,12 @@
     "Status" : {
 
     },
+    "Stop and ask" : {
+
+    },
+    "Stop at" : {
+
+    },
     "Stop at %@" : {
 
     },
@@ -519,6 +588,9 @@
 
     },
     "The body is still arriving." : {
+
+    },
+    "The connection is dropped. There is no status or body to edit." : {
 
     },
     "The connection was closed with no answer, on purpose" : {
@@ -560,7 +632,16 @@
     "This body is not text: %@." : {
 
     },
+    "This endpoint has no mock in use. Turn the response you are viewing into an editable mock." : {
+
+    },
     "This Mac" : {
+
+    },
+    "This mock cannot be read." : {
+
+    },
+    "This mock sends the file %@." : {
 
     },
     "This request has no body." : {
@@ -594,6 +675,9 @@
 
     },
     "URL parameter" : {
+
+    },
+    "Use Folder" : {
 
     },
     "Valid JSON" : {

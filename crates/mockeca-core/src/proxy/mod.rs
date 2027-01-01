@@ -36,7 +36,8 @@ use crate::{
     ca::CertificateAuthority,
     capture::{Captures, Record},
     hosts::{HostAction, HostPolicy},
-    project::{self, Project, ProjectError, Unmatched},
+    next::{Next, Unusable},
+    project::{self, Endpoint, Project, ProjectError, Unmatched},
     session::{Session, Source, Summary},
 };
 use certificates::Certificates;
@@ -46,12 +47,25 @@ use handler::Handler;
 /// How long [`RunningProxy::stop`] waits for open connections.
 const STOP_WAIT: Duration = Duration::from_secs(2);
 
-/// Where requests are held before they go to the server. The query does not count.
+/// Where requests are held, before they go to the server or with the answer ready. The query
+/// does not count.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Breakpoint {
     pub method: String,
     pub host: String,
     pub path: String,
+    pub side: Side,
+}
+
+/// Why the project could not be changed.
+#[derive(Debug, thiserror::Error)]
+pub enum ChangeError {
+    #[error("no project is open")]
+    NoProject,
+    #[error(transparent)]
+    Unusable(#[from] Unusable),
+    #[error(transparent)]
+    Project(#[from] ProjectError),
 }
 
 /// What to do with a request that is held.
@@ -64,7 +78,7 @@ pub enum Decision {
 }
 
 /// Where a request is held.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Side {
     /// Before anything answers it.
     Request,
@@ -266,6 +280,34 @@ impl RunningProxy {
     pub fn curl(&self, id: u64) -> Option<String> {
         let mask = self.shared.session().mask();
         Some(self.record(id)?.curl(&mask))
+    }
+
+    /// An endpoint of the open project.
+    pub fn endpoint(&self, id: &str) -> Option<Endpoint> {
+        self.shared.session().endpoint(id).cloned()
+    }
+
+    /// What answers the next call like the exchange `id`, with `scenario` on. `None` with no
+    /// project, or when the exchange is not remembered.
+    pub fn next(&self, id: u64, scenario: Option<&str>) -> Option<Next> {
+        self.shared.folder().as_ref()?;
+        let record = self.record(id)?;
+        self.shared.session().next(&record, scenario).ok()
+    }
+
+    /// Changes the open project, writes the files that changed and uses it from now on.
+    pub fn change_project<T>(
+        &self,
+        change: impl FnOnce(&mut Project) -> Result<T, Unusable>,
+    ) -> Result<T, ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        let mut session = self.shared.session();
+        let mut project = session.project().clone();
+        let done = change(&mut project)?;
+        project.save_changes(session.project(), &folder)?;
+        session.replace(project);
+        Ok(done)
     }
 
     /// Forgets what was said in every exchange.
@@ -611,13 +653,14 @@ impl Shared {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn stops(&self, method: &Method, host: &str, path: &str) -> bool {
+    fn stops(&self, method: &Method, host: &str, path: &str, side: Side) -> bool {
         let breakpoints = &self.breakpoints;
         let breakpoints = breakpoints.read().unwrap_or_else(PoisonError::into_inner);
         breakpoints.iter().any(|breakpoint| {
             breakpoint.method == method.as_str()
                 && breakpoint.host == host
                 && breakpoint.path == path
+                && breakpoint.side == side
         })
     }
 

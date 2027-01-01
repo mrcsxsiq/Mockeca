@@ -31,6 +31,11 @@ impl Default for HostPolicy {
 }
 
 impl HostPolicy {
+    /// A policy that lists no host, not even those of the default one.
+    pub fn nothing() -> Self {
+        Self { listed: Vec::new() }
+    }
+
     /// Lists `pattern`: a host, or `*.` and a domain for all of its subdomains.
     pub fn set(&mut self, pattern: &str, action: HostAction) {
         let pattern = normalized(pattern);

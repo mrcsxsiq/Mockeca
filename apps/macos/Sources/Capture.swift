@@ -22,11 +22,13 @@ final class Capture {
     private(set) var paused = false
     private(set) var mocksActive = true
     private(set) var breakpointsActive = true
+    /// Counts what may have changed what the inspector shows of the project.
+    private(set) var revision = 0
     /// Something to tell the user that is not a failure.
     var notice: String?
     var problem: String?
 
-    private var engine: Engine?
+    private(set) var engine: Engine?
     private var events: Task<Void, Never>?
 
     func start() {
@@ -46,6 +48,7 @@ final class Capture {
                 report(projectProblemsIn: batch)
                 if batch.contains(.projectChanged) {
                     refreshSummary()
+                    revision += 1
                 }
             }
         }
@@ -94,15 +97,17 @@ final class Capture {
     }
 
     func openProject(at folder: URL) {
+        Task { await open(folder) }
+    }
+
+    func open(_ folder: URL) async {
         guard let engine else { return }
-        Task {
-            let opened: Void? = await perform { try engine.openProject(folder: folder.path) }
-            if opened != nil {
-                project = folder.deletingPathExtension().lastPathComponent
-                // The engine starts a project with no scenario.
-                scenario = nil
-                refreshSummary()
-            }
+        let opened: Void? = await perform { try engine.openProject(folder: folder.path) }
+        if opened != nil {
+            project = folder.deletingPathExtension().lastPathComponent
+            // The engine starts a project with no scenario.
+            scenario = nil
+            refreshSummary()
         }
     }
 
@@ -139,8 +144,14 @@ final class Capture {
         guard let engine else { return }
         Task {
             await perform { try engine.setUnmatched(policy: policy) }
-            refreshSummary()
+            projectWasWritten()
         }
+    }
+
+    /// What the window shows of the project is read again after writing to it.
+    func projectWasWritten() {
+        refreshSummary()
+        revision += 1
     }
 
     private func refreshSummary() {
@@ -170,8 +181,25 @@ final class Capture {
         traffic.markRead(host: host)
     }
 
+    /// The tag of a row: sets a breakpoint before the server, or removes those of either side.
+    func toggleBreakpoint(_ breakpoint: Breakpoint) {
+        let sides = [breakpoint.atResponse(false), breakpoint.atResponse(true)]
+        let set = sides.filter(traffic.breakpoints.contains)
+        if set.isEmpty {
+            setBreakpoint(breakpoint, enabled: true)
+        } else {
+            set.forEach { setBreakpoint($0, enabled: false) }
+        }
+    }
+
     func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {
-        engine?.setBreakpoint(method: breakpoint.method, host: breakpoint.host, path: breakpoint.path, on: enabled)
+        engine?.setBreakpoint(
+            method: breakpoint.method,
+            host: breakpoint.host,
+            path: breakpoint.path,
+            atResponse: breakpoint.atResponse,
+            on: enabled
+        )
         traffic.setBreakpoint(breakpoint, enabled: enabled)
     }
 
@@ -224,7 +252,7 @@ final class Capture {
     }
 
     /// Engine calls can take seconds, so they are made away from the main actor.
-    private func perform<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async -> T? {
+    func perform<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async -> T? {
         do {
             return try await Task.detached(operation: work).value
         } catch {
