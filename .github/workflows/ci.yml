@@ -97,6 +97,23 @@ jobs:
           comment swiftlint -f=checkstyle < build/lint/swiftlint.xml
           comment clippy -efm='%f:%l:%c: %t%*[^:]: %m' < build/lint/clippy.txt
           comment actionlint -efm='%f:%l:%c: %m' < build/lint/actionlint.txt
+      # reviewdog signs every comment with a fixed line and has no option to leave it out. The
+      # hidden mark it recognises its own comments by stays.
+      - name: Remove the signature of reviewdog
+        env:
+          GH_TOKEN: ${{ steps.review-app.outputs.token || github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          SIGNATURE: "<sub>reported by [reviewdog](https://github.com/reviewdog/reviewdog) :dog:</sub>"
+          SIGNED: >-
+            .[] | select((.user.login == "mockeca-review[bot]" or .user.login == "github-actions[bot]")
+              and (.body | contains(env.SIGNATURE))) | .id
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/comments" --jq "$SIGNED" |
+          while read -r id; do
+            comment="repos/$GITHUB_REPOSITORY/pulls/comments/$id"
+            gh api "$comment" --jq '{body: (.body | split(env.SIGNATURE) | join(""))}' |
+              gh api -X PATCH "$comment" --input - --silent
+          done
 
   # Closes the threads of reviewdog whose lines a push has changed, without deleting them. It is a
   # job of its own because closing a thread takes `contents: write`: it checks out and runs nothing.
