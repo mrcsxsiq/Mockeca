@@ -47,5 +47,6 @@
 | 38 | Import from cURL | `38-import-curl.png` | `ImportCurl.dc.html` |
 | 39 | Menu bar panel | `39-menu-bar-panel.png` | `MenuBar.dc.html` |
 | 40 | Sidebar component | `40-sidebar.png` | `Sidebar.dc.html` |
+| 41 | A host that is not read, with the button to read it | `41-host-not-read.png` | `UnreadHost.dc.html` |
 
 `Brand.dc.html` holds the app icon, the menu bar symbol and the wordmark. `Sidebar`, `JsonEditor`, `HeadersEditor` and `Paused` are components used inside other screens. Small files such as `EndpointSequence.dc.html` only open another screen in a given state.
