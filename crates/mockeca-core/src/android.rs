@@ -6,6 +6,8 @@ use std::{
     process::Command,
 };
 
+use crate::undo::UndoCommand;
+
 /// The address of the Mac, seen from an emulator.
 const MAC: &str = "10.0.2.2";
 /// The value of `http_proxy` that means no proxy.
@@ -32,6 +34,10 @@ pub struct Adb {
 }
 
 impl Adb {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// Looks where `ANDROID_HOME` or `ANDROID_SDK_ROOT` point, then in the folder where the SDK
     /// is installed on a Mac by default, then in `PATH`.
     pub fn find() -> Option<Self> {
@@ -85,16 +91,18 @@ pub fn send_certificate(
     Ok(())
 }
 
-/// An emulator whose traffic goes through the proxy, and the setting it had before.
+/// What has to change for an emulator to use the proxy, and the setting to give back.
 #[derive(Debug)]
 pub struct Connection {
     serial: String,
+    ours: String,
     previous: String,
 }
 
 impl Connection {
-    /// Points the emulator at the proxy that listens on `port` of this Mac.
-    pub fn open(adb: &impl RunAdb, serial: &str, port: u16) -> Result<Self, AndroidError> {
+    /// Reads the setting of the emulator, to point it at the proxy that listens on `port` of
+    /// this Mac. Nothing is changed.
+    pub fn plan(adb: &impl RunAdb, serial: &str, port: u16) -> Result<Self, AndroidError> {
         let ours = format!("{MAC}:{port}");
         let found = adb.run(&[
             "-s",
@@ -116,9 +124,9 @@ impl Connection {
                 .all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c));
         let previous = if keep { found } else { NO_PROXY }.to_owned();
 
-        set_proxy(adb, serial, &ours)?;
         Ok(Self {
             serial: serial.to_owned(),
+            ours,
             previous,
         })
     }
@@ -127,14 +135,28 @@ impl Connection {
         &self.serial
     }
 
-    /// Gives the emulator back the setting it had.
-    pub fn close(&self, adb: &impl RunAdb) -> Result<(), AndroidError> {
-        set_proxy(adb, &self.serial, &self.previous)
+    /// Points the emulator at the proxy. Keep [`Connection::undo`] before calling it.
+    pub fn apply(&self, adb: &impl RunAdb) -> Result<(), AndroidError> {
+        set_proxy(adb, &self.serial, &self.ours)
+    }
+
+    /// The command that gives the emulator back the setting it had.
+    pub fn undo(&self, adb: &Path) -> UndoCommand {
+        let args = set_proxy_args(&self.serial, &self.previous);
+        UndoCommand {
+            program: adb.display().to_string(),
+            args: args.into_iter().map(str::to_owned).collect(),
+        }
     }
 }
 
 fn set_proxy(adb: &impl RunAdb, serial: &str, value: &str) -> Result<(), AndroidError> {
-    adb.run(&[
+    adb.run(&set_proxy_args(serial, value))?;
+    Ok(())
+}
+
+fn set_proxy_args<'a>(serial: &'a str, value: &'a str) -> [&'a str; 8] {
+    [
         "-s",
         serial,
         "shell",
@@ -143,8 +165,7 @@ fn set_proxy(adb: &impl RunAdb, serial: &str, value: &str) -> Result<(), Android
         "global",
         "http_proxy",
         value,
-    ])?;
-    Ok(())
+    ]
 }
 
 #[cfg(test)]
@@ -192,18 +213,27 @@ mod tests {
         );
     }
 
+    fn undo(connection: &Connection) -> String {
+        connection.undo(Path::new("adb")).args.join(" ")
+    }
+
     #[test]
     fn the_emulator_is_pointed_at_the_mac_and_given_back() {
         let adb = Fake::answering("proxy.example:8080\n");
 
-        let connection = Connection::open(&adb, "emulator-5554", 9090).unwrap();
+        let connection = Connection::plan(&adb, "emulator-5554", 9090).unwrap();
+        assert!(
+            adb.last().ends_with("get global http_proxy"),
+            "planning changes nothing"
+        );
+        connection.apply(&adb).unwrap();
+
         assert_eq!(
             adb.last(),
             "-s emulator-5554 shell settings put global http_proxy 10.0.2.2:9090"
         );
-        connection.close(&adb).unwrap();
         assert_eq!(
-            adb.last(),
+            undo(&connection),
             "-s emulator-5554 shell settings put global http_proxy proxy.example:8080"
         );
     }
@@ -213,12 +243,9 @@ mod tests {
         for found in ["null\n", "", ":0\n", "10.0.2.2:9090\n", "a;reboot\n"] {
             let adb = Fake::answering(found);
 
-            Connection::open(&adb, "emulator-5554", 9090)
-                .unwrap()
-                .close(&adb)
-                .unwrap();
+            let connection = Connection::plan(&adb, "emulator-5554", 9090).unwrap();
 
-            assert!(adb.last().ends_with("http_proxy :0"), "{found:?}");
+            assert!(undo(&connection).ends_with("http_proxy :0"), "{found:?}");
         }
     }
 }

@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use command::Command;
 
 const USAGE: &str = "Usage:
-  mockeca run [--port PORT] [--read HOST]... [--emulator]
+  mockeca run [--port PORT] [--read HOST]... [--emulator] [--system-proxy]
   mockeca certificate
   mockeca --version | --help";
 
@@ -51,12 +51,12 @@ fn main() -> ExitCode {
 #[cfg(target_os = "macos")]
 fn execute(command: Command) -> Result<(), Box<dyn std::error::Error>> {
     match command {
-        Command::Run {
-            port,
-            read,
-            emulator,
-        } => run::run(port, &read, emulator),
+        Command::Run(options) => run::run(&options),
         Command::Certificate => run::certificate(),
+        Command::RestoreHelper { file } => {
+            run::restore_helper(std::path::Path::new(&file));
+            Ok(())
+        }
         Command::Version | Command::Help => unreachable!("handled before"),
     }
 }
@@ -65,15 +65,8 @@ fn execute(command: Command) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(not(target_os = "macos"))]
 fn execute(command: Command) -> Result<(), Box<dyn std::error::Error>> {
     match command {
-        Command::Run {
-            port,
-            read,
-            emulator,
-        } => Err(format!(
-            "running needs macOS (port {port}, {} hosts, emulator {emulator})",
-            read.len()
-        )
-        .into()),
+        Command::Run(options) => Err(format!("running needs macOS ({options:?})").into()),
+        Command::RestoreHelper { file } => Err(format!("restoring {file} needs macOS").into()),
         _ => Err("this needs macOS".into()),
     }
 }

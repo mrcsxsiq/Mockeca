@@ -5,6 +5,8 @@ pub mod ca;
 pub mod hosts;
 pub mod proxy;
 pub mod secrets;
+pub mod system_proxy;
+pub mod undo;
 
 /// Version of the engine, as declared by the workspace.
 pub fn version() -> &'static str {
