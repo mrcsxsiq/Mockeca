@@ -44,7 +44,7 @@ class Component extends DCLogic {
     return {
       scn: s.scn, setScn: (e) => this.setState({ scn: e.target.value }), policy: s.policy, setPolicy: (e) => this.setState({ policy: e.target.value }), master: s.master, toggle: () => this.setState({ master: !s.master }), dim: s.master ? 1 : 0.55,
       items: P.map((x, i) => { const r = s.v[i] === 'Real server'; return { path: x[0], v: s.v[i], opts: ['Real server', x[1], x[2], 'No connection'], bg: r ? '#fff' : '#ffeedd', fg: r ? '#1d1d1f' : '#a84600', line: r ? '#cfcfd5' : '#f0c9a0', set: (e) => { const v = [...s.v]; v[i] = e.target.value; this.setState({ v }); } }; }),
-      real: () => this.setState({ v: P.map(() => 'Real server') })
+      real: () => this.setState({ scn: '', master: false })
     };
   }
 }
