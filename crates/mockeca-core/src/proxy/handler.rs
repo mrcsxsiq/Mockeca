@@ -18,7 +18,7 @@ use crate::{
     hosts::HostAction,
     matching::Call,
     mock,
-    project::Unmatched,
+    project::{Failure, Mock, Unmatched},
     session::{InForce, Reply},
 };
 
@@ -137,10 +137,7 @@ impl Handler {
         match reply {
             Reply::Mock(mock) => {
                 exchange.delay_ms += mock.delay_ms;
-                let response = mock::response(&mock);
-                self.finish(exchange, response, Some(By::Mock(mock.name)))
-                    .await
-                    .into()
+                self.mocked(exchange, *mock).await
             }
             Reply::Unmatched(Unmatched::Error { status }) => {
                 let response = mock::no_mock(status);
@@ -162,6 +159,40 @@ impl Handler {
             // The choices of a scenario come with their own change.
             _ => self.forward(exchange, req),
         }
+    }
+
+    async fn mocked(&self, exchange: Exchange, mock: Mock) -> RequestOrResponse {
+        let by = By::Mock(mock.name.clone());
+        match mock.failure {
+            Some(Failure::NoConnection) => self.close(exchange, by).await.into(),
+            Some(Failure::Timeout) => self.stall(exchange, by).await,
+            None => {
+                let folder = self.shared.folder().clone();
+                match mock::response(&mock, folder.as_deref()).await {
+                    Ok(response) => self.finish(exchange, response, Some(by)).await.into(),
+                    Err(reason) => {
+                        self.shared.send(Event::Failed {
+                            id: exchange.id,
+                            reason,
+                        });
+                        let text = "Mockeca could not read the file of the mock.\n";
+                        plain(StatusCode::BAD_GATEWAY, text).into()
+                    }
+                }
+            }
+        }
+    }
+
+    /// Never answers. The app closes the connection when it has waited enough, and `hyper`
+    /// then drops this future.
+    async fn stall(&self, exchange: Exchange, by: By) -> RequestOrResponse {
+        let id = exchange.id;
+        self.shared.send(Event::Stalled { id, by });
+        let _waiting = Stalled {
+            shared: &self.shared,
+            id,
+        };
+        std::future::pending().await
     }
 
     /// Lets the request go to the server; its answer comes to `handle_response`.
@@ -279,6 +310,18 @@ impl HttpHandler for Handler {
                 .uri()
                 .host()
                 .is_some_and(|host| self.shared.action(host) == HostAction::Read)
+    }
+}
+
+/// Notices that the app stopped waiting for an answer that never comes.
+struct Stalled<'a> {
+    shared: &'a Shared,
+    id: u64,
+}
+
+impl Drop for Stalled<'_> {
+    fn drop(&mut self) {
+        self.shared.send(Event::GaveUp { id: self.id });
     }
 }
 

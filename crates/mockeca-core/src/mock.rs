@@ -1,7 +1,8 @@
 //! Builds the answers that do not come from the server.
 
-use std::io;
+use std::{io, path::Path};
 
+use http_body_util::Full;
 use hudsucker::{
     Body,
     futures::stream,
@@ -13,20 +14,32 @@ use hudsucker::{
 };
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 
-use crate::project::{Mock, MockBody};
+use crate::project::{Mock, MockBody, file_path};
 
 /// The header of every answer that is simulated. A real one never has it (SPEC section 3).
 const MOCKED: HeaderName = HeaderName::from_static("x-mockeca");
 const JSON: HeaderValue = HeaderValue::from_static("application/json; charset=utf-8");
 
-/// The answer a mock describes.
-pub fn response(mock: &Mock) -> Response<Body> {
-    let text = match &mock.body {
-        Some(MockBody::Text { text }) => text.clone(),
-        // File mocks come with their own change.
-        Some(MockBody::File { .. }) | None => String::new(),
+/// The answer a mock describes. The files of file mocks are in `folder`.
+///
+/// Only a file can fail: the message says which and why.
+pub async fn response(mock: &Mock, folder: Option<&Path>) -> Result<Response<Body>, String> {
+    let (body, content_type) = match &mock.body {
+        Some(MockBody::Text { text }) => (Body::from(text.clone()), Some(JSON)),
+        Some(MockBody::File { file }) => {
+            let folder = folder.ok_or("the project has no folder")?;
+            let path = file_path(folder, file).map_err(|error| error.to_string())?;
+            let bytes = tokio::fs::read(path)
+                .await
+                .map_err(|error| format!("{file}: {error}"))?;
+            (
+                Body::from(Full::new(Bytes::from(bytes))),
+                Some(type_of(file)),
+            )
+        }
+        None => (Body::empty(), None),
     };
-    let mut response = Response::new(Body::from(text));
+    let mut response = Response::new(body);
     *response.status_mut() = status_of(mock.status.unwrap_or(200));
     let headers = response.headers_mut();
     for (name, value) in &mock.headers {
@@ -35,10 +48,35 @@ pub fn response(mock: &Mock) -> Response<Body> {
             headers.append(name, value);
         }
     }
-    if mock.body.is_some() && !headers.contains_key(CONTENT_TYPE) {
-        headers.insert(CONTENT_TYPE, JSON);
+    if let Some(content_type) = content_type
+        && !headers.contains_key(CONTENT_TYPE)
+    {
+        headers.insert(CONTENT_TYPE, content_type);
     }
-    marked(response, &mock.name)
+    Ok(marked(response, &mock.name))
+}
+
+/// The `Content-Type` of a file, by its extension.
+fn type_of(file: &str) -> HeaderValue {
+    let extension = Path::new(file).extension().and_then(|name| name.to_str());
+    HeaderValue::from_static(match extension.map(str::to_ascii_lowercase).as_deref() {
+        Some("json") => "application/json; charset=utf-8",
+        Some("txt") => "text/plain; charset=utf-8",
+        Some("html" | "htm") => "text/html; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        Some("csv") => "text/csv; charset=utf-8",
+        Some("js") => "text/javascript; charset=utf-8",
+        Some("xml") => "application/xml",
+        Some("pdf") => "application/pdf",
+        Some("zip") => "application/zip",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("svg") => "image/svg+xml",
+        Some("mp4") => "video/mp4",
+        _ => "application/octet-stream",
+    })
 }
 
 /// A JSON answer, byte for byte.

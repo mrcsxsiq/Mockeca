@@ -101,7 +101,7 @@ impl TrafficEvent {
             Event::Answered { id, status, .. } => Self::Answered { id, status },
             // The log screen comes later, and the app cannot open a project yet, which is what
             // drops connections.
-            Event::Dropped { .. } | Event::Log { .. } => return None,
+            Event::Dropped { .. } | Event::Stalled { .. } | Event::Log { .. } => return None,
             Event::Failed { id, reason } => Self::Failed { id, reason },
             Event::PassedThrough { host, listed } => Self::PassedThrough { host, listed },
             Event::Blocked { host } => Self::Blocked { host },

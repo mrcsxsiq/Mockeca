@@ -156,6 +156,12 @@ pub enum Event {
         id: u64,
         by: By,
     },
+    /// The request is kept and will never be answered, on purpose. `GaveUp` follows when the
+    /// app stops waiting.
+    Stalled {
+        id: u64,
+        by: By,
+    },
     Log {
         id: u64,
         step: Step,
