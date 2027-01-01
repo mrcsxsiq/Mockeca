@@ -97,9 +97,7 @@ struct HeldRequestView: View {
 
     private func finish(_ action: () -> Void) {
         if removeBreakpoint {
-            let path = String(held.path.prefix { $0 != "?" })
-            let breakpoint = Breakpoint(method: held.method, host: held.host, path: path)
-            capture.setBreakpoint(breakpoint.atResponse(held.atResponse), enabled: false)
+            capture.removeBreakpoint(of: held)
         }
         action()
     }

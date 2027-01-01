@@ -14,12 +14,17 @@ use hudsucker::{
     hyper::{
         Method, Request, Response, StatusCode, Uri, Version,
         body::{Body as _, Bytes, Frame},
-        header::CONTENT_TYPE,
+        header::{
+            CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue,
+            TRANSFER_ENCODING,
+        },
     },
     hyper_util::client::legacy::{self, connect::HttpInfo},
 };
 
-use super::{By, Decision, Event, Origin, Shared, Side, Step, connector::Link, measured::Measured};
+use super::{
+    By, Changes, Decision, Event, Origin, Shared, Side, Step, connector::Link, measured::Measured,
+};
 use crate::{
     capture::{Answer, Kept, Message, Record},
     dynamic, encoding,
@@ -44,6 +49,8 @@ struct Exchange {
     /// The delay before the app gets the answer, of the endpoint and of the mock.
     delay_ms: u64,
     stop_response: Option<Origin>,
+    /// What the popup of the request said of stopping at the answer.
+    asked_stop: Option<bool>,
     facts: Facts,
     rules: Ruling,
     /// A rule asks for the connection to be dropped instead of delivering.
@@ -174,6 +181,7 @@ impl Handler {
             started,
             delay_ms: 0,
             stop_response: None,
+            asked_stop: None,
             drop_by: None,
             rules: Ruling {
                 set,
@@ -216,11 +224,23 @@ impl Handler {
         };
         let stopped = origin.is_some();
         shared.log(id, Step::RequestBreakpoint(stopped));
-        if let Some(origin) = origin
-            && let Decision::Answer { status, body } = shared.hold(id, Side::Request, origin).await
-        {
-            // An answer given at the popup is final.
-            return self.typed(exchange, req, status, &body).await;
+        let mut taken = needs_body;
+        if let Some(origin) = origin {
+            // The popup shows the body, so it is all taken in before the request is held.
+            if !taken {
+                (req, exchange.facts.body) = match buffered(req).await {
+                    Ok(read) => read,
+                    Err(reason) => {
+                        shared.send(Event::Failed { id, reason });
+                        return not_received();
+                    }
+                };
+                taken = true;
+            }
+            (exchange, req) = match self.at_request(exchange, req, origin).await {
+                Ok(goes_on) => goes_on,
+                Err(answer) => return *answer,
+            };
         }
 
         // 4. Who answers. With the mocks off, the server, and no delay either.
@@ -244,7 +264,7 @@ impl Handler {
         }
         // The body leaves with the request: it is taken in now for what may be typed when the
         // answer stops.
-        if exchange.stop_response.is_some() && !needs_body {
+        if exchange.stop_response.is_some() && !taken {
             match buffered(req).await {
                 Ok((rebuilt, body)) => {
                     req = rebuilt;
@@ -272,9 +292,18 @@ impl Handler {
 
         // 5. The response.
         if let Some(origin) = asks {
-            return match shared.hold(id, Side::Request, origin).await {
-                Decision::Answer { status, body } => self.typed(exchange, req, status, &body).await,
-                Decision::Continue => self.forward(exchange, req),
+            if !taken && exchange.stop_response.is_none() {
+                (req, exchange.facts.body) = match buffered(req).await {
+                    Ok(read) => read,
+                    Err(reason) => {
+                        shared.send(Event::Failed { id, reason });
+                        return not_received();
+                    }
+                };
+            }
+            return match self.at_request(exchange, req, origin).await {
+                Ok((exchange, req)) => self.forward(exchange, req),
+                Err(answer) => *answer,
             };
         }
         match reply {
@@ -368,10 +397,73 @@ impl Handler {
         self.deliver(exchange, answer, Some(By::Popup)).await.into()
     }
 
+    /// Holds a request at its popup. `Ok` is what goes on, and `Err` what the app gets
+    /// instead.
+    async fn at_request(
+        &mut self,
+        mut exchange: Exchange,
+        req: Request<Body>,
+        origin: Origin,
+    ) -> Result<(Exchange, Request<Body>), Box<RequestOrResponse>> {
+        let id = exchange.id;
+        let answer = match self.shared.hold(id, Side::Request, origin).await {
+            Decision::Continue => return Ok((exchange, req)),
+            Decision::Change(changes) => {
+                exchange.asked_stop = changes.stop_response;
+                let req = changed(&mut exchange.facts, req, &changes);
+                self.went_as(id, req.headers(), &changes);
+                return Ok((exchange, req));
+            }
+            Decision::Answer { status, body } => self.typed(exchange, req, status, &body).await,
+            Decision::Mock(mock) => {
+                drain(req).await;
+                self.chosen_at_popup(exchange, *mock).await
+            }
+            Decision::Abort => {
+                drain(req).await;
+                self.close(id, 0, By::Popup).await.into()
+            }
+        };
+        Err(Box::new(answer))
+    }
+
+    /// Keeps the headers and the body that go on, in the place of those that came. The method
+    /// and the path stay as the app asked: they are what the next call is matched by.
+    fn went_as(&self, id: u64, headers: &HeaderMap, changes: &Changes) {
+        self.shared.captures().change(id, |record| {
+            record.request.headers = headers.clone();
+            if let Some(text) = &changes.body {
+                record.request.body = Kept::whole(Bytes::from(text.clone()));
+            }
+        });
+    }
+
+    /// Answers with the mock chosen at the popup.
+    async fn chosen_at_popup(&self, mut exchange: Exchange, mock: Mock) -> RequestOrResponse {
+        let (mock, by) = picked(mock);
+        exchange.delay_ms = mock.delay_ms;
+        match mock.failure {
+            Some(Failure::NoConnection) => {
+                self.close(exchange.id, exchange.delay_ms, by).await.into()
+            }
+            Some(Failure::Timeout) => self.stall(exchange, by).await,
+            None => {
+                let folder = self.shared.folder().clone();
+                match mock::response(&mock, folder.as_deref(), &exchange.facts).await {
+                    Ok(response) => self.deliver(exchange, response, Some(by)).await.into(),
+                    Err(reason) => self.not_arrived(exchange.id, reason).into(),
+                }
+            }
+        }
+    }
+
     /// Never answers. The app closes the connection when it has waited enough, and `hyper`
     /// then drops this future.
     async fn stall(&self, exchange: Exchange, by: By) -> RequestOrResponse {
-        let id = exchange.id;
+        self.stall_answer(exchange.id, by).await.into()
+    }
+
+    async fn stall_answer(&self, id: u64, by: By) -> Response<Body> {
         self.shared.send(Event::Stalled { id, by });
         let _waiting = Stalled {
             shared: &self.shared,
@@ -487,17 +579,41 @@ impl Handler {
         };
 
         // 7. The response breakpoint.
-        self.shared.log(
-            id,
-            Step::ResponseBreakpoint(exchange.stop_response.is_some()),
-        );
-        if let Some(origin) = exchange.stop_response.clone()
-            && let Decision::Answer { status, body } =
-                self.shared.hold(id, Side::Response, origin).await
-        {
-            response = given(status, &body, &exchange.facts);
-            by = Some(By::Popup);
-            exchange.drop_by = None;
+        let stop = match exchange.asked_stop {
+            Some(true) => exchange.stop_response.take().or(Some(Origin::Popup)),
+            Some(false) => None,
+            None => exchange.stop_response.take(),
+        };
+        self.shared
+            .log(id, Step::ResponseBreakpoint(stop.is_some()));
+        if let Some(origin) = stop {
+            match self.shared.hold(id, Side::Response, origin).await {
+                Decision::Continue | Decision::Change(_) => {}
+                Decision::Answer { status, body } => {
+                    response = given(status, &body, &exchange.facts);
+                    by = Some(By::Popup);
+                    exchange.drop_by = None;
+                }
+                Decision::Mock(mock) => {
+                    let (mock, author) = picked(*mock);
+                    exchange.delay_ms = exchange.delay_ms.saturating_add(mock.delay_ms);
+                    exchange.drop_by = None;
+                    match mock.failure {
+                        Some(Failure::NoConnection) => exchange.drop_by = Some(author),
+                        Some(Failure::Timeout) => return self.stall_answer(id, author).await,
+                        None => {
+                            let folder = self.shared.folder().clone();
+                            let folder = folder.as_deref();
+                            response = match mock::response(&mock, folder, &exchange.facts).await {
+                                Ok(response) => response,
+                                Err(reason) => return self.not_arrived(id, reason),
+                            };
+                            by = Some(author);
+                        }
+                    }
+                }
+                Decision::Abort => exchange.drop_by = Some(By::Popup),
+            }
         }
         match exchange.drop_by.take() {
             Some(by) => self.close(id, exchange.delay_ms, by).await,
@@ -560,6 +676,7 @@ impl Handler {
     ) -> Result<Response<Body>, String> {
         let rules = &exchange.rules;
         let may_change = exchange.stop_response.is_some()
+            || exchange.asked_stop == Some(true)
             || (rules.changes || rules.breakpoints)
                 && self.shared.session().rules().may_act(
                     &rules.set,
@@ -812,6 +929,76 @@ fn request_event(id: u64, method: &Method, uri: &Uri, host: String, via: u16) ->
         via,
         at: SystemTime::now(),
     }
+}
+
+/// A mock chosen at the popup, and who it says answered.
+fn picked(mut mock: Mock) -> (Mock, By) {
+    if mock.id.is_empty() {
+        "breakpoint".clone_into(&mut mock.name);
+        return (mock, By::Popup);
+    }
+    let by = By::Mock(mock.name.clone());
+    (mock, by)
+}
+
+/// The held request with what was changed at its popup, and `facts` as it goes now. The headers
+/// that frame the body are those of the body that goes, whatever was typed.
+fn changed(facts: &mut Facts, req: Request<Body>, changes: &Changes) -> Request<Body> {
+    let (mut parts, mut body) = req.into_parts();
+    if let Some(method) = &changes.method
+        && let Ok(method) = Method::from_bytes(method.as_bytes())
+    {
+        facts.method = method.to_string();
+        parts.method = method;
+    }
+    if let Some(target) = &changes.target
+        && let Some(uri) = retargeted(&parts.uri, target)
+    {
+        uri.path().clone_into(&mut facts.path);
+        uri.query().unwrap_or_default().clone_into(&mut facts.query);
+        parts.uri = uri;
+    }
+
+    const FRAMING: [HeaderName; 3] = [CONTENT_LENGTH, TRANSFER_ENCODING, CONTENT_ENCODING];
+    let framing: Vec<(HeaderName, HeaderValue)> = FRAMING
+        .into_iter()
+        .filter_map(|name| {
+            let value = parts.headers.get(&name)?.clone();
+            Some((name, value))
+        })
+        .collect();
+    if let Some(headers) = &changes.headers {
+        parts.headers.clear();
+        for (name, value) in headers {
+            let name = HeaderName::from_bytes(name.trim().as_bytes());
+            if let (Ok(name), Ok(value)) = (name, HeaderValue::from_str(value)) {
+                parts.headers.append(name, value);
+            }
+        }
+    }
+    for name in FRAMING {
+        parts.headers.remove(name);
+    }
+    if let Some(text) = &changes.body {
+        // It goes plain, and its length with it.
+        parts.headers.insert(CONTENT_LENGTH, text.len().into());
+        facts.body.clone_from(text);
+        body = Body::from(Full::new(Bytes::from(text.clone())));
+    } else {
+        parts.headers.extend(framing);
+    }
+    facts.headers = parts.headers.clone();
+    Request::from_parts(parts, body)
+}
+
+/// `uri` with another path and query, on the same server.
+fn retargeted(uri: &Uri, target: &str) -> Option<Uri> {
+    if !target.starts_with('/') {
+        return None;
+    }
+    let mut parts = uri.clone().into_parts();
+    parts.path_and_query = Some(target.parse().ok()?);
+    Uri::from_parts(parts).ok()
 }
 
 /// A JSON given at a breakpoint.

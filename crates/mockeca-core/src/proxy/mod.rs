@@ -40,7 +40,7 @@ use crate::{
     capture::{Captures, Record},
     hosts::{HostAction, HostPolicy},
     next::{Next, Unusable},
-    project::{self, Endpoint, Project, ProjectError, Unmatched},
+    project::{self, Endpoint, Mock, Project, ProjectError, Unmatched},
     session::{Session, Source, Summary},
 };
 use certificates::Certificates;
@@ -71,13 +71,32 @@ pub enum ChangeError {
     Project(#[from] ProjectError),
 }
 
-/// What to do with a request that is held.
+/// What to do with a request that is held. What is answered here is final: neither a rule nor
+/// a breakpoint touches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
     /// Let it go on: to the server, or to the app.
     Continue,
-    /// Give the app this JSON, byte for byte. Nothing else touches it.
+    /// Let it go on with what was changed.
+    Change(Box<Changes>),
+    /// Give the app this JSON, byte for byte.
     Answer { status: u16, body: String },
+    /// Answer with this mock. One with no id was typed here, and is not of the project.
+    Mock(Box<Mock>),
+    /// The app gets a network error.
+    Abort,
+}
+
+/// What was changed of a held request. What is `None` goes as it came, byte for byte.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Changes {
+    pub method: Option<String>,
+    /// The path and the query.
+    pub target: Option<String>,
+    pub headers: Option<Vec<(String, String)>>,
+    pub body: Option<String>,
+    /// Whether to stop again with the answer ready. `None` leaves what the breakpoints say.
+    pub stop_response: Option<bool>,
 }
 
 /// Where a request is held.
@@ -96,6 +115,8 @@ pub enum Origin {
     App,
     /// The endpoint, in the project.
     Project,
+    /// The popup of the request, which asked to stop at this answer too.
+    Popup,
     /// The unmatched policy.
     Unmatched,
     /// A rule.

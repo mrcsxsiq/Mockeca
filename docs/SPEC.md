@@ -128,7 +128,7 @@ The reference algorithm is in `design/prototype/Rules.dc.html`, functions `glob`
 | Request | Edit method, path, headers and body, then continue. Turn on "also stop at the response". Answer now with a saved mock, without calling the server. Edit that mock before sending. Type a JSON from scratch. Abort. |
 | Response | Edit status, headers and body, then deliver. Swap it for a saved mock. Abort. |
 
-- What is typed at the popup is filled in like the body of a mock: its dynamic values (section 4) are those of the request that is held.
+- A response typed at the popup is filled in like the body of a mock: its dynamic values (section 4) are those of the request that is held. An edited request goes as typed, and what was not edited goes byte for byte. The inspector then shows the headers and body that went on; the row keeps the method and path the app asked for, which are what the next call is matched by.
 - Footer option: "remove this breakpoint" (do not stop here again), or "save as mock" while editing an answer.
 - Several requests can wait at once. Show the oldest first, say how many are waiting, and offer "continue all". Holding one request must never block another.
 - **The app decides the timeout, not Mockeca.** If the app closes the connection, the popup changes to "the app gave up", keeps what the user typed so it can be saved for the next try, and explains how to raise the timeout: `timeoutIntervalForRequest` on iOS, `readTimeout` on OkHttp.
