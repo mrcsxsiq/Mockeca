@@ -1,5 +1,8 @@
 //! The Mockeca engine. It never depends on user interface code.
 
+pub mod ca;
+pub mod secrets;
+
 /// Version of the engine, as declared by the workspace.
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
