@@ -35,10 +35,10 @@ private struct CaptureCommands: Commands {
                 .keyboardShortcut("k")
                 .disabled(capture.traffic.rows.isEmpty)
             Divider()
-            Toggle("Mocks Active", isOn: Binding(get: { capture.mocksActive }, set: capture.setMocksActive))
+            Toggle("Mocks Active", isOn: Binding(get: { capture.mocksActive }, set: { capture.setMocksActive($0) }))
             Toggle(
                 "Breakpoints Active",
-                isOn: Binding(get: { capture.breakpointsActive }, set: capture.setBreakpointsActive)
+                isOn: Binding(get: { capture.breakpointsActive }, set: { capture.setBreakpointsActive($0) })
             )
             ScenarioPicker(capture: capture)
             Divider()

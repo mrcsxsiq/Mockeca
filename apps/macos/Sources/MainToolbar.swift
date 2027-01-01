@@ -19,7 +19,7 @@ struct MainToolbar: ToolbarContent {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             ScenarioPicker(capture: capture)
-            Toggle("Mocks active", isOn: Binding(get: { capture.mocksActive }, set: capture.setMocksActive))
+            Toggle("Mocks active", isOn: Binding(get: { capture.mocksActive }, set: { capture.setMocksActive($0) }))
                 .toggleStyle(.checkbox)
                 .help("With the mocks off, everything goes to the server")
         }
@@ -30,7 +30,7 @@ struct ScenarioPicker: View {
     let capture: Capture
 
     var body: some View {
-        Picker("Scenario", selection: Binding(get: { capture.scenario }, set: capture.choose(scenario:))) {
+        Picker("Scenario", selection: Binding(get: { capture.scenario }, set: { capture.choose(scenario: $0) })) {
             Text("No scenario").tag(String?.none)
             ForEach(capture.summary.scenarios, id: \.self) { name in
                 Text(verbatim: name).tag(String?.some(name))

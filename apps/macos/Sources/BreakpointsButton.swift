@@ -35,7 +35,7 @@ private struct BreakpointList: View {
                 Spacer()
                 Toggle("Enabled", isOn: Binding(
                     get: { capture.breakpointsActive },
-                    set: capture.setBreakpointsActive
+                    set: { capture.setBreakpointsActive($0) }
                 ))
                 .toggleStyle(.checkbox)
             }
