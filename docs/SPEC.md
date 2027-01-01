@@ -160,7 +160,7 @@ The table must stay smooth with 10,000 rows while traffic arrives.
 - **Log:** what the proxy did to each request and why, step by step with times. Filter, search, export. Some errors have a fix button, for example "pass this host through" after certificate pinning is detected.
 - **Import:** HAR, Postman 2.1, OpenAPI, cURL. Preview the items; for endpoints that exist, choose merge, replace or create another. **Export:** Mockeca folder, HAR, OpenAPI, always masked.
 - **Settings:** Proxy, Hosts, Security, Command line, Updates.
-- **Menu bar:** switch mocks on or off, choose the scenario and the answer of recent endpoints without opening the window. "Send everything to the real server" resets it all.
+- **Menu bar:** switch mocks on or off, choose the scenario and the answer of recent endpoints without opening the window. "Send everything to the real server" turns off the scenario and the mocks, which skips mocks, scenarios, rules and the unmatched policy; nothing in the project changes. **(proposal)** Choosing an answer in the panel turns off the scenario that is on. A right click opens a menu to pause the capture and to quit.
 - **First run:** install the certificate, allow local network devices, allow notifications. Each step can be skipped.
 
 ## 9. Security and privacy

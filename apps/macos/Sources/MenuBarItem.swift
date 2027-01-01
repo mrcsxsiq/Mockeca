@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import SwiftUI
 
 /// What the menu bar says of the capture.
 struct MenuBarState: Equatable {
@@ -28,13 +29,18 @@ struct MenuBarState: Equatable {
 }
 
 /// The icon of Mockeca in the menu bar, with a blue dot while a request is stopped (SPEC
-/// section 6). It also has the notifications said, since it follows the same requests.
+/// section 6). A click opens the panel (screen 39), and a right click the menu. It also has
+/// the notifications said, since it follows the same requests.
 @MainActor
 final class MenuBarItem: NSObject {
     private let capture: Capture
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     /// Over the icon, which takes the color of the menu bar and cannot have one of its own.
     private let dot = NSView(frame: NSRect(x: 0, y: 0, width: 6, height: 6))
+    private let panel = NSPopover()
+    private let model = PanelModel()
+    /// Puts the panel away at a click in another app.
+    private var outside: Any?
     private let alerts = HeldAlerts(
         inFront: { NSApp.isActive },
         post: HeldNotifications.post,
@@ -48,6 +54,11 @@ final class MenuBarItem: NSObject {
         dot.layer?.cornerRadius = 3
         dot.layer?.backgroundColor = NSColor.systemBlue.cgColor
         item.button?.addSubview(dot)
+        item.button?.target = self
+        item.button?.action = #selector(clicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        model.actions = capture.panelActions
+        panel.behavior = .transient
         follow()
     }
 
@@ -90,11 +101,7 @@ final class MenuBarItem: NSObject {
     }
 
     private func update() {
-        let state = MenuBarState(
-            listening: capture.listeningPort != nil,
-            paused: capture.paused,
-            stopped: capture.traffic.held.count { !$0.gaveUp }
-        )
+        let state = state
         if let button = item.button {
             button.image = NSImage(resource: state.image)
             button.setAccessibilityLabel(state.label)
@@ -103,8 +110,54 @@ final class MenuBarItem: NSObject {
             dot.setFrameOrigin(NSPoint(x: button.bounds.width - 8, y: top))
         }
         dot.isHidden = state.stopped == 0
-        item.menu = Self.menu(for: state, target: self)
         alerts.update(capture.traffic.held)
+    }
+
+    private var state: MenuBarState {
+        MenuBarState(
+            listening: capture.listeningPort != nil,
+            paused: capture.paused,
+            stopped: capture.traffic.held.count { !$0.gaveUp }
+        )
+    }
+
+    @objc private func clicked() {
+        guard let button = item.button else { return }
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+            close()
+            let below = NSPoint(x: 0, y: button.bounds.height + 4)
+            Self.menu(for: state, target: self).popUp(positioning: nil, at: below, in: button)
+        } else if panel.isShown {
+            close()
+        } else {
+            open(from: button)
+        }
+    }
+
+    private func open(from button: NSStatusBarButton) {
+        // Made again each time, so that it reads what there is now.
+        let view = MenuBarPanel(capture: capture, model: model) { [weak self] in
+            self?.close()
+            Self.showWindow()
+        }
+        let controller = NSHostingController(rootView: view)
+        controller.sizingOptions = .preferredContentSize
+        panel.contentViewController = controller
+        panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        // Keys go to the panel, without the window of the app coming to the front.
+        panel.contentViewController?.view.window?.makeKey()
+        outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor in self?.close() }
+        }
+    }
+
+    private func close() {
+        panel.performClose(nil)
+        if let outside {
+            NSEvent.removeMonitor(outside)
+        }
+        outside = nil
     }
 
     @objc private func show() {

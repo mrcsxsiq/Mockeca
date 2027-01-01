@@ -474,6 +474,9 @@
     "Endpoints are saved in a project." : {
 
     },
+    "Endpoints that are mocked or were just called show here." : {
+
+    },
     "Error status" : {
 
     },
@@ -883,6 +886,9 @@
     "Open Project…" : {
 
     },
+    "Open window" : {
+
+    },
     "Opens the breakpoint popup.\nThe app waits until you continue." : {
 
     },
@@ -1090,6 +1096,9 @@
     "Restore default" : {
 
     },
+    "Resume" : {
+
+    },
     "Resume Capture" : {
 
     },
@@ -1178,6 +1187,9 @@
 
     },
     "Send a request from the app to try the rule on it." : {
+
+    },
+    "Send everything back to the real server" : {
 
     },
     "Sent" : {
