@@ -24,11 +24,13 @@ use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 
 mod details;
 mod next;
+mod popup;
 
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
 };
 pub use next::{MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
+pub use popup::{HeldAnswer, RequestChanges};
 
 uniffi::setup_scaffolding!();
 
@@ -594,6 +596,44 @@ impl Engine {
         self.decide(id, Decision::Answer { status, body })
     }
 
+    /// Sends a held request to the server with what was changed. `false` when the app is no
+    /// longer waiting.
+    pub fn change_request(&self, id: u64, changes: RequestChanges) -> bool {
+        self.decide(id, Decision::Change(Box::new(changes.into())))
+    }
+
+    /// Answers a held request with a response picked at its popup. `false` when the app is no
+    /// longer waiting, or the mock is gone.
+    pub fn answer_with(&self, id: u64, answer: HeldAnswer) -> bool {
+        let mock = answer.mock(|mock| {
+            let endpoint = lock(&self.proxy).as_ref()?.endpoint(&mock.endpoint)?;
+            endpoint.mock(&mock.mock).cloned()
+        });
+        mock.is_some_and(|mock| self.decide(id, Decision::Mock(Box::new(mock))))
+    }
+
+    /// The app gets a network error. `false` when it is no longer waiting.
+    pub fn abort_request(&self, id: u64) -> bool {
+        self.decide(id, Decision::Abort)
+    }
+
+    /// Keeps what was typed at the popup of the exchange `id` as a mock of the project. What
+    /// answers the next calls stays.
+    pub fn save_mock(
+        &self,
+        id: u64,
+        name: String,
+        status: u16,
+        headers: Vec<NameValue>,
+        body: String,
+    ) -> Result<MockRef, EngineError> {
+        let mock = popup::typed(name, status, headers, body);
+        self.change_for(id, |record, project| {
+            let (endpoint, mock) = project.add_mock(record, mock)?;
+            Ok(MockRef { endpoint, mock })
+        })
+    }
+
     /// Connects the Android emulators, each on a port of its own.
     pub fn connect_emulators(&self) -> Result<Vec<ConnectedDevice>, EngineError> {
         let connected =
@@ -862,6 +902,107 @@ mod tests {
         assert!(engine.choose_answer(99, NextAnswer::Real).is_err());
         mock.id = "gone".to_owned();
         assert!(engine.change_mock(&made.endpoint, mock).is_err());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_held_request_is_answered_with_what_the_popup_picks() {
+        let folder = std::env::temp_dir().join(format!("mockeca-popup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let settings = r#"{"version": 1, "unmatched": {"policy": "error", "status": 503}}"#;
+        std::fs::write(folder.join("project.json"), settings).unwrap();
+
+        let engine = Engine::new().unwrap();
+        let (sender, mut events) = mpsc::unbounded_channel();
+        let mut hosts = HostPolicy::default();
+        hosts.set("api.example.com", HostAction::Read);
+        let config = Config {
+            listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            hosts,
+            authority: CertificateAuthority::load_or_create(&InMemory::default()).unwrap(),
+            extra_roots: Vec::new(),
+        };
+        let proxy = engine
+            .runtime
+            .block_on(proxy::start(config, sender))
+            .unwrap();
+        let port = proxy.address().port();
+        proxy.set_project(Project::load(&folder).unwrap(), folder.clone());
+        *lock(&engine.proxy) = Some(proxy);
+        engine.set_breakpoint(
+            "GET".to_owned(),
+            "api.example.com".to_owned(),
+            "/v1/orders".to_owned(),
+            false,
+            true,
+        );
+
+        // Sends the request, decides on it once it is held, and returns what the app got.
+        let mut decide = |decision: &dyn Fn(u64)| {
+            let app = std::thread::spawn(move || ask(port, "/v1/orders"));
+            let id = loop {
+                if let Some(Event::Held { id, .. }) = engine.runtime.block_on(events.recv()) {
+                    break id;
+                }
+            };
+            decision(id);
+            app.join().unwrap()
+        };
+
+        let typed = decide(&|id| {
+            let answer = HeldAnswer::Typed {
+                status: 418,
+                headers: Vec::new(),
+                body: r#"{"typed": true}"#.to_owned(),
+            };
+            assert!(engine.answer_with(id, answer));
+        });
+        assert!(typed.starts_with("HTTP/1.1 418"), "{typed}");
+        assert!(typed.ends_with(r#"{"typed": true}"#), "{typed}");
+
+        let broken = decide(&|id| assert!(engine.answer_with(id, HeldAnswer::ServerError)));
+        assert!(broken.starts_with("HTTP/1.1 500"), "{broken}");
+
+        // Kept from the popup, and then picked again with one edit, for this time only.
+        let mock = engine
+            .save_mock(1, "Kept".to_owned(), 201, Vec::new(), "{}".to_owned())
+            .unwrap();
+        let mut edited = engine.mock(mock.clone()).unwrap();
+        edited.status = 202;
+        let saved = decide(&|id| {
+            let answer = HeldAnswer::Mock {
+                mock: mock.clone(),
+                edited: Some(edited.clone()),
+            };
+            assert!(engine.answer_with(id, answer));
+        });
+        assert!(saved.starts_with("HTTP/1.1 202"), "{saved}");
+        assert_eq!(engine.mock(mock.clone()).unwrap().status, 201);
+
+        let changed = decide(&|id| {
+            let changes = RequestChanges {
+                target: Some("/v1/orders?page=2".to_owned()),
+                ..RequestChanges::default()
+            };
+            assert!(engine.change_request(id, changes));
+        });
+        assert!(changed.starts_with("HTTP/1.1 503"), "{changed}");
+
+        let dropped = decide(&|id| {
+            let mut gone = mock.clone();
+            gone.mock = "gone".to_owned();
+            let answer = HeldAnswer::Mock {
+                mock: gone,
+                edited: None,
+            };
+            assert!(!engine.answer_with(id, answer), "it is still held");
+            assert!(engine.answer_with(id, HeldAnswer::NoConnection));
+        });
+        assert_eq!(dropped, "");
+
+        assert_eq!(decide(&|id| assert!(engine.abort_request(id))), "");
+        assert!(!engine.abort_request(999));
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

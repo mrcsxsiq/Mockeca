@@ -43,7 +43,7 @@ struct MainView: View {
         .focusedSceneValue(\.requestMenu, capture.requestMenu(for: inspected, view: view))
         .frame(minWidth: 960, minHeight: 560)
         .sheet(item: .constant(capture.traffic.held.first)) { held in
-            HeldRequestView(capture: capture, held: held, waiting: capture.traffic.held.count - 1)
+            popup(for: held)
                 // A request can be held twice: before the server and with its answer.
                 .id("\(held.id) \(held.atResponse)")
         }
@@ -56,6 +56,21 @@ struct MainView: View {
             Button("OK") {}
         } message: { notice in
             Text(notice)
+        }
+    }
+
+    @ViewBuilder private func popup(for held: HeldRequest) -> some View {
+        let waiting = capture.traffic.held.count - 1
+        if held.atResponse {
+            HeldRequestView(capture: capture, held: held, waiting: waiting)
+        } else {
+            RequestPopup(
+                held: held,
+                device: capture.traffic.device(of: held.id),
+                waiting: waiting,
+                actions: capture.popupActions(for: held),
+                stopsAtResponse: capture.traffic.breakpoints.contains(held.breakpoint.atResponse(true))
+            )
         }
     }
 

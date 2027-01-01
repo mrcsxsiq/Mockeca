@@ -62,7 +62,8 @@ extension Capture {
         return done
     }
 
-    private func hasProject() async -> Bool {
+    /// Asks for a project folder when none is open.
+    func hasProject() async -> Bool {
         if project != nil {
             return true
         }

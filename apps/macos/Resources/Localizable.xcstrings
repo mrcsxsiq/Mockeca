@@ -11,6 +11,12 @@
         }
       }
     },
+    "%@ (edited)" : {
+
+    },
+    "%@ ago" : {
+
+    },
     "%@ KB" : {
 
     },
@@ -57,6 +63,9 @@
     "<1 ms" : {
 
     },
+    "Abort" : {
+
+    },
     "Add header" : {
 
     },
@@ -76,6 +85,12 @@
 
     },
     "Answered by" : {
+
+    },
+    "App" : {
+
+    },
+    "Back" : {
 
     },
     "Body" : {
@@ -141,6 +156,9 @@
     "Continue" : {
 
     },
+    "Continue with edits" : {
+
+    },
     "Copied" : {
 
     },
@@ -199,6 +217,12 @@
 
     },
     "Edit" : {
+
+    },
+    "Edit %@ before returning it" : {
+
+    },
+    "Edit before returning" : {
 
     },
     "Empty" : {
@@ -323,6 +347,9 @@
     "No body" : {
 
     },
+    "No connection" : {
+
+    },
     "No delay" : {
 
     },
@@ -342,6 +369,9 @@
 
     },
     "No mock (stop and ask)" : {
+
+    },
+    "No mock: error" : {
 
     },
     "No project" : {
@@ -399,6 +429,12 @@
 
     },
     "Opens the popup and waits for you to continue." : {
+
+    },
+    "Other status" : {
+
+    },
+    "Part of the message" : {
 
     },
     "Part of the mock" : {
@@ -491,6 +527,9 @@
     "Request" : {
 
     },
+    "Request body" : {
+
+    },
     "Request field" : {
 
     },
@@ -506,6 +545,9 @@
     "Resume Capture" : {
 
     },
+    "Return %@" : {
+
+    },
     "Return error" : {
 
     },
@@ -513,6 +555,9 @@
 
     },
     "Save and edit" : {
+
+    },
+    "Save as mock" : {
 
     },
     "Save everything that passes" : {
@@ -545,6 +590,9 @@
     "Server" : {
 
     },
+    "Server error" : {
+
+    },
     "Server error, 500" : {
 
     },
@@ -575,6 +623,9 @@
     "Status" : {
 
     },
+    "Stop again when the response comes back" : {
+
+    },
     "Stop and ask" : {
 
     },
@@ -602,6 +653,9 @@
     "Stopped at a breakpoint" : {
 
     },
+    "Stopped at request" : {
+
+    },
     "Syntax colors" : {
 
     },
@@ -614,7 +668,13 @@
     "The app gave up" : {
 
     },
+    "The app gets a network error" : {
+
+    },
     "The app gets a network error." : {
+
+    },
+    "The body is not text or is too large to show. It goes as it is." : {
 
     },
     "The body is still arriving." : {
@@ -701,6 +761,12 @@
     "Type" : {
 
     },
+    "Type a JSON" : {
+
+    },
+    "Typed at %@" : {
+
+    },
     "Unmatched requests" : {
 
     },
@@ -737,10 +803,16 @@
     "Which response to view" : {
 
     },
+    "Will stop at response" : {
+
+    },
     "With the mocks off, everything goes to the server" : {
 
     },
     "Your JSON" : {
+
+    },
+    "Your response" : {
 
     }
   },

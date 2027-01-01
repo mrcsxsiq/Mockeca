@@ -72,6 +72,11 @@ struct HeldRequest: Identifiable, Equatable {
     /// By a breakpoint set in the app, and not one of the project.
     var removable = true
     var gaveUp = false
+
+    /// Where requests like this one stop before the server.
+    var breakpoint: Breakpoint {
+        Breakpoint(method: method, host: host, path: String(path.prefix { $0 != "?" }))
+    }
 }
 
 /// What the table shows, oldest first.
@@ -138,6 +143,11 @@ final class TrafficModel {
     func row(_ id: TrafficRow.ID) -> TrafficRow? {
         guard let index = place(of: id), rows.indices.contains(index) else { return nil }
         return rows[index]
+    }
+
+    /// The device that sent the request the engine calls `request`.
+    func device(of request: UInt64) -> String? {
+        rows.last { $0.request == request }?.device
     }
 
     /// Takes one row out. A host that is not read shows again with its next connection.

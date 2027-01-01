@@ -239,16 +239,25 @@ impl Project {
         };
         let mask = Mask::with(&self.settings.mask);
 
-        let id = self.endpoint_for(record)?;
-        let endpoint = self.endpoints.get_mut(&id).ok_or(Unusable::Gone)?;
-        let mock_id = free_id(endpoint, name);
         let mut headers = answer.message.header_list();
         headers.retain(|(name, _)| !name.eq_ignore_ascii_case("x-mockeca"));
-        let mut mock = mask.mock(&mock_id, name, answer.status, &headers, &body);
+        let mut mock = mask.mock("", name, answer.status, &headers, &body);
         if body.is_empty() {
             mock.body = None;
         }
-        endpoint.mocks.push(mock);
+        self.add_mock(record, mock)
+    }
+
+    /// Adds `mock` to the endpoint of `record`, under an id made of its name, and returns the
+    /// ids of both. What answers next stays. A mock typed by hand is kept as typed.
+    pub fn add_mock(&mut self, record: &Record, mock: Mock) -> Result<(String, String), Unusable> {
+        let id = self.endpoint_for(record)?;
+        let endpoint = self.endpoints.get_mut(&id).ok_or(Unusable::Gone)?;
+        let mock_id = free_id(endpoint, &mock.name);
+        endpoint.mocks.push(Mock {
+            id: mock_id.clone(),
+            ..mock
+        });
         Ok((id, mock_id))
     }
 
@@ -323,7 +332,8 @@ fn preset(endpoint: &mut Endpoint, wanted: Mock) -> String {
     id
 }
 
-fn server_error() -> Mock {
+/// The ready-made answer of a server that broke. It is no mock of the project: it has no id.
+pub fn server_error() -> Mock {
     let json = "application/json; charset=utf-8".to_owned();
     Mock {
         id: String::new(),
@@ -338,7 +348,8 @@ fn server_error() -> Mock {
     }
 }
 
-fn no_connection() -> Mock {
+/// The ready-made answer that drops the connection.
+pub fn no_connection() -> Mock {
     Mock {
         id: String::new(),
         name: "Drop connection".to_owned(),
