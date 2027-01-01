@@ -28,6 +28,56 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
       - run: make lint
+      - name: Report the findings for the review comments
+        if: always() && github.event_name == 'pull_request'
+        run: make lint-reports
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: lint-reports
+          path: build/lint
+          if-no-files-found: ignore
+
+  # Comments the findings on the lines a pull request changes. It is a job of its own because it can
+  # write: it builds and installs nothing from the project, it only reads the reports. Not required.
+  comments:
+    name: Lint comments
+    needs: lint
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      needs.lint.result != 'cancelled' && needs.lint.result != 'skipped' &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lint-reports
+          path: build/lint
+      # The release itself, checked against its checksum, and none of the project's actions.
+      - name: Install reviewdog
+        env:
+          VERSION: "0.21.3"
+          SHA256: 7029c2faf54e1237454cae8f1adf876c965b3d13d054f1a392206459091af4a1
+        run: |
+          archive="$RUNNER_TEMP/reviewdog.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/reviewdog/reviewdog/releases/download/v$VERSION/reviewdog_${VERSION}_Linux_x86_64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" reviewdog
+      - name: Comment the findings
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.token }}
+        run: |
+          comment() { "$RUNNER_TEMP/reviewdog" -reporter=github-pr-review -fail-level=none "$@"; }
+          comment -name=format -f=diff -f.diff.strip=1 < build/lint/format.diff
+          comment -name=swiftlint -f=checkstyle < build/lint/swiftlint.xml
+          comment -name=clippy -efm='%f:%l:%c: %t%*[^:]: %m' < build/lint/clippy.txt
+          comment -name=actionlint -efm='%f:%l:%c: %m' < build/lint/actionlint.txt
 
   engine:
     name: Engine (Linux)
