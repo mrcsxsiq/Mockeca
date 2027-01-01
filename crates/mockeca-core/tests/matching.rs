@@ -32,7 +32,7 @@ fn matcher(endpoints: &[(&str, Endpoint)]) -> Matcher {
 }
 
 fn call<'a>(method: &'a str, path: &'a str) -> Call<'a> {
-    let (path, query)   =   path.split_once('?').unwrap_or((path, ""));
+    let (path, query) = path.split_once('?').unwrap_or((path, ""));
     Call {
         method,
         host: "api.cornermarket.example",
