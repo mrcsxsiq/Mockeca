@@ -3,8 +3,8 @@
 use crate::{
     next::{Answer, Unusable, free_id},
     project::{
-        Chance, Choice, Endpoint, Failure, Match, Mock, MockBody, Project, Respond, SequenceEnd,
-        Step, Stops, VERSION,
+        Action, Chance, Choice, Condition, Endpoint, Failure, Field, Join, Match, Mock, MockBody,
+        Op, Project, Respond, Rule, RuleSet, SequenceEnd, Step, Stops, VERSION,
     },
     recordings::Recording,
 };
@@ -36,6 +36,66 @@ impl Project {
         endpoint.matching = matching;
         endpoint.breakpoint = breakpoint;
         Ok(())
+    }
+
+    /// Adds a rule after the others and returns its id. It starts off, so that nothing changes
+    /// before the user has said what it is for.
+    pub fn new_rule(&mut self, name: &str) -> String {
+        let mut number = 1;
+        let id = loop {
+            let id = format!("rule-{number}");
+            if self.rules.iter().all(|rule| rule.id != id) {
+                break id;
+            }
+            number += 1;
+        };
+        self.rules.push(Rule {
+            id: id.clone(),
+            name: name.to_owned(),
+            enabled: false,
+            method: None,
+            path: "*".to_owned(),
+            conditions: vec![Condition {
+                join: Join::And,
+                field: Field::Status,
+                name: None,
+                op: Op::Is,
+                value: "200".to_owned(),
+            }],
+            actions: vec![Action::SetStatus { status: 500 }],
+        });
+        id
+    }
+
+    /// Changes the rule with the id of `changed`. Its place stays.
+    pub fn set_rule(&mut self, changed: Rule) -> Result<(), Unusable> {
+        let place = self.rule_place(&changed.id)?;
+        self.rules[place] = changed;
+        Ok(())
+    }
+
+    /// Moves a rule so that `to` of the others come before it: the first that matches wins.
+    pub fn move_rule(&mut self, id: &str, to: usize) -> Result<(), Unusable> {
+        let place = self.rule_place(id)?;
+        let rule = self.rules.remove(place);
+        self.rules.insert(to.min(self.rules.len()), rule);
+        Ok(())
+    }
+
+    /// Removes a rule that no scenario names.
+    pub fn remove_rule(&mut self, id: &str) -> Result<(), Unusable> {
+        let place = self.rule_place(id)?;
+        let only = RuleSet::Only(id.to_owned());
+        if let Some(scenario) = self.scenarios.iter().find(|known| known.rules == only) {
+            return Err(Unusable::InScenario(scenario.name.clone()));
+        }
+        self.rules.remove(place);
+        Ok(())
+    }
+
+    fn rule_place(&self, id: &str) -> Result<usize, Unusable> {
+        let place = self.rules.iter().position(|rule| rule.id == id);
+        place.ok_or(Unusable::Gone)
     }
 
     /// Adds an endpoint that the server may not have, which `response` answers. Returns the

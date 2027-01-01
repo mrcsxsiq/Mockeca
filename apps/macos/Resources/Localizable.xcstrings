@@ -14,8 +14,28 @@
     "%@ (edited)" : {
 
     },
+    "%@ after %@ s" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ after %2$@ s"
+          }
+        }
+      }
+    },
     "%@ ago" : {
 
+    },
+    "%@ and %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ and %2$@"
+          }
+        }
+      }
     },
     "%@ and its responses are removed from the project." : {
 
@@ -28,6 +48,16 @@
     },
     "%@ MB" : {
 
+    },
+    "%@ or %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ or %2$@"
+          }
+        }
+      }
     },
     "%@ project, saved automatically" : {
 
@@ -98,7 +128,19 @@
     "A path to try" : {
 
     },
+    "A rule changes the answers that match it: the status, the body, the wait or the connection." : {
+
+    },
+    "A status goes from 100 to 599. The rule is saved once it does." : {
+
+    },
     "Abort" : {
+
+    },
+    "Add action" : {
+
+    },
+    "Add condition" : {
 
     },
     "Add header" : {
@@ -119,6 +161,12 @@
     "Always" : {
 
     },
+    "Always %@" : {
+
+    },
+    "and" : {
+
+    },
     "Android Emulator" : {
 
     },
@@ -132,6 +180,12 @@
 
     },
     "Answered by" : {
+
+    },
+    "Any" : {
+
+    },
+    "Any method %@" : {
 
     },
     "App" : {
@@ -161,6 +215,12 @@
     "Breakpoints, %lld" : {
 
     },
+    "call %@" : {
+
+    },
+    "Call number" : {
+
+    },
     "Cancel" : {
 
     },
@@ -171,6 +231,12 @@
 
     },
     "Chance" : {
+
+    },
+    "Change JSON field" : {
+
+    },
+    "changes %@" : {
 
     },
     "Check what to show and drag to reorder" : {
@@ -224,6 +290,9 @@
     "Connect Device" : {
 
     },
+    "contains" : {
+
+    },
     "Continue" : {
 
     },
@@ -231,6 +300,9 @@
 
     },
     "Continue with edits" : {
+
+    },
+    "Cookie" : {
 
     },
     "Copied" : {
@@ -281,6 +353,9 @@
     "Delete Response…" : {
 
     },
+    "Delete Rule…" : {
+
+    },
     "Delete this endpoint?" : {
 
     },
@@ -288,6 +363,9 @@
 
     },
     "Delete this response?" : {
+
+    },
+    "Delete this rule?" : {
 
     },
     "Device" : {
@@ -305,6 +383,9 @@
     "DNS" : {
 
     },
+    "does not exist" : {
+
+    },
     "Done" : {
 
     },
@@ -315,6 +396,9 @@
 
     },
     "Dropped" : {
+
+    },
+    "drops the connection" : {
 
     },
     "Duration" : {
@@ -345,6 +429,9 @@
 
     },
     "Error status" : {
+
+    },
+    "exists" : {
 
     },
     "Failed" : {
@@ -387,6 +474,9 @@
     "GraphQL operation" : {
 
     },
+    "greater than" : {
+
+    },
     "Headers" : {
 
     },
@@ -411,8 +501,21 @@
     "How many times" : {
 
     },
+    "How to compare" : {
+
+    },
     "How to respond" : {
 
+    },
+    "If %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "If %1$@, %2$@"
+          }
+        }
+      }
     },
     "In sequence" : {
 
@@ -435,10 +538,19 @@
     "iOS, URLSessionConfiguration" : {
 
     },
+    "is" : {
+
+    },
+    "is not" : {
+
+    },
     "It does not need to exist on the server. When the app calls it, Mockeca answers." : {
 
     },
     "It is kept only on this computer, and cannot be brought back." : {
+
+    },
+    "Join with the previous one" : {
 
     },
     "JSON" : {
@@ -448,6 +560,9 @@
 
     },
     "Keep %@" : {
+
+    },
+    "less than" : {
 
     },
     "Let every request that waits go on" : {
@@ -479,6 +594,9 @@
 
     },
     "Matches" : {
+
+    },
+    "matches regex" : {
 
     },
     "Method" : {
@@ -530,10 +648,25 @@
     "Move %@ up" : {
 
     },
+    "Move Down" : {
+
+    },
+    "Move Up" : {
+
+    },
     "Name" : {
 
     },
+    "Name the header, parameter or cookie. The rule is saved once it has a name." : {
+
+    },
+    "Network error, no status or body." : {
+
+    },
     "Never answered, on purpose" : {
+
+    },
+    "New body" : {
 
     },
     "New endpoint" : {
@@ -549,6 +682,15 @@
 
     },
     "New response…" : {
+
+    },
+    "New rule" : {
+
+    },
+    "New Rule" : {
+
+    },
+    "New value" : {
 
     },
     "Next time" : {
@@ -570,6 +712,30 @@
 
     },
     "No match" : {
+
+    },
+    "No match: the body does not match" : {
+
+    },
+    "No match: the cookie %@ does not match" : {
+
+    },
+    "No match: the header %@ does not match" : {
+
+    },
+    "No match: the method is %@" : {
+
+    },
+    "No match: the parameter %@ does not match" : {
+
+    },
+    "No match: the path is %@" : {
+
+    },
+    "No match: the status is %@" : {
+
+    },
+    "No match: this is call %@" : {
 
     },
     "No mock" : {
@@ -617,6 +783,9 @@
     "No response." : {
 
     },
+    "No rule" : {
+
+    },
     "No saved endpoint" : {
 
     },
@@ -662,10 +831,19 @@
     "Open Project…" : {
 
     },
+    "Opens the breakpoint popup.\nThe app waits until you continue." : {
+
+    },
     "Opens the popup and waits for you to continue." : {
 
     },
     "Operation name" : {
+
+    },
+    "or" : {
+
+    },
+    "Original response" : {
 
     },
     "Other status" : {
@@ -701,6 +879,9 @@
     "Path parameter" : {
 
     },
+    "Path, asterisks allowed" : {
+
+    },
     "Pause Capture" : {
 
     },
@@ -723,6 +904,9 @@
 
     },
     "Query" : {
+
+    },
+    "Query parameter" : {
 
     },
     "Quit Mockeca" : {
@@ -767,7 +951,13 @@
     "Remove %@" : {
 
     },
+    "Remove action" : {
+
+    },
     "Remove breakpoint from %@" : {
+
+    },
+    "Remove condition" : {
 
     },
     "Remove from list" : {
@@ -785,10 +975,16 @@
     "Repeat request" : {
 
     },
+    "Replace body with" : {
+
+    },
     "Replace the response with" : {
 
     },
     "Replace…" : {
+
+    },
+    "replaces the body" : {
 
     },
     "Request" : {
@@ -797,7 +993,13 @@
     "Request body" : {
 
     },
+    "request body %@" : {
+
+    },
     "Request field" : {
+
+    },
+    "Request header" : {
 
     },
     "Request stopped" : {
@@ -812,10 +1014,16 @@
     "Response body" : {
 
     },
+    "response body %@" : {
+
+    },
     "Response for step %lld" : {
 
     },
     "Response name" : {
+
+    },
+    "Response status" : {
 
     },
     "Response stopped" : {
@@ -836,7 +1044,22 @@
     "Return error" : {
 
     },
+    "returns %@" : {
+
+    },
+    "Rule matches" : {
+
+    },
+    "Rule matches, but it is off" : {
+
+    },
+    "Rule name" : {
+
+    },
     "Rules" : {
+
+    },
+    "Rules are saved in a project." : {
 
     },
     "Save" : {
@@ -878,6 +1101,9 @@
     "Scenarios" : {
 
     },
+    "Seconds" : {
+
+    },
     "Secrets are always hidden before anything is saved" : {
 
     },
@@ -885,6 +1111,9 @@
 
     },
     "Send" : {
+
+    },
+    "Send a request from the app to try the rule on it." : {
 
     },
     "Sent" : {
@@ -906,6 +1135,9 @@
 
     },
     "Set by the scenario %@." : {
+
+    },
+    "Set status to" : {
 
     },
     "Sets the proxy of this Mac while connected" : {
@@ -933,6 +1165,9 @@
 
     },
     "Status" : {
+
+    },
+    "status %@" : {
 
     },
     "Stay on the last step" : {
@@ -968,6 +1203,9 @@
     "Stop at response of %@" : {
 
     },
+    "Stopped" : {
+
+    },
     "Stopped at a breakpoint" : {
 
     },
@@ -981,6 +1219,9 @@
 
     },
     "Stops at a breakpoint" : {
+
+    },
+    "stops at the breakpoint" : {
 
     },
     "Syntax colors" : {
@@ -1010,6 +1251,9 @@
     "The app is never answered. There is no status or body to edit." : {
 
     },
+    "The app receives" : {
+
+    },
     "The body is not text or is too large to show. It goes as it is." : {
 
     },
@@ -1029,6 +1273,9 @@
 
     },
     "The file is copied into the project folder. Its type goes in the Content-Type header." : {
+
+    },
+    "The first matching rule wins. It acts on the response chosen for the endpoint, real or mock." : {
 
     },
     "The JSON you typed" : {
@@ -1068,6 +1315,9 @@
 
     },
     "The server was not called" : {
+
+    },
+    "Then" : {
 
     },
     "There is a project with this name already." : {
@@ -1118,6 +1368,9 @@
     "TLS" : {
 
     },
+    "to" : {
+
+    },
     "To read HTTPS, install the certificate once: search for \"CA certificate\" in the Settings of the emulator and pick mockeca-ca.crt in Downloads." : {
 
     },
@@ -1145,6 +1398,9 @@
     "Type a JSON" : {
 
     },
+    "Type a path, such as /v1/*. The rule is saved once it has one." : {
+
+    },
     "Type of response" : {
 
     },
@@ -1161,6 +1417,9 @@
 
     },
     "Use :name for a segment that changes and * for anything." : {
+
+    },
+    "Use %@" : {
 
     },
     "Use Folder" : {
@@ -1181,16 +1440,31 @@
     "Wait" : {
 
     },
+    "Wait seconds" : {
+
+    },
     "Waiting" : {
 
     },
     "Waiting for the first request" : {
       "comment" : "Title of the empty traffic list."
     },
+    "waits %@ s" : {
+
+    },
     "What the app received" : {
 
     },
     "What the server sent" : {
+
+    },
+    "What to do" : {
+
+    },
+    "What to look at" : {
+
+    },
+    "When" : {
 
     },
     "Which response to view" : {

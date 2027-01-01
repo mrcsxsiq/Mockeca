@@ -36,6 +36,6 @@ enum Page: CaseIterable, Identifiable {
 
     /// Whether it has a screen. The others show what is coming.
     var ready: Bool {
-        self == .traffic || self == .endpoints
+        self == .traffic || self == .endpoints || self == .rules
     }
 }

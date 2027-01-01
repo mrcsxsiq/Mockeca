@@ -165,6 +165,8 @@ pub struct Record {
     pub protocol: Option<String>,
     pub server_ip: Option<IpAddr>,
     pub marks: Marks,
+    /// Which call of its endpoint it was, from 1. 0 when it was not counted.
+    pub call: u32,
 }
 
 impl Record {
@@ -181,6 +183,7 @@ impl Record {
             held: None,
             protocol: None,
             server_ip: None,
+            call: 0,
             marks: Marks {
                 started: Some(started),
                 ..Marks::default()

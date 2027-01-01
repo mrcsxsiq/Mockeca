@@ -2,7 +2,7 @@
 
 Native macOS app that inspects the HTTP traffic of mobile apps and mocks it at the same time, with breakpoints. Rust engine, SwiftUI shell.
 
-**Current state:** the engine forwards HTTP and HTTPS and answers with the mocks, rules and scenarios of a project folder. `mockeca run` does that with no window, on macOS and Linux, and reports what had no mock. The app shows the traffic, connects iOS simulators and Android emulators through the engine and UniFFI, holds a request at a breakpoint, lists, creates and switches projects, edits and adds their endpoints and responses, and saves responses of the server with secrets hidden. Rules and scenarios have no screen yet. `make build` builds both; `make test` runs their tests. The screens in `design/` are clickable prototypes with fake data; nothing in them captures real traffic.
+**Current state:** the engine forwards HTTP and HTTPS and answers with the mocks, rules and scenarios of a project folder. `mockeca run` does that with no window, on macOS and Linux, and reports what had no mock. The app shows the traffic, connects iOS simulators and Android emulators through the engine and UniFFI, holds a request at a breakpoint, lists, creates and switches projects, edits and adds their endpoints and responses, and saves responses of the server with secrets hidden. Scenarios have no screen yet. `make build` builds both; `make test` runs their tests. The screens in `design/` are clickable prototypes with fake data; nothing in them captures real traffic.
 
 ## Read in this order
 

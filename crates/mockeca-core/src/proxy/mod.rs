@@ -43,8 +43,9 @@ use crate::{
     capture::{Captures, Record},
     hosts::{HostAction, HostPolicy},
     next::{Next, Unusable},
-    project::{self, Endpoint, Mock, Project, ProjectError, Unmatched},
+    project::{self, Endpoint, Mock, Project, ProjectError, Rule, Unmatched},
     recordings::{self, Recording},
+    rules::{self, Trial},
     session::{Session, Source, Summary},
 };
 use certificates::Certificates;
@@ -305,6 +306,17 @@ impl RunningProxy {
     /// remembered.
     pub fn record(&self, id: u64) -> Option<Record> {
         self.shared.captures().get(id).cloned()
+    }
+
+    /// What `rule` would do with the exchange `id`. `None` when it has no answer, or is not
+    /// remembered.
+    pub fn try_rule(&self, rule: &Rule, id: u64) -> Option<Trial> {
+        rules::try_on(rule, &self.record(id)?)
+    }
+
+    /// The rules of the open project, in the order they are tried.
+    pub fn rules(&self) -> Vec<Rule> {
+        self.shared.session().project().rules.clone()
     }
 
     /// Forgets what was said in the exchange `id`.

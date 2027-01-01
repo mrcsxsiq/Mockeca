@@ -47,10 +47,8 @@ struct RequestMenu {
         return switch action {
         // Only what the server sent is recorded.
         case .save, .saveAndEdit: row.hasServerResponse
-        // This comes with the screen of the rules.
-        case .createRule: false
         case .mock: row.hasResponse
-        case .stopAtRequest, .stopAtResponse: row.breakpoint != nil
+        case .stopAtRequest, .stopAtResponse, .createRule: row.breakpoint != nil
         // Paused traffic is not seen, and neither would the repeated request be.
         case .repeatRequest: row.request != nil && !paused
         case .copyCurl: row.request != nil

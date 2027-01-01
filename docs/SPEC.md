@@ -106,6 +106,8 @@ When a token is the entire JSON string, keep the type: `"{{number 1 100}}"` beco
 
 First match wins, top to bottom. The user can reorder them. **(reordering is a proposal)**
 
+A new rule is off until the user turns it on, so that nothing changes before they have said what it is for. A rule that a scenario names cannot be deleted. **(proposals)**
+
 - **Scope:** method (or any) and path pattern.
 - **Conditions:** response status, response body, request body, request header, query parameter, path parameter, cookie, call number.
 - **Operators:** is, is not, contains, greater than, less than, exists, does not exist, matches regex. A numeric comparison on a missing value is false.
