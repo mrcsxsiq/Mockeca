@@ -32,7 +32,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test the rules
-        run: ruby scripts/pr_rules_test.rb
+        run: |
+          ruby scripts/pr_rules_test.rb
+          ruby scripts/approvals_test.rb
       - name: Install Danger
         run: |
           export GEM_HOME="$RUNNER_TEMP/gems"
