@@ -4,6 +4,7 @@ pub mod android;
 pub mod ca;
 pub mod devices;
 mod dynamic;
+mod encoding;
 mod facts;
 pub mod hosts;
 mod json_text;

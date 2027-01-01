@@ -13,10 +13,11 @@ use std::{
     time::Duration,
 };
 
-use http_body_util::{BodyExt, Full};
+use futures_util::{StreamExt, stream};
+use http_body_util::{BodyExt, Full, StreamBody, combinators::BoxBody};
 use hyper::{
     Request, Response,
-    body::{Bytes, Incoming},
+    body::{Bytes, Frame, Incoming},
     service::service_fn,
 };
 use hyper_util::{
@@ -156,12 +157,21 @@ pub fn authority() -> CertificateAuthority {
 }
 
 /// Answers 201 with the body it received.
-async fn echo(req: Request<Incoming>) -> Result<Response<Full<Bytes>>, Infallible> {
-    let body = req.into_body().collect().await.unwrap().to_bytes();
-    Ok(Response::builder()
-        .status(201)
-        .body(Full::new(body))
-        .unwrap())
+/// Answers with the body it received, and with the encoding that `x-encoding` asks for. At
+/// `/endless`, it sends a first piece and never ends.
+async fn echo(req: Request<Incoming>) -> Result<Response<BoxBody<Bytes, Infallible>>, Infallible> {
+    let mut response = Response::builder().status(201);
+    if let Some(encoding) = req.headers().get("x-encoding") {
+        response = response.header("content-encoding", encoding);
+    }
+    let body = if req.uri().path() == "/endless" {
+        let first = stream::once(async { Ok(Frame::data(Bytes::from("data: 1\n\n"))) });
+        BoxBody::new(StreamBody::new(first.chain(stream::pending())))
+    } else {
+        let received = req.into_body().collect().await.unwrap().to_bytes();
+        BoxBody::new(Full::new(received))
+    };
+    Ok(response.body(body).unwrap())
 }
 
 async fn tls_origin(authority: &CertificateAuthority, calls: Arc<AtomicUsize>) -> SocketAddr {

@@ -15,6 +15,7 @@ use hudsucker::{
 
 use super::{By, Decision, Event, Origin, Shared, Side, Step};
 use crate::{
+    encoding,
     facts::Facts,
     hosts::HostAction,
     matching::Call,
@@ -354,14 +355,17 @@ async fn wait(delay_ms: u64) {
     }
 }
 
-/// Reads the whole body, and gives back the request with the same bytes.
+/// Reads the whole body, and gives back the request with the same bytes and what they say.
 async fn buffered(req: Request<Body>) -> Result<(Request<Body>, String), String> {
     let (parts, body) = req.into_parts();
     let bytes = match body.collect().await {
         Ok(collected) => collected.to_bytes(),
         Err(error) => return Err(with_causes(&error)),
     };
-    let text = String::from_utf8_lossy(&bytes).into_owned();
+    // Decompressed to be read; the bytes that go on are the ones that came.
+    let text = encoding::decoded(&parts.headers, &bytes)
+        .map(|plain| String::from_utf8_lossy(&plain).into_owned())
+        .unwrap_or_default();
     Ok((
         Request::from_parts(parts, Body::from(Full::new(bytes))),
         text,
