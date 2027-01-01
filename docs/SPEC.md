@@ -78,7 +78,7 @@ Lives in the sidebar, always visible: `pass` (default) sends it to the server, `
 - **Sequence**: steps of "this response, N times". At the end: stay on the last step or restart from the first. Keep a "Restart sequence" way back to step 1. **(proposal)**
 - **Random**: a percentage per response. If the sum is under 100, the rest goes to the real server. Over 100 is an error and cannot be saved.
 
-Recordings are not part of the shared project. A recording used by a sequence or a random mode is saved as a masked mock.
+Recordings are not part of the shared project. A recording used as the answer, in a sequence or in a random mode is saved as a masked mock. Only text is recorded, and at most 20 responses for each endpoint: the oldest go. **(proposal for the limit)**
 
 **Mock types:** JSON, file (copied into the project folder, `Content-Type` from the file type), no connection (drop after the delay, no status or body), timeout (hold the connection and never answer).
 

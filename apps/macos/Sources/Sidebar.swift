@@ -30,13 +30,12 @@ struct Sidebar: View {
                 Divider()
                 UnmatchedPicker(capture: capture)
                 Divider()
-                // Comes with the saved endpoints.
-                Toggle(isOn: .constant(false)) {
+                Toggle(isOn: Binding(get: { capture.savesAll }, set: { capture.savesAll = $0 })) {
                     Text("Save everything that passes")
-                    Text("Only what you save")
+                    Text(capture.savesAll ? "Secrets are hidden" : "Only what you save")
                 }
                 .toggleStyle(.checkbox)
-                .disabled(true)
+                .disabled(capture.project == nil)
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 12)

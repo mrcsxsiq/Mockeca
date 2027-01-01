@@ -29,6 +29,8 @@ struct MainView: View {
         .onChange(of: capture.traffic.held.first?.id) { _, id in
             if id != nil {
                 capture.showingProjects = false
+                // What was typed in it stays for when it is opened again.
+                endpoints.form = nil
             }
         }
         .alert("Something went wrong", isPresented: shows(\.problem), presenting: capture.problem) { _ in
@@ -69,6 +71,7 @@ struct MainView: View {
                     setBreakpoint: { capture.setBreakpoint($0, enabled: $1) },
                     repeatRequest: capture.paused || inspected.request == nil
                         ? nil : { capture.repeatRequest(inspected) },
+                    save: inspected.hasServerResponse ? { await capture.save(inspected) != nil } : nil,
                     tab: $view.tab
                 )
                 .inspectorColumnWidth(min: 380, ideal: 460, max: 720)
@@ -83,7 +86,13 @@ struct MainView: View {
             reload: "\(capture.projectFolder?.path ?? "") \(capture.revision)",
             openProjects: { capture.showingProjects = true }
         )
-        .onAppear { endpoints.actions = capture.endpointActions }
+        .onAppear {
+            endpoints.actions = capture.endpointActions
+            if let reveal = capture.reveal {
+                endpoints.reveal = reveal
+                capture.reveal = nil
+            }
+        }
         .navigationTitle("Saved endpoints")
         .navigationSubtitle(subtitleOfProject)
         .toolbar {
@@ -94,6 +103,9 @@ struct MainView: View {
                 ))
                 .toggleStyle(.checkbox)
                 .help("With the mocks off, everything goes to the server")
+                Button("New Endpoint…") { endpoints.open(.endpoint) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(capture.project == nil)
             }
         }
     }

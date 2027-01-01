@@ -15,6 +15,11 @@ final class Capture {
     var page = Page.traffic
     /// Whether the list of projects is on screen.
     var showingProjects = false
+    /// A response to open on the screen of the saved endpoints.
+    var reveal: MockRef?
+    /// "Save everything that passes": every answer of the server is recorded. Off each time the
+    /// app opens.
+    var savesAll = false
     private(set) var listeningPort: UInt16?
     /// Names of the devices connected.
     private(set) var devices: [String] = []
@@ -52,6 +57,9 @@ final class Capture {
         events = Task {
             for await batch in stream {
                 traffic.apply(batch)
+                if savesAll, project != nil {
+                    saveAll(in: batch)
+                }
                 report(projectProblemsIn: batch)
                 if batch.contains(.projectChanged) {
                     refreshSummary()

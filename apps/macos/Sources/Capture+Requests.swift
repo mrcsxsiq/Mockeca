@@ -21,7 +21,9 @@ extension Capture {
         case .repeatRequest: repeatRequest(row)
         case .copyCurl: copyCurl(of: row)
         case .remove: remove(row, view: view)
-        case .save, .saveAndEdit, .createRule: break
+        case .save: Task { _ = await save(row) }
+        case .saveAndEdit: Task { await saveAndEdit(row) }
+        case .createRule: break
         }
     }
 

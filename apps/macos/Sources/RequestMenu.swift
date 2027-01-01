@@ -45,8 +45,10 @@ struct RequestMenu {
     func allows(_ action: RequestAction) -> Bool {
         guard let row else { return false }
         return switch action {
-        // These come with recordings and rules.
-        case .save, .saveAndEdit, .createRule: false
+        // Only what the server sent is recorded.
+        case .save, .saveAndEdit: row.hasServerResponse
+        // This comes with the screen of the rules.
+        case .createRule: false
         case .mock: row.hasResponse
         case .stopAtRequest, .stopAtResponse: row.breakpoint != nil
         // Paused traffic is not seen, and neither would the repeated request be.
@@ -68,6 +70,14 @@ struct RequestMenu {
 }
 
 extension TrafficRow {
+    /// Whether the app has all of an answer that the server sent.
+    var hasServerResponse: Bool {
+        if case .answered = outcome {
+            return request != nil && duration != nil
+        }
+        return false
+    }
+
     /// Whether the app has all of an answer, to make a mock of.
     var hasResponse: Bool {
         guard request != nil, duration != nil else { return false }

@@ -37,8 +37,9 @@ struct RequestMenuTests {
         #expect(allowed(RequestMenu()).isEmpty)
         #expect(allowed(RequestMenu(row: rows[0]))
             == [.stopAtRequest, .stopAtResponse, .repeatRequest, .copyCurl, .remove])
-        #expect(allowed(RequestMenu(row: rows[1]))
-            == [.mock, .stopAtRequest, .stopAtResponse, .repeatRequest, .copyCurl, .remove])
+        #expect(allowed(RequestMenu(row: rows[1])) == [
+            .save, .saveAndEdit, .mock, .stopAtRequest, .stopAtResponse, .repeatRequest, .copyCurl, .remove,
+        ])
         #expect(!RequestMenu(row: rows[1], paused: true).allows(.repeatRequest))
         // A host that is not read has no request.
         #expect(allowed(RequestMenu(row: rows[3])) == [.remove])
@@ -148,7 +149,7 @@ struct RequestMenuTests {
         #expect(items.map(\.title) == RequestAction.allCases.map(\.title))
         #expect(menu.items.count == items.count + 2)
         #expect(items.map(\.keyEquivalent) == ["s", "e", "m", "b", "", "", "r", "", "\u{8}"])
-        #expect(items.map(\.isEnabled) == [false, false, true, true, true, false, true, true, true])
+        #expect(items.map(\.isEnabled) == [true, true, true, true, true, false, true, true, true])
         #expect(items[3].state == .on)
         controller.menuChosen(items[6])
         #expect(chosen == [.repeatRequest])

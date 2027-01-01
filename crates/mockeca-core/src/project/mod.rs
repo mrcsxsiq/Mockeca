@@ -3,6 +3,7 @@
 mod model;
 mod validate;
 
+use crate::recordings;
 use std::{
     collections::BTreeMap,
     fs,
@@ -43,7 +44,7 @@ pub struct ProjectError {
 }
 
 impl ProjectError {
-    fn new(file: impl Into<String>, reason: impl ToString) -> Self {
+    pub(crate) fn new(file: impl Into<String>, reason: impl ToString) -> Self {
         Self {
             file: file.into(),
             reason: reason.to_string(),
@@ -228,8 +229,9 @@ pub fn add_file(folder: &Path, source: &Path) -> Result<String, ProjectError> {
     Ok(format!("{FILES}/{taken}"))
 }
 
-/// Removes the file of an endpoint.
+/// Removes the file of an endpoint, and what was recorded of it.
 pub fn delete_endpoint(folder: &Path, id: &str) -> Result<(), ProjectError> {
+    recordings::remove_all(folder, id)?;
     let file = endpoint_file(id);
     match fs::remove_file(folder.join(&file)) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
@@ -338,7 +340,11 @@ fn read<T: DeserializeOwned>(folder: &Path, file: &str) -> Result<Option<T>, Pro
 }
 
 /// Two spaces of indent and a final newline, so that differences in Git are small.
-fn write<T: Serialize>(folder: &Path, file: &str, value: &T) -> Result<(), ProjectError> {
+pub(crate) fn write<T: Serialize>(
+    folder: &Path,
+    file: &str,
+    value: &T,
+) -> Result<(), ProjectError> {
     let mut bytes =
         serde_json::to_vec_pretty(value).map_err(|error| ProjectError::new(file, error))?;
     bytes.push(b'\n');
@@ -358,7 +364,7 @@ fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::rename(&temporary, path)
 }
 
-fn ignore_local(folder: &Path) -> Result<(), ProjectError> {
+pub(crate) fn ignore_local(folder: &Path) -> Result<(), ProjectError> {
     const FILE: &str = ".gitignore";
     let path = folder.join(FILE);
     let mut text = fs::read_to_string(&path).unwrap_or_default();

@@ -29,6 +29,9 @@ const DEFAULT_NAMES: [&str; 12] = [
     "cartao",
 ];
 
+/// Headers whose value is an address, which may carry secrets in its query.
+const OF_AN_ADDRESS: [&str; 2] = ["location", "referer"];
+
 /// Headers that describe how the body travelled, not what it says.
 const OF_THE_TRANSFER: [&str; 5] = [
     "connection",
@@ -64,10 +67,32 @@ impl Mask {
         headers
             .iter()
             .map(|(name, value)| {
-                let value = if self.hides(name) { HIDDEN } else { value };
-                (name.clone(), value.to_owned())
+                let value = if self.hides(name) {
+                    HIDDEN.to_owned()
+                } else if OF_AN_ADDRESS
+                    .iter()
+                    .any(|address| name.eq_ignore_ascii_case(address))
+                {
+                    self.target(value)
+                } else {
+                    value.clone()
+                };
+                (name.clone(), value)
             })
             .collect()
+    }
+
+    /// The headers to save: masked, and without those of how the body travelled or that
+    /// Mockeca added.
+    pub fn kept_headers(&self, headers: &[(String, String)]) -> Vec<(String, String)> {
+        let mut headers = self.headers(headers);
+        headers.retain(|(name, _)| {
+            !OF_THE_TRANSFER
+                .iter()
+                .chain(&["x-mockeca"])
+                .any(|dropped| name.eq_ignore_ascii_case(dropped))
+        });
+        headers
     }
 
     /// A path and query, or a whole address.
@@ -108,12 +133,7 @@ impl Mask {
         headers: &[(String, String)],
         body: &str,
     ) -> Mock {
-        let mut headers = self.headers(headers);
-        headers.retain(|(name, _)| {
-            !OF_THE_TRANSFER
-                .iter()
-                .any(|transfer| name.eq_ignore_ascii_case(transfer))
-        });
+        let headers = self.kept_headers(headers);
         Mock {
             id: id.to_owned(),
             name: name.to_owned(),

@@ -91,13 +91,18 @@ struct EndpointSettings: View {
             case .fixed:
                 EmptyView()
             case let .sequence(steps, restarts):
-                SequenceEditor(mocks: endpoint.mocks, steps: steps, restarts: restarts) { steps, restarts in
+                SequenceEditor(
+                    mocks: endpoint.mocks,
+                    recorded: model.recordingChoices,
+                    steps: steps,
+                    restarts: restarts
+                ) { steps, restarts in
                     Task { await model.set(steps: steps, restarts: restarts) }
                 } restart: {
                     Task { await model.restartSequence() }
                 }
             case let .random(shares):
-                RandomEditor(mocks: endpoint.mocks, shares: shares) { shares in
+                RandomEditor(mocks: model.recordingChoices + endpoint.mocks, shares: shares) { shares in
                     Task { await model.set(shares: shares) }
                 }
                 .id(endpoint.id)
@@ -240,17 +245,30 @@ private struct ResponseList: View {
     let endpoint: EndpointInfo
 
     @State private var removing: MockChoice?
+    @State private var forgetting: RecordingInfo?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
+            Text("Recorded from the server")
+                .font(.headline)
+                .padding(.bottom, 4)
+            ForEach(model.recordings, id: \.id) { recording in
+                row(recording)
+            }
+            if model.recordings.isEmpty {
+                Text("None yet.")
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+            }
             Text("Mocks")
                 .font(.headline)
+                .padding(.top, 10)
                 .padding(.bottom, 4)
             ForEach(endpoint.mocks, id: \.id) { mock in
                 row(mock)
             }
-            Button("New response", systemImage: "plus") {
-                Task { await model.addMock(named: String(localized: "New response")) }
+            Button("New response…", systemImage: "plus") {
+                model.open(.response)
             }
             .buttonStyle(.borderless)
             .padding(.top, 4)
@@ -264,21 +282,57 @@ private struct ResponseList: View {
         } message: { mock in
             Text("\(mock.name) is removed from the project.")
         }
+        .confirmationDialog(
+            "Delete this recording?",
+            isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
+            presenting: forgetting
+        ) { recording in
+            Button("Delete", role: .destructive) { Task { await model.remove(recording: recording.id) } }
+        } message: { _ in
+            Text("It is kept only on this computer, and cannot be brought back.")
+        }
+    }
+
+    private func row(_ recording: RecordingInfo) -> some View {
+        line(
+            status: recording.status,
+            name: EndpointsModel.when(recording.recordedAtMs),
+            tag: nil,
+            chosen: model.recording == recording.id
+        ) {
+            Task { await model.show(recording: recording.id) }
+        }
+        .contextMenu {
+            Button("Delete Recording…", role: .destructive) { forgetting = recording }
+        }
     }
 
     private func row(_ mock: MockChoice) -> some View {
-        Button {
+        line(status: mock.status, name: mock.name, tag: model.tag(of: mock.id), chosen: model.shown == mock.id) {
             Task { await model.show(mock: mock.id) }
-        } label: {
+        }
+        .contextMenu {
+            Button("Delete Response…", role: .destructive) { removing = mock }
+        }
+    }
+
+    private func line(
+        status: UInt16?,
+        name: String,
+        tag: String?,
+        chosen: Bool,
+        show: @escaping () -> Void
+    ) -> some View {
+        Button(action: show) {
             HStack(spacing: 8) {
-                Text(verbatim: mock.status.map { String($0) } ?? "—")
+                Text(verbatim: status.map { String($0) } ?? "—")
                     .fontWeight(.semibold)
                     .monospacedDigit()
-                    .foregroundStyle((mock.status ?? 500) >= 400 ? Color.red : Color.primary)
+                    .foregroundStyle((status ?? 500) >= 400 ? Color.red : Color.primary)
                     .frame(width: 30, alignment: .leading)
-                Text(verbatim: mock.name).lineLimit(1)
+                Text(verbatim: name).lineLimit(1)
                 Spacer(minLength: 0)
-                if let tag = model.tag(of: mock.id) {
+                if let tag {
                     Text(verbatim: tag)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.orange)
@@ -290,12 +344,9 @@ private struct ResponseList: View {
         }
         .buttonStyle(.plain)
         .background(
-            model.shown == mock.id ? Color.accentColor.opacity(0.15) : .clear,
+            chosen ? Color.accentColor.opacity(0.15) : .clear,
             in: RoundedRectangle(cornerRadius: 6)
         )
-        .accessibilityAddTraits(model.shown == mock.id ? .isSelected : [])
-        .contextMenu {
-            Button("Delete Response…", role: .destructive) { removing = mock }
-        }
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }

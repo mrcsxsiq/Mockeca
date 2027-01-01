@@ -4,7 +4,11 @@ use std::path::Path;
 
 use mockeca_core::{
     edit::Content,
-    project::{Chance, Endpoint, Failure, Match, Respond, SequenceEnd, Step, Stops},
+    matching::PathPattern,
+    next::Answer,
+    project::{
+        Chance, Endpoint, Failure, Match, Mock, MockBody, Respond, SequenceEnd, Step, Stops,
+    },
 };
 
 use crate::{Engine, EngineError, MockChoice, MockRef, NameValue, NextAnswer, failed, lock};
@@ -75,6 +79,55 @@ impl From<&Respond> for RespondMode {
             Respond::None { .. } | Respond::Real { .. } | Respond::Fixed { .. } => Self::Fixed,
         }
     }
+}
+
+/// A response written on the screen, to be added.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct NewResponse {
+    pub name: String,
+    /// Not used when `content` is a failure.
+    pub status: u16,
+    pub delay_ms: u64,
+    pub headers: Vec<NameValue>,
+    /// Used when `content` is JSON.
+    pub body: String,
+    pub content: NewContent,
+}
+
+impl NewResponse {
+    /// The response before it is told what it is made of.
+    fn mock(&self) -> Mock {
+        Mock {
+            id: String::new(),
+            name: self.name.clone(),
+            status: Some(self.status),
+            delay_ms: self.delay_ms,
+            headers: self
+                .headers
+                .iter()
+                .filter(|header| !header.name.trim().is_empty())
+                .map(|header| (header.name.clone(), header.value.clone()))
+                .collect(),
+            body: Some(MockBody::Text {
+                text: self.body.clone(),
+            }),
+            failure: None,
+        }
+    }
+}
+
+/// What `path` gives to each `:name` of `pattern`, or nothing when it does not match. The query
+/// is not part of the pattern.
+#[uniffi::export]
+pub fn path_match(pattern: &str, path: &str) -> Option<Vec<NameValue>> {
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    let found = PathPattern::new(pattern).matches(path)?;
+    Some(
+        found
+            .into_iter()
+            .map(|(name, value)| NameValue { name, value })
+            .collect(),
+    )
 }
 
 /// What a request must have, besides the method and the path.
@@ -176,6 +229,30 @@ impl EndpointInfo {
     }
 }
 
+impl Engine {
+    /// What a response is to be made of, with its file already in the project.
+    fn content(&self, content: NewContent) -> Result<Content, EngineError> {
+        Ok(match content {
+            NewContent::Json => Content::Json,
+            NewContent::NoConnection => Content::Failure(Failure::NoConnection),
+            NewContent::Timeout => Content::Failure(Failure::Timeout),
+            NewContent::File {
+                source,
+                content_type,
+            } => {
+                let proxy = lock(&self.proxy);
+                let proxy = proxy
+                    .as_ref()
+                    .ok_or_else(|| failed("the proxy is not running"))?;
+                Content::File {
+                    file: proxy.add_file(Path::new(&source)).map_err(failed)?,
+                    content_type,
+                }
+            }
+        })
+    }
+}
+
 #[uniffi::export]
 impl Engine {
     /// The endpoints of the open project, in its order.
@@ -254,39 +331,50 @@ impl Engine {
 
     /// Changes what a response is made of.
     pub fn set_content(&self, mock: MockRef, content: NewContent) -> Result<(), EngineError> {
-        let content = match content {
-            NewContent::Json => Content::Json,
-            NewContent::NoConnection => Content::Failure(Failure::NoConnection),
-            NewContent::Timeout => Content::Failure(Failure::Timeout),
-            NewContent::File {
-                source,
-                content_type,
-            } => {
-                let proxy = lock(&self.proxy);
-                let proxy = proxy
-                    .as_ref()
-                    .ok_or_else(|| failed("the proxy is not running"))?;
-                Content::File {
-                    file: proxy.add_file(Path::new(&source)).map_err(failed)?,
-                    content_type,
-                }
-            }
-        };
+        let content = self.content(content)?;
         self.edit(|project| project.set_content(&mock.endpoint, &mock.mock, content))
+    }
+
+    /// Adds an endpoint that the server may not have, which `response` answers from now on.
+    pub fn create_endpoint(
+        &self,
+        method: &str,
+        path: &str,
+        response: NewResponse,
+    ) -> Result<MockRef, EngineError> {
+        let mock = response.mock();
+        let content = self.content(response.content)?;
+        self.edit(|project| {
+            let (endpoint, mock) = project.new_endpoint(method, path, mock)?;
+            project.set_content(&endpoint, &mock, content)?;
+            Ok(MockRef { endpoint, mock })
+        })
+    }
+
+    /// Adds a response to an endpoint. `answers` makes it the answer of the next calls.
+    pub fn create_response(
+        &self,
+        endpoint: &str,
+        response: NewResponse,
+        answers: bool,
+    ) -> Result<MockRef, EngineError> {
+        let mock = response.mock();
+        let content = self.content(response.content)?;
+        self.edit(|project| {
+            let mock = project.add_response(endpoint, mock)?;
+            project.set_content(endpoint, &mock, content)?;
+            if answers {
+                project.set_answer(endpoint, &Answer::Mock(mock.clone()))?;
+            }
+            Ok(MockRef {
+                endpoint: endpoint.to_owned(),
+                mock,
+            })
+        })
     }
 
     pub fn remove_endpoint(&self, id: &str) -> Result<(), EngineError> {
         self.edit(|project| project.remove_endpoint(id))
-    }
-
-    /// Adds an empty response to an endpoint. What answers stays.
-    pub fn new_mock(&self, endpoint: &str, name: &str) -> Result<MockRef, EngineError> {
-        self.edit(|project| {
-            Ok(MockRef {
-                mock: project.new_mock(endpoint, name)?,
-                endpoint: endpoint.to_owned(),
-            })
-        })
     }
 
     pub fn remove_mock(&self, mock: MockRef) -> Result<(), EngineError> {

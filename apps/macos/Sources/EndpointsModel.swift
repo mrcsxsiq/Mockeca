@@ -20,6 +20,18 @@ final class EndpointsModel {
     /// The response shown in the editor, which need not be the one in use.
     private(set) var shown: String?
     var draft: MockDraft?
+    /// What was saved from the server of the chosen endpoint, the newest first.
+    private(set) var recordings: [RecordingInfo] = []
+    /// The shown recording, when what is shown is not a response of the project.
+    private(set) var recording: String?
+    private(set) var recorded: RecordingDetails?
+    /// The sheet that is open, and what is typed in each.
+    var form: FormKind?
+    var formProblem: String?
+    var newEndpoint = ResponseForm()
+    var newResponse = ResponseForm()
+    /// A response to open at the next reading.
+    var reveal: MockRef?
     /// What the project has of it.
     private var saved: MockDetails?
     /// The endpoint the draft is of.
@@ -60,13 +72,45 @@ final class EndpointsModel {
     /// elsewhere.
     func load() async {
         endpoints = await actions.list()
+        if let reveal {
+            selected = reveal.endpoint
+            shown = reveal.mock
+            hideRecording()
+            self.reveal = nil
+        }
         if endpoint == nil {
             selected = groups.first?.endpoints.first?.id
         }
-        if !(endpoint?.mocks.contains { $0.id == shown } ?? false) {
-            shown = inUse ?? endpoint?.mocks.first?.id
+        recordings = if let selected {
+            await actions.recordings(selected)
+        } else {
+            []
+        }
+        if !recordings.contains(where: { $0.id == recording }) {
+            hideRecording()
+        }
+        if recording == nil {
+            if !(endpoint?.mocks.contains { $0.id == shown } ?? false) {
+                shown = inUse ?? endpoint?.mocks.first?.id
+            }
+            // With no response of the project, what was recorded is shown.
+            if shown == nil, let newest = recordings.first {
+                await read(recording: newest.id)
+            }
         }
         await readShown()
+    }
+
+    private func hideRecording() {
+        recording = nil
+        recorded = nil
+    }
+
+    private func read(recording id: String) async {
+        guard let selected else { return }
+        recorded = await actions.recording(RecordingRef(endpoint: selected, recording: id))
+        recording = recorded == nil ? nil : id
+        shown = recorded == nil ? shown : nil
     }
 
     private func readShown() async {
@@ -96,13 +140,22 @@ final class EndpointsModel {
         await save()
         selected = id
         shown = nil
+        hideRecording()
         await load()
+    }
+
+    func show(recording id: String) async {
+        guard id != recording else { return }
+        await save()
+        await read(recording: id)
+        await readShown()
     }
 
     func show(mock id: String) async {
         guard id != shown else { return }
         await save()
         shown = id
+        hideRecording()
         await readShown()
     }
 
@@ -118,87 +171,6 @@ final class EndpointsModel {
         guard let selected, let shown else { return }
         await save()
         await actions.answer(selected, inUse == shown ? .real : .mock(id: shown))
-        await load()
-    }
-
-    /// What a response is tagged with in the list, as the mode has it.
-    func tag(of mock: String) -> String? {
-        switch endpoint?.mode {
-        case .fixed:
-            inUse == mock ? String(localized: "In use") : nil
-        case let .sequence(steps, _):
-            steps.firstIndex { $0.answer == mock }.map { String(localized: "Step \($0 + 1)") }
-        case let .random(shares):
-            shares.first { $0.answer == mock }.map { "\($0.percent)%" }
-        case nil:
-            nil
-        }
-    }
-
-    /// Changes how the endpoint picks its answer, starting from the shown response.
-    func set(mode: ModeKind) async {
-        guard let endpoint, ModeKind(endpoint.mode) != mode, let first = shown ?? endpoint.mocks.first?.id else {
-            return
-        }
-        await save()
-        switch mode {
-        case .fixed:
-            await actions.answer(endpoint.id, .mock(id: first))
-        case .sequence:
-            await actions.sequence(endpoint.id, [SequenceStep(answer: first, times: 1)], false)
-        case .random:
-            await actions.random(endpoint.id, [Share(answer: first, percent: 100)])
-        }
-        await load()
-    }
-
-    func set(steps: [SequenceStep], restarts: Bool) async {
-        guard let selected else { return }
-        await save()
-        await actions.sequence(selected, steps, restarts)
-        await load()
-    }
-
-    func set(shares: [Share]) async {
-        guard let selected else { return }
-        await save()
-        await actions.random(selected, shares)
-        await load()
-    }
-
-    func restartSequence() async {
-        guard let selected else { return }
-        await actions.restart(selected)
-    }
-
-    /// What is said of the file the response sends: its size and its type.
-    func about(file: String) -> String {
-        let size = actions.fileSize(file).map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
-        let type = draft?.headers.first { $0.name.caseInsensitiveCompare("content-type") == .orderedSame }?.value
-        return [size, type].compactMap(\.self).joined(separator: ", ")
-    }
-
-    /// Changes what the shown response is made of. A file is asked for.
-    func set(content: ContentKind) async {
-        guard let selected, let shown else { return }
-        let new: NewContent? = switch content {
-        case .json: .json
-        case .file: actions.chooseFile()
-        case .noConnection: .noConnection
-        case .timeout: .timeout
-        }
-        guard let new else { return }
-        await save()
-        await actions.content(MockRef(endpoint: selected, mock: shown), new)
-        await load()
-    }
-
-    func addMock(named name: String) async {
-        guard let selected else { return }
-        await save()
-        if let made = await actions.newMock(selected, name) {
-            shown = made.mock
-        }
         await load()
     }
 

@@ -4,8 +4,9 @@ use crate::{
     next::{Answer, Unusable, free_id},
     project::{
         Chance, Choice, Endpoint, Failure, Match, Mock, MockBody, Project, Respond, SequenceEnd,
-        Step, Stops,
+        Step, Stops, VERSION,
     },
+    recordings::Recording,
 };
 
 /// What a response is made of.
@@ -37,6 +38,75 @@ impl Project {
         Ok(())
     }
 
+    /// Adds an endpoint that the server may not have, which `response` answers. Returns the
+    /// ids of both.
+    pub fn new_endpoint(
+        &mut self,
+        method: &str,
+        path: &str,
+        response: Mock,
+    ) -> Result<(String, String), Unusable> {
+        let path = path.split(['?', '#']).next().unwrap_or_default().trim();
+        if !path.starts_with('/') {
+            return Err(Unusable::Address);
+        }
+        let taken = self.endpoints.values().any(|endpoint| {
+            endpoint.method.eq_ignore_ascii_case(method)
+                && endpoint.path == path
+                && endpoint.matching == Match::Path
+        });
+        if taken {
+            return Err(Unusable::Exists);
+        }
+        let id = self.new_endpoint_id(method, path);
+        let endpoint = Endpoint {
+            version: VERSION,
+            method: method.to_owned(),
+            host: None,
+            path: path.to_owned(),
+            matching: Match::Path,
+            respond: Respond::default(),
+            breakpoint: Stops::default(),
+            mocks: Vec::new(),
+        };
+        self.endpoints.insert(id.clone(), endpoint);
+        let mock = self.add_response(&id, response)?;
+        self.set_answer(&id, &Answer::Mock(mock.clone()))?;
+        Ok((id, mock))
+    }
+
+    /// Adds a response to an endpoint, under an id made of its name. What answers stays.
+    pub fn add_response(&mut self, endpoint: &str, response: Mock) -> Result<String, Unusable> {
+        let endpoint = self.endpoint_mut(endpoint)?;
+        let id = free_id(endpoint, &response.name);
+        endpoint.mocks.push(Mock {
+            id: id.clone(),
+            ..response
+        });
+        Ok(id)
+    }
+
+    /// Makes a response to edit out of a recording, whose secrets are already hidden.
+    pub fn mock_from(
+        &mut self,
+        endpoint: &str,
+        recording: &Recording,
+        name: &str,
+    ) -> Result<String, Unusable> {
+        self.add_response(
+            endpoint,
+            Mock {
+                id: String::new(),
+                name: name.to_owned(),
+                status: Some(recording.status),
+                delay_ms: 0,
+                headers: recording.headers.clone(),
+                body: recording.body.clone().map(|text| MockBody::Text { text }),
+                failure: None,
+            },
+        )
+    }
+
     /// Removes an endpoint, and what the scenarios say of it.
     pub fn remove_endpoint(&mut self, endpoint: &str) -> Result<(), Unusable> {
         self.endpoints.remove(endpoint).ok_or(Unusable::Gone)?;
@@ -44,24 +114,6 @@ impl Project {
             scenario.choices.remove(endpoint);
         }
         Ok(())
-    }
-
-    /// Adds an empty JSON response to an endpoint, and returns its id. What answers stays.
-    pub fn new_mock(&mut self, endpoint: &str, name: &str) -> Result<String, Unusable> {
-        let endpoint = self.endpoint_mut(endpoint)?;
-        let id = free_id(endpoint, name);
-        endpoint.mocks.push(Mock {
-            id: id.clone(),
-            name: name.to_owned(),
-            status: Some(200),
-            delay_ms: 0,
-            headers: vec![("content-type".to_owned(), "application/json".to_owned())],
-            body: Some(MockBody::Text {
-                text: "{}".to_owned(),
-            }),
-            failure: None,
-        });
-        Ok(id)
     }
 
     /// Removes a response. What answered with it alone has no mock any more, and a scenario
