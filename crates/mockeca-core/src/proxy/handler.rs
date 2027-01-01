@@ -871,7 +871,8 @@ impl HttpHandler for Handler {
         if req.method() != Method::CONNECT {
             refusals::settled(ctx.client_addr);
             if req.uri().scheme_str() == Some("https") {
-                self.shared.trusts(ctx.client_addr.ip(), self.via);
+                self.shared
+                    .came_through(ctx.client_addr.ip(), self.via, &host);
             }
         }
 

@@ -2,7 +2,8 @@
 //! certificate of its server does, and one on a device that does not trust ours.
 //!
 //! `hudsucker` only logs the handshake that failed, inside spans that say which client asked
-//! for which host. This reads those, which a test keeps true.
+//! for which host, and says nothing of a client that completes it and leaves with no request,
+//! as some that pin do. This reads the logs and the spans, which tests keep true.
 
 use std::{
     collections::HashMap,
@@ -10,6 +11,7 @@ use std::{
     fmt,
     net::SocketAddr,
     sync::{Arc, LazyLock, Mutex, MutexGuard, Once, PoisonError, Weak},
+    time::{Duration, Instant},
 };
 
 use tracing::{
@@ -21,7 +23,7 @@ use tracing::{
 use tracing_subscriber::{
     Layer, Registry,
     layer::{Context, SubscriberExt},
-    registry::LookupSpan,
+    registry::{LookupSpan, SpanRef},
 };
 
 use super::Shared;
@@ -30,8 +32,18 @@ use super::Shared;
 /// The log does not say which proxy it is about, and the address of a client does.
 static WATCHED: LazyLock<Mutex<Watched>> = LazyLock::new(Mutex::default);
 
-/// By the address of the client: the proxy it asked, and the port it asked it at.
-type Watched = HashMap<SocketAddr, (Weak<Shared>, u16)>;
+type Watched = HashMap<SocketAddr, Tunnel>;
+
+struct Tunnel {
+    shared: Weak<Shared>,
+    /// The port the proxy was asked at.
+    via: u16,
+    /// When the client was shown the certificate.
+    shown: Option<Instant>,
+}
+
+/// A client that pins leaves at once. Connections opened ahead of time are kept far longer.
+const AT_ONCE: Duration = Duration::from_secs(3);
 
 /// Far more than are ever open at once: past it, what was kept is dropped.
 const MOST: usize = 4096;
@@ -46,7 +58,13 @@ pub(super) fn watch(client: SocketAddr, shared: &Arc<Shared>, via: u16) {
     if watched.len() >= MOST {
         watched.clear();
     }
-    watched.insert(client, (Arc::downgrade(shared), via));
+    let shared = Arc::downgrade(shared);
+    let tunnel = Tunnel {
+        shared,
+        via,
+        shown: None,
+    };
+    watched.insert(client, tunnel);
 }
 
 /// The client said something inside the tunnel, or opened none: nothing is left to hear.
@@ -69,8 +87,10 @@ pub(super) fn listen() {
 pub(super) enum Ending {
     /// The client said it does not accept the certificate.
     Refused,
-    /// The client left. Some refuse so; one that only gave up does too.
+    /// The client left during the handshake. Some refuse so; one that only gave up does too.
     Left,
+    /// The client completed the handshake and left at once with no request.
+    Silent,
 }
 
 fn ending(reason: &str) -> Option<Ending> {
@@ -152,6 +172,30 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Refusals {
         if let (Some(client), Some(uri), Some(span)) = (client, fields.uri, context.span(id)) {
             span.extensions_mut().insert(Asked { client, uri });
         }
+        // The certificate is made ready for the handshake that comes next.
+        if attributes.metadata().name() == "gen_server_config"
+            && let Some((client, _)) = context.span(id).and_then(|span| asked(span.scope()))
+            && let Some(tunnel) = watched().get_mut(&client)
+        {
+            tunnel.shown = Some(Instant::now());
+        }
+    }
+
+    fn on_close(&self, id: Id, context: Context<'_, S>) {
+        let Some(span) = context.span(&id) else {
+            return;
+        };
+        if span.name() != "process_connect" {
+            return;
+        }
+        if let Some((client, uri)) = asked(span.scope()) {
+            let tunnel = watched().remove(&client);
+            if let Some(tunnel) = tunnel
+                && tunnel.shown.is_some_and(|shown| shown.elapsed() < AT_ONCE)
+            {
+                report(&tunnel, client, &uri, Ending::Silent);
+            }
+        }
     }
 
     fn on_event(&self, event: &Event<'_>, context: Context<'_, S>) {
@@ -163,24 +207,32 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Refusals {
         let Some(ending) = ending(&fields.error) else {
             return;
         };
-        let asked = context.event_scope(event).and_then(|mut scope| {
-            scope.find_map(|span| {
-                let extensions = span.extensions();
-                let asked = extensions.get::<Asked>()?;
-                Some((asked.client, asked.uri.clone()))
-            })
-        });
-        let Some((client, uri)) = asked else {
-            return;
-        };
-        // "api.example.com:443"
-        let host = uri.rsplit_once(':').map_or(uri.as_str(), |(host, _)| host);
-        let found = watched().remove(&client);
-        if let Some((shared, via)) = found
-            && let Some(shared) = shared.upgrade()
-        {
-            shared.refused(client, host.trim_matches(['[', ']']), ending, via);
+        let found = context.event_scope(event).and_then(asked);
+        if let Some((client, uri)) = found {
+            let tunnel = watched().remove(&client);
+            if let Some(tunnel) = tunnel {
+                report(&tunnel, client, &uri, ending);
+            }
         }
+    }
+}
+
+/// The client and the host of the tunnel that these spans are inside.
+fn asked<'a, S: LookupSpan<'a> + 'a>(
+    spans: impl IntoIterator<Item = SpanRef<'a, S>>,
+) -> Option<(SocketAddr, String)> {
+    spans.into_iter().find_map(|span| {
+        let extensions = span.extensions();
+        let asked = extensions.get::<Asked>()?;
+        Some((asked.client, asked.uri.clone()))
+    })
+}
+
+/// Tells the proxy that was asked for the tunnel to `uri`, such as "api.example.com:443".
+fn report(tunnel: &Tunnel, client: SocketAddr, uri: &str, ending: Ending) {
+    let host = uri.rsplit_once(':').map_or(uri, |(host, _)| host);
+    if let Some(shared) = tunnel.shared.upgrade() {
+        shared.refused(client, host.trim_matches(['[', ']']), ending, tunnel.via);
     }
 }
 

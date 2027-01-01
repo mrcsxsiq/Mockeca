@@ -747,7 +747,7 @@ pub async fn start(
         approvals: Mutex::default(),
         network: Mutex::default(),
         ports: Mutex::default(),
-        trusting: Mutex::default(),
+        came_through: Mutex::default(),
         left: Mutex::default(),
         hosts: Mutex::new(Hosts::new(config.hosts)),
         session: Mutex::default(),
@@ -805,6 +805,13 @@ fn serve(
     })
 }
 
+/// A device, by its address and the port of this Mac it arrived at, and a host.
+type Visit = (IpAddr, u16, String);
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The listed hosts: those the proxy started with, then those of the project, then those
 /// chosen while it runs, each level over the one before.
 struct Hosts {
@@ -842,10 +849,10 @@ struct Shared {
     network: Mutex<Option<IpAddr>>,
     /// The ports the proxy listens on.
     ports: Mutex<HashSet<u16>>,
-    /// The devices that accepted the certificate, by address and port of arrival.
-    trusting: Mutex<HashSet<(IpAddr, u16)>>,
-    /// The hosts a device left a handshake of, once.
-    left: Mutex<HashSet<(IpAddr, String)>>,
+    /// The hosts each device, by address and port of arrival, sent a request to through TLS.
+    came_through: Mutex<HashSet<Visit>>,
+    /// The hosts a device left with no request, once.
+    left: Mutex<HashSet<Visit>>,
     /// The user can change it while the proxy runs, as well as what follows.
     hosts: Mutex<Hosts>,
     session: Mutex<Session>,
@@ -892,27 +899,32 @@ impl Shared {
         })
     }
 
-    /// A device accepted the certificate: a request of its came through it.
-    fn trusts(&self, device: IpAddr, via: u16) {
-        self.trusting
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert((device.to_canonical(), via));
+    /// A request of a device came through TLS: it accepted the certificate.
+    fn came_through(&self, device: IpAddr, via: u16, host: &str) {
+        let visit = (device.to_canonical(), via, host.to_owned());
+        lock(&self.came_through).insert(visit);
     }
 
-    /// A handshake for `host` failed. The port it arrived at is the one it asked.
+    /// A tunnel to `host` ended with no request, in a way that may say the certificate was
+    /// not accepted.
     fn refused(&self, client: SocketAddr, host: &str, ending: Ending, via: u16) {
         let device = client.ip().to_canonical();
-        if ending == Ending::Left {
-            // Once may be a client that gave up; the second time it is the certificate.
-            let mut left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
-            if left.insert((device, host.to_owned())) {
-                return;
-            }
+        let visit = (device, via, host.to_owned());
+        let came_through = lock(&self.came_through);
+        let trusted = came_through
+            .iter()
+            .any(|(of, at, _)| *of == device && *at == via);
+        let read_before = came_through.contains(&visit);
+        drop(came_through);
+        // Clients open connections they end up not using: to a host they get through to,
+        // leaving in silence says nothing.
+        if ending == Ending::Silent && read_before {
+            return;
         }
-        let trusting = self.trusting.lock().unwrap_or_else(PoisonError::into_inner);
-        let trusted = trusting.contains(&(device, via));
-        drop(trusting);
+        // Once may be a client that gave up; the second time it is the certificate.
+        if ending != Ending::Refused && lock(&self.left).insert(visit) {
+            return;
+        }
         self.send(Event::Refused {
             host: host.to_owned(),
             from: self.is_device(device).then_some(device),

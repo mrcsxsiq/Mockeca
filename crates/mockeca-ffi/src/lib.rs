@@ -160,6 +160,16 @@ pub enum TrafficEvent {
         address: String,
         name: String,
     },
+    /// An app did not accept the certificate it was shown for a host.
+    Refused {
+        host: String,
+        /// The address of the device, when it is not this Mac.
+        from: Option<String>,
+        /// The port of this Mac it arrived at.
+        via: u16,
+        /// Whether the device accepted the certificate for other requests, so the app pins.
+        trusted: bool,
+    },
 }
 
 /// [`mockeca_core::project::Unmatched`] as the app sees it.
@@ -329,6 +339,17 @@ impl TrafficEvent {
             Event::DeviceAsks { address, name } => Self::DeviceAsks {
                 address: address.to_string(),
                 name,
+            },
+            Event::Refused {
+                host,
+                from,
+                via,
+                trusted,
+            } => Self::Refused {
+                host,
+                from: from.map(|address| address.to_string()),
+                via,
+                trusted,
             },
         })
     }
@@ -525,6 +546,14 @@ impl Engine {
     pub fn read_host(&self, host: String) {
         if let Some(proxy) = lock(&self.proxy).as_ref() {
             proxy.set_host(&host, HostAction::Read);
+        }
+    }
+
+    /// Leaves `host` alone, not decrypted, on the connections made from now on: what is left to
+    /// do for an app that accepts only the server's own certificate.
+    pub fn pass_through_host(&self, host: String) {
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.set_host(&host, HostAction::PassThrough);
         }
     }
 
