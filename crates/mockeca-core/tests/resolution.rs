@@ -328,3 +328,88 @@ async fn the_hosts_of_a_project_are_read_while_it_is_open() {
         .unwrap();
     assert_eq!(response.status(), 201);
 }
+
+/// A bench with one endpoint without a mock, and this unmatched policy.
+async fn unmatched(policy: Unmatched) -> Bench {
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    let project = Project {
+        settings: Settings {
+            unmatched: policy,
+            ..Settings::default()
+        },
+        ..Project::default()
+    };
+    bench.running.set_project(project, PathBuf::new());
+    bench
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dropped_connection_is_a_network_error_and_not_an_answer() {
+    let mut bench = unmatched(Unmatched::Drop).await;
+
+    // Over HTTP/2, in a tunnel, and over HTTP/1.1.
+    let secure = bench.send("GET", "/drop", "").await.unwrap();
+    let plain = bench
+        .client(bench.origin_ca.clone())
+        .get("http://localhost:1/drop")
+        .send()
+        .await;
+
+    assert!(secure.is_err(), "{secure:?}");
+    assert!(plain.is_err(), "{plain:?}");
+    assert_eq!(bench.calls(), 0);
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Dropped {
+            id: 1,
+            by: By::NoMock
+        }
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_unmatched_policy_can_stop_and_ask() {
+    let mut bench = unmatched(Unmatched::Breakpoint).await;
+
+    let request = bench.send("GET", "/ask", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert_eq!(
+        bench.next().await,
+        Event::Held {
+            id: 1,
+            side: Side::Request,
+            origin: Origin::Unmatched
+        }
+    );
+    assert!(bench.running.decide(1, Decision::Continue));
+    assert_eq!(request.await.unwrap().unwrap().status(), 201);
+
+    // With the breakpoints off, it goes on.
+    bench.running.set_breakpoints_active(false);
+    assert_eq!(get(&bench, "/ask").await.status(), 201);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_the_mocks_off_the_server_answers_and_breakpoints_still_stop() {
+    let mut mocked = endpoint("/mocked", fixed(false));
+    mocked.breakpoint.request = true;
+    let mut bench = bench(vec![("mocked", mocked)]).await;
+    bench.running.set_mocks_active(false);
+
+    // The policy would return an error: it is skipped.
+    assert_eq!(get(&bench, "/nowhere").await.status(), 201);
+    let request = bench.send("GET", "/mocked", "");
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert!(matches!(bench.next().await, Event::Response { .. }));
+    assert!(matches!(bench.next().await, Event::Request { .. }));
+    assert!(matches!(bench.next().await, Event::Held { .. }));
+    assert!(bench.running.decide(2, Decision::Continue));
+
+    assert_eq!(request.await.unwrap().unwrap().status(), 201);
+    assert_eq!(bench.calls(), 2);
+
+    bench.running.set_mocks_active(true);
+    bench.running.set_breakpoints_active(false);
+    assert_eq!(get(&bench, "/mocked").await.status(), 203);
+}

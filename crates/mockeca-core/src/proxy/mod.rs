@@ -75,6 +75,8 @@ pub enum Origin {
     App,
     /// The endpoint, in the project.
     Project,
+    /// The unmatched policy.
+    Unmatched,
 }
 
 /// Who answered, when it was not the server.
@@ -149,6 +151,11 @@ pub enum Event {
         status: u16,
         by: By,
     },
+    /// The connection was closed with no answer, on purpose.
+    Dropped {
+        id: u64,
+        by: By,
+    },
     Log {
         id: u64,
         step: Step,
@@ -215,6 +222,17 @@ impl RunningProxy {
         self.shared.hosts().change(|hosts| hosts.of_project.clear());
         *self.shared.folder() = None;
         *self.shared.session() = Session::default();
+    }
+
+    /// With the mocks off, mocks, scenarios, rules and the unmatched policy are skipped and
+    /// everything goes to the server. Breakpoints still work.
+    pub fn set_mocks_active(&self, active: bool) {
+        self.shared.mocks.store(active, Ordering::Relaxed);
+    }
+
+    /// With the breakpoints off, nothing stops.
+    pub fn set_breakpoints_active(&self, active: bool) {
+        self.shared.stopping.store(active, Ordering::Relaxed);
     }
 
     /// While paused, traffic goes straight to the server: it is not read, reported, mocked or
@@ -287,6 +305,8 @@ pub async fn start(
         session: Mutex::default(),
         folder: Mutex::default(),
         paused: AtomicBool::new(false),
+        mocks: AtomicBool::new(true),
+        stopping: AtomicBool::new(true),
         breakpoints: RwLock::default(),
         held: Mutex::default(),
         events,
@@ -349,6 +369,10 @@ struct Shared {
     /// The folder of the project in use.
     folder: Mutex<Option<PathBuf>>,
     paused: AtomicBool,
+    /// Whether the mocks are active.
+    mocks: AtomicBool,
+    /// Whether the breakpoints are active.
+    stopping: AtomicBool,
     breakpoints: RwLock<HashSet<Breakpoint>>,
     /// One channel for each request held, so that none waits for another.
     held: Mutex<HashMap<u64, oneshot::Sender<Decision>>>,
@@ -371,6 +395,14 @@ impl Shared {
 
     fn paused(&self) -> bool {
         self.paused.load(Ordering::Relaxed)
+    }
+
+    fn mocks_active(&self) -> bool {
+        self.mocks.load(Ordering::Relaxed)
+    }
+
+    fn breakpoints_active(&self) -> bool {
+        self.stopping.load(Ordering::Relaxed)
     }
 
     fn action(&self, host: &str) -> HostAction {

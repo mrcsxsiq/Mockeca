@@ -43,6 +43,10 @@ impl Lines {
                 .0
                 .remove(&id)
                 .map(|request| format!("{request} {status} mocked")),
+            Event::Dropped { id, .. } => self
+                .0
+                .remove(&id)
+                .map(|request| format!("{request} dropped")),
             // The command line sets no breakpoint, and the steps are for the log screen.
             Event::Held { .. } | Event::GaveUp { .. } | Event::Log { .. } => None,
         }

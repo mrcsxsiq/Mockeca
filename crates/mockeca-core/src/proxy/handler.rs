@@ -94,15 +94,19 @@ impl Handler {
         };
 
         // 3. The request breakpoint.
+        let breakpoints = shared.breakpoints_active();
         let stops_here = endpoint
             .as_ref()
             .is_some_and(|endpoint| endpoint.breakpoint.request);
-        let origin = if shared.stops(&method, &host, path) {
+        let origin = if !breakpoints {
+            None
+        } else if shared.stops(&method, &host, path) {
             Some(Origin::App)
         } else {
             stops_here.then_some(Origin::Project)
         };
-        shared.log(id, Step::RequestBreakpoint(origin.is_some()));
+        let stopped = origin.is_some();
+        shared.log(id, Step::RequestBreakpoint(stopped));
         if let Some(origin) = origin
             && let Decision::Answer { status, body } = shared.hold(id, Side::Request, origin).await
         {
@@ -111,15 +115,23 @@ impl Handler {
             return self.deliver(exchange, answer, Some(By::Popup)).await.into();
         }
 
-        // 4. Who answers.
-        let (reply, source) = shared
-            .session()
-            .choose(endpoint_id.as_deref(), InForce::default());
-        shared.log(id, Step::Choice(Some(source)));
+        // 4. Who answers. With the mocks off, the server, and no delay either.
+        let chosen = shared.mocks_active().then(|| {
+            let mut session = shared.session();
+            session.choose(endpoint_id.as_deref(), InForce::default())
+        });
+        let (reply, source) = match chosen {
+            Some((reply, source)) => (reply, Some(source)),
+            None => (Reply::Server, None),
+        };
         if let Some(endpoint) = &endpoint {
-            exchange.delay_ms = endpoint.respond.delay_ms();
-            exchange.stop_response = endpoint.breakpoint.response.then_some(Origin::Project);
+            if source.is_some() {
+                exchange.delay_ms = endpoint.respond.delay_ms();
+            }
+            let stops = breakpoints && endpoint.breakpoint.response;
+            exchange.stop_response = stops.then_some(Origin::Project);
         }
+        shared.log(id, Step::Choice(source));
 
         // 5. The response.
         match reply {
@@ -136,12 +148,35 @@ impl Handler {
                     .await
                     .into()
             }
-            // The other replies come with their own changes.
-            _ => {
-                self.current = Some(exchange);
-                req.into()
+            Reply::Unmatched(Unmatched::Drop) => self.close(exchange, By::NoMock).await.into(),
+            // Asked once for each request: not again after the breakpoint of the request.
+            Reply::Unmatched(Unmatched::Breakpoint) if breakpoints && !stopped => {
+                match shared.hold(id, Side::Request, Origin::Unmatched).await {
+                    Decision::Answer { status, body } => {
+                        let answer = given(status, body);
+                        self.deliver(exchange, answer, Some(By::Popup)).await.into()
+                    }
+                    Decision::Continue => self.forward(exchange, req),
+                }
             }
+            // The choices of a scenario come with their own change.
+            _ => self.forward(exchange, req),
         }
+    }
+
+    /// Lets the request go to the server; its answer comes to `handle_response`.
+    fn forward(&mut self, exchange: Exchange, req: Request<Body>) -> RequestOrResponse {
+        self.current = Some(exchange);
+        req.into()
+    }
+
+    /// Closes the connection with no answer, after the delay.
+    async fn close(&self, exchange: Exchange, by: By) -> Response<Body> {
+        let Exchange { id, delay_ms, .. } = exchange;
+        wait(delay_ms).await;
+        self.shared.send(Event::Dropped { id, by });
+        self.shared.log(id, Step::Delivered { delay_ms });
+        mock::dropped()
     }
 
     /// Steps 6 and 7, on the answer of the server or of a mock.
@@ -178,9 +213,7 @@ impl Handler {
         by: Option<By>,
     ) -> Response<Body> {
         let Exchange { id, delay_ms, .. } = exchange;
-        if delay_ms > 0 {
-            tokio::time::sleep(Duration::from_millis(delay_ms)).await;
-        }
+        wait(delay_ms).await;
         let status = response.status().as_u16();
         self.shared.send(match by {
             None => Event::Response { id, status },
@@ -246,6 +279,12 @@ impl HttpHandler for Handler {
                 .uri()
                 .host()
                 .is_some_and(|host| self.shared.action(host) == HostAction::Read)
+    }
+}
+
+async fn wait(delay_ms: u64) {
+    if delay_ms > 0 {
+        tokio::time::sleep(Duration::from_millis(delay_ms)).await;
     }
 }
 
