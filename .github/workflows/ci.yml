@@ -80,15 +80,66 @@ jobs:
           private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
           permission-contents: read
           permission-pull-requests: write
+      # reviewdog deletes a comment of its own once the finding is gone, but only under the same
+      # name. The commit in the name keeps every comment, and `Lint threads` closes the fixed ones.
+      # A finding that still applies is recognised and not commented twice.
       - name: Comment the findings
         env:
           REVIEWDOG_GITHUB_API_TOKEN: ${{ steps.review-app.outputs.token || github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          comment() { "$RUNNER_TEMP/reviewdog" -reporter=github-pr-review -fail-level=none "$@"; }
-          comment -name=format -f=diff -f.diff.strip=1 < build/lint/format.diff
-          comment -name=swiftlint -f=checkstyle < build/lint/swiftlint.xml
-          comment -name=clippy -efm='%f:%l:%c: %t%*[^:]: %m' < build/lint/clippy.txt
-          comment -name=actionlint -efm='%f:%l:%c: %m' < build/lint/actionlint.txt
+          comment() {
+            tool=$1
+            shift
+            "$RUNNER_TEMP/reviewdog" -reporter=github-pr-review -fail-level=none -name="$tool at ${HEAD_SHA::7}" "$@"
+          }
+          comment format -f=diff -f.diff.strip=1 < build/lint/format.diff
+          comment swiftlint -f=checkstyle < build/lint/swiftlint.xml
+          comment clippy -efm='%f:%l:%c: %t%*[^:]: %m' < build/lint/clippy.txt
+          comment actionlint -efm='%f:%l:%c: %m' < build/lint/actionlint.txt
+
+  # Closes the threads of reviewdog whose lines a push has changed, without deleting them. It is a
+  # job of its own because closing a thread takes `contents: write`: it checks out and runs nothing.
+  threads:
+    name: Lint threads
+    needs: comments
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Resolve the outdated threads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          LIST: >-
+            query($owner: String!, $name: String!, $number: Int!) {
+              repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+                reviewThreads(first: 100) { nodes {
+                  id isResolved isOutdated comments(first: 1) { nodes { body author { login } } }
+                } }
+              } }
+            }
+          CLOSE: >-
+            mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }
+          FILTER: >-
+            .data.repository.pullRequest.reviewThreads.nodes[]
+            | select((.isResolved | not) and .isOutdated)
+            | .comments.nodes[0] as $first
+            | select(($first.author.login == "mockeca-review" or $first.author.login == "github-actions")
+              and ($first.body | contains("<!-- __reviewdog__:")))
+            | .id
+        run: |
+          gh api graphql -f query="$LIST" -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" \
+            -F number="$NUMBER" --jq "$FILTER" |
+          while read -r id; do
+            gh api graphql -f query="$CLOSE" -f id="$id"
+          done
 
   engine:
     name: Engine (Linux)
