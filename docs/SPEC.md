@@ -204,6 +204,8 @@ CornerMarket.mockeca/
   .local/                    recordings and per-user state, in .gitignore
 ```
 
+Every key of every file is listed in [PROJECT-FORMAT.md](PROJECT-FORMAT.md).
+
 One file per endpoint, stable key order, two-space indent, final newline: this keeps Git diffs small. Every file has `"version": 1`. Watch the folder and reload when it changes outside the app. Write to a temporary file and rename, so a crash never leaves half a file.
 
 ```json

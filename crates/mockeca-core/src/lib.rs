@@ -4,6 +4,7 @@ pub mod android;
 pub mod ca;
 pub mod devices;
 pub mod hosts;
+pub mod project;
 pub mod proxy;
 pub mod secrets;
 pub mod simulator;
