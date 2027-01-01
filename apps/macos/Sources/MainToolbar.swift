@@ -13,7 +13,7 @@ struct MainToolbar: ToolbarContent {
                 capture.setPaused(!capture.paused)
             }
             .disabled(capture.listeningPort == nil)
-            Button("Clear", systemImage: "trash") { capture.traffic.clear() }
+            Button("Clear", systemImage: "trash") { capture.clear() }
                 .disabled(capture.traffic.rows.isEmpty)
             BreakpointsButton(capture: capture)
             ColumnsButton(state: view)

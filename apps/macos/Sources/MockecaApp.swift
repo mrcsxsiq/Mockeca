@@ -31,7 +31,7 @@ private struct CaptureCommands: Commands {
             Button(capture.paused ? "Resume Capture" : "Pause Capture") { capture.setPaused(!capture.paused) }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(capture.listeningPort == nil)
-            Button("Clear") { capture.traffic.clear() }
+            Button("Clear") { capture.clear() }
                 .keyboardShortcut("k")
                 .disabled(capture.traffic.rows.isEmpty)
             Divider()

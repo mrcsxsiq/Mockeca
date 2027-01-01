@@ -4,6 +4,8 @@ import SwiftUI
 struct HeadersEditor: View {
     @Binding var headers: [HeaderLine]
     var readOnly = false
+    /// What the list that is only read says when it has nothing.
+    var empty: LocalizedStringKey = "No headers."
 
     @FocusState private var focused: HeaderLine.ID?
 
@@ -13,7 +15,7 @@ struct HeadersEditor: View {
                 if !readOnly {
                     editor
                 } else if headers.isEmpty {
-                    Text("No headers.")
+                    Text(empty)
                         .foregroundStyle(.secondary)
                 } else {
                     list

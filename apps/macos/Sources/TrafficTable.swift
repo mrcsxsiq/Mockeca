@@ -11,6 +11,8 @@ struct TrafficTable: NSViewRepresentable {
     let onLayout: (ColumnLayout) -> Void
     let onToggle: (Breakpoint) -> Void
     let onRead: (String) -> Void
+    var selected: TrafficRow.ID?
+    var onSelect: (TrafficRow.ID?) -> Void = { _ in }
 
     func makeCoordinator() -> TrafficTableController {
         TrafficTableController()
@@ -25,8 +27,10 @@ struct TrafficTable: NSViewRepresentable {
         controller.onLayout = onLayout
         controller.onToggle = onToggle
         controller.onRead = onRead
+        controller.onSelect = onSelect
         controller.show(layout)
         controller.show(rows, breakpoints: breakpoints)
+        controller.select(selected)
     }
 }
 
@@ -42,7 +46,7 @@ final class TrafficTableController: NSObject {
     private var held: (rows: [TrafficRow], breakpoints: Set<Breakpoint>)?
     private var takenIn = ContinuousClock.now
     let scrollView = NSScrollView()
-    let table = NSTableView()
+    let table: NSTableView = RequestsTableView()
     private(set) var rows: [TrafficRow] = []
     private(set) var breakpoints: Set<Breakpoint> = []
     var layout = ColumnLayout.standard
@@ -51,6 +55,11 @@ final class TrafficTableController: NSObject {
     var onLayout: (ColumnLayout) -> Void = { _ in }
     var onToggle: (Breakpoint) -> Void = { _ in }
     var onRead: (String) -> Void = { _ in }
+    var onSelect: (TrafficRow.ID?) -> Void = { _ in }
+    /// The row whose details are open, kept selected as rows come and go.
+    private(set) var selected: TrafficRow.ID?
+    /// True while the controller changes the rows or the selection itself.
+    private var selecting = false
 
     override init() {
         super.init()
@@ -101,6 +110,7 @@ final class TrafficTableController: NSObject {
         let old = rows
         let anchor = firstOnScreen()
         let change = TableChange.between(old, new)
+        selecting = true
         rows = new
         if let change, change.removed.count + change.inserted.count < Self.largeChange {
             table.beginUpdates()
@@ -111,19 +121,33 @@ final class TrafficTableController: NSObject {
                 table.reloadData(forRowIndexes: change.updated, columnIndexes: IndexSet(0 ..< table.numberOfColumns))
             }
         } else {
-            readAll(selected: table.selectedRowIndexes.map { old[$0].id })
+            table.reloadData()
         }
+        selecting = false
+        select(selected)
         if marksChanged {
             table.reloadData(forRowIndexes: IndexSet(0 ..< rows.count), columnIndexes: [0])
         }
         scroll(backTo: anchor)
     }
 
-    private func readAll(selected ids: [Int]) {
-        table.reloadData()
-        guard !ids.isEmpty else { return }
-        let places = rows.indices.filter { ids.contains(rows[$0].id) }
-        table.selectRowIndexes(IndexSet(places), byExtendingSelection: false)
+    /// Selects the row with this id, when it is among those shown.
+    func select(_ id: TrafficRow.ID?) {
+        selected = id
+        let place = id.flatMap { id in rows.firstIndex { $0.id == id } }
+        let wanted = place.map { IndexSet(integer: $0) } ?? []
+        guard table.selectedRowIndexes != wanted else { return }
+        selecting = true
+        table.selectRowIndexes(wanted, byExtendingSelection: false)
+        selecting = false
+    }
+
+    /// The user chose a row, with the mouse or the keyboard, or none.
+    func selectionChanged() {
+        guard !selecting else { return }
+        let index = table.selectedRow
+        selected = rows.indices.contains(index) ? rows[index].id : nil
+        onSelect(selected)
     }
 
     /// The first row on screen and how far from the top it is. At the top there is none: the table
@@ -154,6 +178,23 @@ final class TrafficTableController: NSObject {
         scrolling = false
         if let held {
             takeIn(held.rows, breakpoints: held.breakpoints)
+        }
+    }
+}
+
+/// A click on the row that is already selected clears the selection, which closes its details.
+final class RequestsTableView: NSTableView {
+    override func mouseDown(with event: NSEvent) {
+        let clicked = row(at: convert(event.locationInWindow, from: nil))
+        click(clicked) { super.mouseDown(with: event) }
+    }
+
+    /// `track` follows the mouse until it is released, and selects as AppKit does.
+    func click(_ clicked: Int, track: () -> Void) {
+        let again = clicked >= 0 && clicked == selectedRow
+        track()
+        if again, clicked == selectedRow {
+            deselectAll(nil)
         }
     }
 }

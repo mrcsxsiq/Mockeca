@@ -36,11 +36,6 @@ impl Value {
     }
 }
 
-/// Whether filling in `text` takes the body of the request.
-pub fn uses_body(text: &str) -> bool {
-    text.contains("{{body.")
-}
-
 /// A body. In JSON, a token that is a whole string keeps the type of its value, and one inside
 /// a longer string stays text. Nothing else of the body changes.
 pub fn body(text: &str, facts: &Facts) -> String {

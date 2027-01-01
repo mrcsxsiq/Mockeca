@@ -11,12 +11,17 @@ use http_body_util::{BodyExt, Full, StreamBody, combinators::BoxBody};
 use hudsucker::{
     Body, HttpContext, HttpHandler, RequestOrResponse,
     futures::stream,
-    hyper::{Method, Request, Response, StatusCode, Uri, body::Frame, header::CONTENT_TYPE},
-    hyper_util::client::legacy,
+    hyper::{
+        Method, Request, Response, StatusCode, Uri, Version,
+        body::{Body as _, Bytes, Frame},
+        header::CONTENT_TYPE,
+    },
+    hyper_util::client::legacy::{self, connect::HttpInfo},
 };
 
-use super::{By, Decision, Event, Origin, Shared, Side, Step, measured::Measured};
+use super::{By, Decision, Event, Origin, Shared, Side, Step, connector::Link, measured::Measured};
 use crate::{
+    capture::{Answer, Kept, Message, Record},
     dynamic, encoding,
     facts::Facts,
     hosts::HostAction,
@@ -87,8 +92,17 @@ impl Handler {
         let uri = req.uri().clone();
         let path = uri.path();
         let started = Instant::now();
+        // Remembered before the app hears of it, so that it can ask for it right away.
+        let record = Record::new(
+            method.clone(),
+            uri.to_string(),
+            req.headers().clone(),
+            started,
+        );
+        shared.captures().insert(id, record);
         shared.send(request_event(id, &method, &uri, host.clone(), self.via));
         shared.log(id, Step::Host);
+        let req = self.copied(id, req);
 
         let breakpoints = shared.breakpoints_active();
         let mocks = shared.mocks_active();
@@ -120,7 +134,6 @@ impl Handler {
             (set, needs)
         };
         let headers = req.headers().clone();
-        let mut body_read = needs_body;
         let (mut req, body) = if needs_body {
             match buffered(req).await {
                 Ok(read) => read,
@@ -207,8 +220,7 @@ impl Handler {
             && let Decision::Answer { status, body } = shared.hold(id, Side::Request, origin).await
         {
             // An answer given at the popup is final.
-            let unread = (!body_read).then_some(req);
-            return self.typed(exchange, unread, status, &body).await;
+            return self.typed(exchange, req, status, &body).await;
         }
 
         // 4. Who answers. With the mocks off, the server, and no delay either.
@@ -229,12 +241,11 @@ impl Handler {
         }
         // The body leaves with the request: it is taken in now for what may be typed when the
         // answer stops.
-        if exchange.stop_response.is_some() && !body_read {
+        if exchange.stop_response.is_some() && !needs_body {
             match buffered(req).await {
                 Ok((rebuilt, body)) => {
                     req = rebuilt;
                     exchange.facts.body = body;
-                    body_read = true;
                 }
                 Err(reason) => {
                     shared.send(Event::Failed { id, reason });
@@ -259,47 +270,47 @@ impl Handler {
         // 5. The response.
         if let Some(origin) = asks {
             return match shared.hold(id, Side::Request, origin).await {
-                Decision::Answer { status, body } => {
-                    let unread = (!body_read).then_some(req);
-                    self.typed(exchange, unread, status, &body).await
-                }
+                Decision::Answer { status, body } => self.typed(exchange, req, status, &body).await,
                 Decision::Continue => self.forward(exchange, req),
             };
         }
         match reply {
             Reply::Mock(mock) => {
                 exchange.delay_ms += mock.delay_ms;
-                if mock::needs_body(&mock) && !body_read {
-                    match buffered(req).await {
-                        Ok((_, body)) => exchange.facts.body = body,
-                        Err(reason) => {
-                            shared.send(Event::Failed { id, reason });
-                            return not_received();
-                        }
+                match buffered(req).await {
+                    Ok((_, body)) => exchange.facts.body = body,
+                    Err(reason) => {
+                        shared.send(Event::Failed { id, reason });
+                        return not_received();
                     }
                 }
                 self.mocked(exchange, *mock).await
             }
             Reply::Unmatched(Unmatched::Error { status }) => {
+                drain(req).await;
                 let response = mock::no_mock(status);
                 self.finish(exchange, response, Some(By::NoMock))
                     .await
                     .into()
             }
             Reply::Unmatched(Unmatched::Drop) => {
+                drain(req).await;
                 self.close(id, exchange.delay_ms, By::NoMock).await.into()
             }
             Reply::ServerError => {
+                drain(req).await;
                 let error = mock::json(500, SERVER_ERROR.to_owned());
                 let response = mock::marked(error, &scenario);
                 self.finish(exchange, response, Some(By::Scenario(scenario)))
                     .await
                     .into()
             }
-            Reply::NoConnection => self
-                .close(id, exchange.delay_ms, By::Scenario(scenario))
-                .await
-                .into(),
+            Reply::NoConnection => {
+                drain(req).await;
+                self.close(id, exchange.delay_ms, By::Scenario(scenario))
+                    .await
+                    .into()
+            }
             Reply::Server
             | Reply::Breakpoint
             | Reply::Unmatched(Unmatched::Pass | Unmatched::Breakpoint) => {
@@ -332,27 +343,22 @@ impl Handler {
         }
     }
 
-    /// Answers with what was typed at the popup. `unread` is the request, when its body was
-    /// not taken in.
+    /// Answers with what was typed at the popup.
     async fn typed(
         &self,
         mut exchange: Exchange,
-        unread: Option<Request<Body>>,
+        req: Request<Body>,
         status: u16,
         body: &str,
     ) -> RequestOrResponse {
-        if let Some(req) = unread
-            && dynamic::uses_body(body)
-        {
-            match buffered(req).await {
-                Ok((_, read)) => exchange.facts.body = read,
-                Err(reason) => {
-                    self.shared.send(Event::Failed {
-                        id: exchange.id,
-                        reason,
-                    });
-                    return not_received();
-                }
+        match buffered(req).await {
+            Ok((_, read)) => exchange.facts.body = read,
+            Err(reason) => {
+                self.shared.send(Event::Failed {
+                    id: exchange.id,
+                    reason,
+                });
+                return not_received();
             }
         }
         let answer = given(status, body, &exchange.facts);
@@ -373,6 +379,10 @@ impl Handler {
 
     /// Lets the request go to the server; its answer comes to `handle_response`.
     fn forward(&mut self, exchange: Exchange, req: Request<Body>) -> RequestOrResponse {
+        let now = Instant::now();
+        self.shared
+            .captures()
+            .change(exchange.id, |record| record.marks.forwarded = Some(now));
         self.current = Some(exchange);
         req.into()
     }
@@ -380,6 +390,7 @@ impl Handler {
     /// Closes the connection with no answer, after the delay.
     async fn close(&self, id: u64, delay_ms: u64, by: By) -> Response<Body> {
         wait(delay_ms).await;
+        self.delivering(id, delay_ms);
         self.shared.send(Event::Dropped { id, by });
         self.shared.log(id, Step::Delivered { delay_ms });
         mock::dropped()
@@ -463,13 +474,13 @@ impl Handler {
         mut by: Option<By>,
     ) -> Response<Body> {
         let id = exchange.id;
+        let response = match self.set_aside(&exchange, response, by.is_none()).await {
+            Ok(response) => response,
+            Err(reason) => return self.not_arrived(id, reason),
+        };
         let mut response = match self.rule(&mut exchange, response, &mut by).await {
             Ok(response) => response,
-            Err(reason) => {
-                self.shared.send(Event::Failed { id, reason });
-                let text = "The answer of the server did not arrive.\n";
-                return plain(StatusCode::BAD_GATEWAY, text);
-            }
+            Err(reason) => return self.not_arrived(id, reason),
         };
 
         // 7. The response breakpoint.
@@ -506,12 +517,116 @@ impl Handler {
         } = exchange;
         wait(delay_ms).await;
         let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        self.delivering(id, delay_ms);
+        self.shared.captures().change(id, |record| {
+            let message = Message {
+                headers,
+                body: Kept::default(),
+            };
+            record.response = Some(Answer { status, message });
+            // The app got what the server sent: there is no other side to show.
+            if by.is_none() {
+                record.server = None;
+            }
+        });
         self.shared.send(match by {
             None => Event::Response { id, status },
             Some(by) => Event::Answered { id, status, by },
         });
         self.shared.log(id, Step::Delivered { delay_ms });
         self.measured(id, started, response)
+    }
+
+    /// The app is about to get what there is, after the delay.
+    fn delivering(&self, id: u64, delay_ms: u64) {
+        let now = Instant::now();
+        self.shared.captures().change(id, |record| {
+            record.marks.delivered = Some(now);
+            record.marks.delay = Duration::from_millis(delay_ms);
+        });
+    }
+
+    /// Keeps a copy of the answer of the server when a rule or a popup may give the app
+    /// another one.
+    async fn set_aside(
+        &self,
+        exchange: &Exchange,
+        response: Response<Body>,
+        of_server: bool,
+    ) -> Result<Response<Body>, String> {
+        let rules = &exchange.rules;
+        let may_change = exchange.stop_response.is_some()
+            || (rules.changes || rules.breakpoints)
+                && self.shared.session().rules().may_act(
+                    &rules.set,
+                    &exchange.facts.method,
+                    &exchange.facts.path,
+                );
+        if !of_server || !may_change || is_stream(&response) {
+            return Ok(response);
+        }
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let (response, bytes) = collected(response).await?;
+        self.shared.captures().change(exchange.id, |record| {
+            let message = Message {
+                headers,
+                body: Kept::whole(bytes),
+            };
+            record.server = Some(Answer { status, message });
+        });
+        Ok(response)
+    }
+
+    fn not_arrived(&self, id: u64, reason: String) -> Response<Body> {
+        self.shared.send(Event::Failed { id, reason });
+        let text = "The answer of the server did not arrive.\n";
+        plain(StatusCode::BAD_GATEWAY, text)
+    }
+
+    /// What is known of the answer of the server as soon as it starts.
+    fn noted(&self, id: u64, response: &Response<Body>) {
+        let now = Instant::now();
+        let link = response.extensions().get::<Link>().copied();
+        let ip = response
+            .extensions()
+            .get::<HttpInfo>()
+            .map(|info| info.remote_addr().ip());
+        let version = match response.version() {
+            Version::HTTP_2 => "HTTP/2",
+            Version::HTTP_10 => "HTTP/1.0",
+            _ => "HTTP/1.1",
+        };
+        let protocol = match link.and_then(|link| link.tls_version) {
+            Some(tls) => format!("{version}, {tls}"),
+            None => version.to_owned(),
+        };
+        self.shared.captures().change(id, |record| {
+            record.marks.responded = Some(now);
+            record.marks.connection = link.map(|link| link.opened);
+            record.protocol = Some(protocol);
+            record.server_ip = ip;
+        });
+    }
+
+    /// The request with a copy of its body kept as it goes.
+    fn copied(&self, id: u64, request: Request<Body>) -> Request<Body> {
+        // With no body, all of it leaves with its head: there is nothing to wait for.
+        if request.body().is_end_stream() {
+            return request;
+        }
+        let shared = self.shared.clone();
+        request.map(|body| {
+            let sent = move |kept: Kept| {
+                let now = Instant::now();
+                shared.captures().change(id, |record| {
+                    record.request.body = kept;
+                    record.marks.sent = Some(now);
+                });
+            };
+            Body::from(BoxBody::new(Measured::new(body, sent)))
+        })
     }
 
     /// Says how long the answer took and how big it was, once the app has all of it.
@@ -523,7 +638,15 @@ impl Handler {
             .map(str::to_owned);
         let shared = self.shared.clone();
         response.map(|body| {
-            let done = move |size| {
+            let done = move |kept: Kept| {
+                let size = kept.size;
+                let ended = Instant::now();
+                shared.captures().change(id, |record| {
+                    record.marks.ended = Some(ended);
+                    if let Some(answer) = &mut record.response {
+                        answer.message.body = kept;
+                    }
+                });
                 shared.send(Event::Done {
                     id,
                     duration: started.elapsed(),
@@ -565,7 +688,10 @@ impl HttpHandler for Handler {
 
     async fn handle_response(&mut self, _ctx: &HttpContext, res: Response<Body>) -> Response<Body> {
         match self.current.take() {
-            Some(exchange) => self.finish(exchange, res, None).await,
+            Some(exchange) => {
+                self.noted(exchange.id, &res);
+                self.finish(exchange, res, None).await
+            }
             None => res,
         }
     }
@@ -611,20 +737,31 @@ async fn wait(delay_ms: u64) {
 /// Takes in the body of an answer for the rules to look at; what goes on is the same bytes. A
 /// stream of events has no end to wait for, and is left alone.
 async fn read_answer(response: Response<Body>) -> Result<(Response<Body>, Option<String>), String> {
-    let events = response
+    if is_stream(&response) {
+        return Ok((response, None));
+    }
+    let (response, bytes) = collected(response).await?;
+    let text = encoding::decoded(response.headers(), &bytes)
+        .and_then(|plain| String::from_utf8(plain.into_owned()).ok());
+    Ok((response, text))
+}
+
+/// A stream of events has no end to wait for.
+fn is_stream(response: &Response<Body>) -> bool {
+    response
         .headers()
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.starts_with("text/event-stream"));
-    if events {
-        return Ok((response, None));
-    }
+        .is_some_and(|value| value.starts_with("text/event-stream"))
+}
+
+/// The same answer with its whole body in hand.
+async fn collected(response: Response<Body>) -> Result<(Response<Body>, Bytes), String> {
     let (parts, body) = response.into_parts();
     let collected = body.collect().await.map_err(|error| with_causes(&error))?;
     let trailers = collected.trailers().cloned();
     let bytes = collected.to_bytes();
-    let text = encoding::decoded(&parts.headers, &bytes)
-        .and_then(|plain| String::from_utf8(plain.into_owned()).ok());
+    let whole = bytes.clone();
     let body = match trailers {
         Some(trailers) => {
             let frames = [Frame::data(bytes), Frame::trailers(trailers)];
@@ -633,7 +770,13 @@ async fn read_answer(response: Response<Body>) -> Result<(Response<Body>, Option
         }
         None => Body::from(Full::new(bytes)),
     };
-    Ok((Response::from_parts(parts, body), text))
+    Ok((Response::from_parts(parts, body), whole))
+}
+
+/// Reads a body that goes nowhere, so that the app can finish sending it.
+async fn drain(request: Request<Body>) {
+    let mut body = request.into_body();
+    while let Some(Ok(_)) = body.frame().await {}
 }
 
 /// Reads the whole body, and gives back the request with the same bytes and what they say.

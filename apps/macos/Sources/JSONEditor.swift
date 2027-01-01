@@ -101,3 +101,53 @@ struct JSONEditor: View {
         controller.replaceAll(with: text.hasSuffix("\n") ? result + "\n" : result)
     }
 }
+
+/// The editor when there is only something to read, such as a captured body or a command. JSON
+/// comes indented and can be made compact; other text stays as it is.
+struct JSONViewer: View {
+    let text: String
+    /// What the text is, for VoiceOver.
+    let label: String
+
+    @AppStorage("jsonColors") private var colored = true
+    /// The text indented, when it is JSON.
+    @State private var formatted: String?
+    /// The text with no space, while it is shown so.
+    @State private var compacted: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text("Read only")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if formatted != nil {
+                    Button(compacted == nil ? "Compact" : "Format") {
+                        compacted = compacted == nil ? jsonCompacted(text: text) : nil
+                    }
+                    Toggle(isOn: $colored) {
+                        Label("Syntax colors", systemImage: "paintpalette")
+                    }
+                    .labelStyle(.iconOnly)
+                    .toggleStyle(.button)
+                    .help("Syntax colors")
+                }
+            }
+            .buttonStyle(.borderless)
+            .controlSize(.small)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            Divider()
+            JSONTextView(
+                text: .constant(compacted ?? formatted ?? text),
+                label: label,
+                colored: colored && formatted != nil,
+                editable: false
+            )
+        }
+        .task(id: text) {
+            formatted = jsonFormatted(text: text)
+            compacted = nil
+        }
+    }
+}
