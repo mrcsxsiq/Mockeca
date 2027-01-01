@@ -66,7 +66,15 @@ struct MainView: View {
         .toolbar { MainToolbar(capture: capture, view: view) }
         .searchable(text: $view.text, placement: .toolbar, prompt: "Filter")
         .inspector(isPresented: inspecting) {
-            if let inspected {
+            if let inspected, case let .refused(trusted) = inspected.outcome {
+                RefusedHostView(
+                    row: inspected,
+                    trusted: trusted,
+                    passThrough: { capture.passThrough(host: inspected.host) },
+                    close: { view.selected = nil }
+                )
+                .inspectorColumnWidth(min: 380, ideal: 460, max: 720)
+            } else if let inspected {
                 InspectorView(
                     row: inspected,
                     load: { await capture.details(of: $0) },
@@ -210,7 +218,7 @@ struct MainView: View {
                 layout: view.layout,
                 onLayout: { view.layout = $0 },
                 onToggle: { capture.toggleBreakpoint($0) },
-                onRead: { capture.read(host: $0) },
+                onHost: { capture.hostAction($0) },
                 selected: view.selected,
                 onSelect: { view.selected = $0 },
                 menu: { capture.requestMenu(for: $0, view: view) }

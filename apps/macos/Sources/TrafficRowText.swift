@@ -25,7 +25,7 @@ extension TrafficRow {
         case .dropped: String(localized: "Dropped")
         case .failed: String(localized: "Failed")
         case let .answered(status), let .mocked(status, _): String(status)
-        case .notRead, .readFromNowOn: ""
+        case .notRead, .refused, .readFromNowOn: ""
         }
     }
 

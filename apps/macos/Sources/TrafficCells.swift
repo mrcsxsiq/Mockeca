@@ -64,6 +64,8 @@ final class PathCell: NSTableCellView {
     private let second = NSTextField(labelWithString: "")
     private let read = NSButton(title: String(localized: "Read"), target: nil, action: nil)
     private var onRead: () -> Void = {}
+    /// Whether the second line says that something is wrong.
+    private var warns = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -86,12 +88,20 @@ final class PathCell: NSTableCellView {
 
     func show(_ row: TrafficRow, onRead: @escaping () -> Void) {
         self.onRead = onRead
-        read.isHidden = row.outcome != .notRead
+        read.isHidden = true
+        warns = false
         switch row.outcome {
         case .notRead:
             first.stringValue = row.host
             second.stringValue = String(localized: "Not read")
             toolTip = String(localized: "Decrypt \(row.host) from its next connection on")
+            offer(String(localized: "Read"))
+        case .refused:
+            first.stringValue = row.host
+            second.stringValue = String(localized: "Certificate refused")
+            toolTip = String(localized: "Select the row to see why \(row.host) was refused")
+            warns = true
+            offer(String(localized: "Pass Through"))
         case .readFromNowOn:
             first.stringValue = row.host
             second.stringValue = String(localized: "Read from now on")
@@ -103,6 +113,11 @@ final class PathCell: NSTableCellView {
         }
         tint()
         needsLayout = true
+    }
+
+    private func offer(_ title: String) {
+        read.title = title
+        read.isHidden = false
     }
 
     /// The host gives way to the path, and both to the button.
@@ -127,7 +142,8 @@ final class PathCell: NSTableCellView {
     private func tint() {
         let selected = backgroundStyle == .emphasized
         first.textColor = selected ? .alternateSelectedControlTextColor : .labelColor
-        second.textColor = selected ? .alternateSelectedControlTextColor : .tertiaryLabelColor
+        let quiet: NSColor = warns ? .systemRed : .tertiaryLabelColor
+        second.textColor = selected ? .alternateSelectedControlTextColor : quiet
     }
 
     @objc private func readClicked() {

@@ -10,7 +10,8 @@ struct TrafficTable: NSViewRepresentable {
     let layout: ColumnLayout
     let onLayout: (ColumnLayout) -> Void
     let onToggle: (Breakpoint) -> Void
-    let onRead: (String) -> Void
+    /// The button of a row that is a host and not a request.
+    let onHost: (TrafficRow) -> Void
     var selected: TrafficRow.ID?
     var onSelect: (TrafficRow.ID?) -> Void = { _ in }
     var menu: (TrafficRow) -> RequestMenu = { RequestMenu(row: $0) }
@@ -27,7 +28,7 @@ struct TrafficTable: NSViewRepresentable {
         let controller = context.coordinator
         controller.onLayout = onLayout
         controller.onToggle = onToggle
-        controller.onRead = onRead
+        controller.onHost = onHost
         controller.onSelect = onSelect
         controller.menu = menu
         controller.show(layout)
@@ -56,7 +57,7 @@ final class TrafficTableController: NSObject {
     var applying = false
     var onLayout: (ColumnLayout) -> Void = { _ in }
     var onToggle: (Breakpoint) -> Void = { _ in }
-    var onRead: (String) -> Void = { _ in }
+    var onHost: (TrafficRow) -> Void = { _ in }
     var onSelect: (TrafficRow.ID?) -> Void = { _ in }
     var menu: (TrafficRow) -> RequestMenu = { RequestMenu(row: $0) }
     /// The row whose details are open, kept selected as rows come and go.

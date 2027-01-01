@@ -218,11 +218,6 @@ final class Capture {
         engine?.clearDetails()
     }
 
-    func read(host: String) {
-        engine?.readHost(host: host)
-        traffic.markRead(host: host)
-    }
-
     /// The tag of a row: sets a breakpoint before the server, or removes those of either side.
     func toggleBreakpoint(_ breakpoint: Breakpoint) {
         let sides = [breakpoint.atResponse(false), breakpoint.atResponse(true)]

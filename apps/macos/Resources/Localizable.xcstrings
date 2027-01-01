@@ -218,6 +218,9 @@
     "Always %@" : {
 
     },
+    "An Android app also has to allow user certificates in its debug build." : {
+
+    },
     "and" : {
 
     },
@@ -290,6 +293,9 @@
     "Capture paused, traffic passes through" : {
 
     },
+    "Certificate refused" : {
+
+    },
     "Chance" : {
 
     },
@@ -321,6 +327,9 @@
 
     },
     "Close" : {
+
+    },
+    "Close Inspector" : {
 
     },
     "Close Project" : {
@@ -607,6 +616,9 @@
     "How to respond" : {
 
     },
+    "HTTPS rejected at %@" : {
+
+    },
     "If %@, %@" : {
       "localizations" : {
         "en" : {
@@ -654,6 +666,9 @@
 
     },
     "It is kept only on this computer, and cannot be brought back." : {
+
+    },
+    "It is then not read, until you ask to read it again or quit Mockeca." : {
 
     },
     "It uses the Mac network, with no proxy setup on the device." : {
@@ -1003,7 +1018,13 @@
     "Part of the response" : {
 
     },
+    "Pass This Host Through" : {
+
+    },
     "Pass through" : {
+
+    },
+    "Pass Through" : {
 
     },
     "Path" : {
@@ -1288,6 +1309,9 @@
     "Secrets are hidden" : {
 
     },
+    "Select the row to see why %@ was refused" : {
+
+    },
     "Send" : {
 
     },
@@ -1433,6 +1457,9 @@
     "The app decides how long to wait" : {
 
     },
+    "The app did not accept the Mockeca certificate. Either the device does not trust it yet, or the app only accepts the original certificate from this server (certificate pinning)." : {
+
+    },
     "The app gave up waiting" : {
 
     },
@@ -1443,6 +1470,9 @@
 
     },
     "The app is never answered. There is no status or body to edit." : {
+
+    },
+    "The app only accepts the original certificate from this server (certificate pinning). Mockeca cannot read it and does not try to." : {
 
     },
     "The app only accepts user certificates if network_security_config allows it." : {

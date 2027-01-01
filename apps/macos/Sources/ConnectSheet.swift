@@ -5,8 +5,6 @@ import SwiftUI
 struct ConnectSheet: View {
     let capture: Capture
 
-    @State private var copied = false
-
     var body: some View {
         @Bindable var model = capture.pairing
         VStack(spacing: 0) {
@@ -33,7 +31,6 @@ struct ConnectSheet: View {
         }
         .frame(width: 680, height: 560)
         .task { await model.opened() }
-        .onChange(of: model.tab) { copied = false }
         .onDisappear {
             capture.problem = nil
             capture.notice = nil
@@ -108,14 +105,8 @@ struct ConnectSheet: View {
     }
 
     private var trust: some View {
-        Button("Copy network_security_config", systemImage: copied ? "checkmark" : "doc.on.doc") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(TrustConfiguration.xml, forType: .string)
-            copied = true
-        }
-        .fixedSize()
-        .padding(.leading, 34)
-        .help(TrustConfiguration.xml)
+        TrustConfigurationButton()
+            .padding(.leading, 34)
     }
 
     /// What the Mac does by itself for a device that runs on it.

@@ -18,6 +18,9 @@ struct TrafficRow: Identifiable, Equatable {
         case stalled(AnsweredBy)
         case failed(String)
         case notRead
+        /// The app did not accept the certificate it was shown for the host (SPEC section 13).
+        /// `trusted` says that the device accepted it for other requests, so the app pins.
+        case refused(trusted: Bool)
         /// The user asked to read the host; it applies to its next connection.
         case readFromNowOn
     }
@@ -104,6 +107,8 @@ final class TrafficModel {
     private var pending: [UInt64: HeldRequest] = [:]
     /// Row of each host that is not read, so that it shows once.
     private var unread: [String: Int] = [:]
+    /// Row of each host whose certificate was refused, so that it shows once.
+    private var refused: [String: Int] = [:]
     /// Row of each request whose answer the app does not have whole yet.
     private var receiving: [UInt64: Int] = [:]
     /// Names of the devices by the port their requests arrive at.
@@ -137,8 +142,8 @@ final class TrafficModel {
                 finish(id, .answered(Int(status)))
             case let .failed(id, reason):
                 finish(id, .failed(reason))
-            case let .passedThrough(host, listed):
-                passed(through: host, listed: listed, now: now)
+            case .passedThrough, .refused:
+                unreadHost(event, now: now)
             case .blocked, .projectProblem, .projectChanged, .deviceAsks:
                 // Nothing in the app blocks a host yet, and what happens to the project is not a row.
                 break
@@ -168,6 +173,7 @@ final class TrafficModel {
         waiting = waiting.filter { $0.value != id }
         receiving = receiving.filter { $0.value != id }
         unread = unread.filter { $0.value != id }
+        refused = refused.filter { $0.value != id }
         if row.deviceText != nil {
             devices = Set(rows.compactMap(\.deviceText))
         }
@@ -230,6 +236,7 @@ final class TrafficModel {
         devices = []
         waiting = [:]
         unread = [:]
+        refused = [:]
         receiving = [:]
     }
 
@@ -237,6 +244,43 @@ final class TrafficModel {
     private func passed(through host: String, listed: Bool, now: Date) {
         guard !listed, unread[host] == nil else { return }
         unread[host] = append(TrafficRow(id: 0, time: now, method: "", host: host, path: "", outcome: .notRead))
+    }
+
+    /// The user gave up reading `host`: its row is now one of a host that is not read, which can
+    /// be read again.
+    func markPassedThrough(host: String) {
+        guard let id = refused.removeValue(forKey: host) else { return }
+        update(id, to: .notRead)
+        unread[host] = id
+    }
+
+    /// A host shows once while its certificate is refused.
+    private func refuse(_ host: String, trusted: Bool, from: String?, via: UInt16, now: Date) {
+        if let id = refused[host] {
+            // Learnt since: the device does trust the certificate.
+            if trusted {
+                update(id, to: .refused(trusted: true))
+            }
+            return
+        }
+        let outcome = TrafficRow.Outcome.refused(trusted: trusted)
+        var row = TrafficRow(id: 0, time: now, method: "", host: host, path: "", outcome: outcome)
+        row.via = via
+        row.from = from
+        row.device = from.map { addresses[$0] ?? $0 } ?? names[via]
+        refused[host] = append(row)
+    }
+
+    /// What was not read of a host, and why.
+    private func unreadHost(_ event: TrafficEvent, now: Date) {
+        switch event {
+        case let .passedThrough(host, listed):
+            passed(through: host, listed: listed, now: now)
+        case let .refused(host, from, via, trusted):
+            refuse(host, trusted: trusted, from: from, via: via, now: now)
+        default:
+            break
+        }
     }
 
     /// What the project, or the user, did in place of the server.
@@ -332,6 +376,7 @@ final class TrafficModel {
         let first = rows[0].id
         waiting = waiting.filter { $0.value >= first }
         unread = unread.filter { $0.value >= first }
+        refused = refused.filter { $0.value >= first }
         receiving = receiving.filter { $0.value >= first }
     }
 }
