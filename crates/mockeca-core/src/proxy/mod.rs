@@ -15,7 +15,7 @@ pub use repeat::CannotRepeat;
 use std::{
     collections::{HashMap, HashSet},
     net::{IpAddr, SocketAddr},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError, RwLock,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -348,6 +348,18 @@ impl RunningProxy {
         endpoints
             .map(|(id, endpoint)| (id.clone(), endpoint.clone()))
             .collect()
+    }
+
+    /// Copies a file into the open project, for a response to send it.
+    pub fn add_file(&self, source: &Path) -> Result<String, ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        Ok(project::add_file(&folder, source)?)
+    }
+
+    /// The next call to an endpoint with a sequence is its first step again.
+    pub fn restart_sequence(&self, endpoint: &str) {
+        self.shared.session().restart_sequence(endpoint);
     }
 
     /// Changes the open project, writes the files that changed and uses it from now on.

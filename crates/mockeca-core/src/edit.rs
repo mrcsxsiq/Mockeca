@@ -2,8 +2,22 @@
 
 use crate::{
     next::{Answer, Unusable, free_id},
-    project::{Choice, Endpoint, Match, Mock, MockBody, Project, Respond, Stops},
+    project::{
+        Chance, Choice, Endpoint, Failure, Match, Mock, MockBody, Project, Respond, SequenceEnd,
+        Step, Stops,
+    },
 };
+
+/// What a response is made of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Content {
+    /// Text, as typed in the editor.
+    Json,
+    /// A file of the `files` folder of the project, sent as `content_type`.
+    File { file: String, content_type: String },
+    /// No response at all.
+    Failure(Failure),
+}
 
 impl Project {
     /// Changes which calls an endpoint is for, and where it stops them. Its id stays.
@@ -88,7 +102,77 @@ impl Project {
         self.endpoint_mut(endpoint)?.answer_with(answer)
     }
 
+    /// Makes an endpoint answer one step after the other. Its delay stays.
+    pub fn set_sequence(
+        &mut self,
+        endpoint: &str,
+        steps: Vec<Step>,
+        end: SequenceEnd,
+    ) -> Result<(), Unusable> {
+        let endpoint = self.endpoint_mut(endpoint)?;
+        let delay_ms = endpoint.respond.delay_ms();
+        endpoint.respond = Respond::Sequence {
+            steps,
+            end,
+            delay_ms,
+        };
+        Ok(())
+    }
+
+    /// Makes an endpoint answer a percentage of the calls with each response, and the rest
+    /// with the server. Its delay stays.
+    pub fn set_random(&mut self, endpoint: &str, choices: Vec<Chance>) -> Result<(), Unusable> {
+        let endpoint = self.endpoint_mut(endpoint)?;
+        let delay_ms = endpoint.respond.delay_ms();
+        endpoint.respond = Respond::Random { choices, delay_ms };
+        Ok(())
+    }
+
+    /// Changes what a response is made of. Its name and delay stay.
+    pub fn set_content(
+        &mut self,
+        endpoint: &str,
+        mock: &str,
+        content: Content,
+    ) -> Result<(), Unusable> {
+        let endpoint = self.endpoint_mut(endpoint)?;
+        let mock = endpoint.mocks.iter_mut().find(|item| item.id == mock);
+        let mock = mock.ok_or(Unusable::Gone)?;
+        match content {
+            Content::Json => {
+                if !matches!(mock.body, Some(MockBody::Text { .. })) {
+                    mock.body = Some(MockBody::Text {
+                        text: "{}".to_owned(),
+                    });
+                    set_content_type(mock, "application/json");
+                }
+                mock.failure = None;
+                mock.status.get_or_insert(200);
+            }
+            Content::File { file, content_type } => {
+                mock.body = Some(MockBody::File { file });
+                set_content_type(mock, &content_type);
+                mock.failure = None;
+                mock.status.get_or_insert(200);
+            }
+            Content::Failure(failure) => {
+                mock.failure = Some(failure);
+                mock.status = None;
+                mock.body = None;
+                mock.headers = Vec::new();
+            }
+        }
+        Ok(())
+    }
+
     fn endpoint_mut(&mut self, id: &str) -> Result<&mut Endpoint, Unusable> {
         self.endpoints.get_mut(id).ok_or(Unusable::Gone)
     }
+}
+
+fn set_content_type(mock: &mut Mock, content_type: &str) {
+    mock.headers
+        .retain(|(name, _)| !name.eq_ignore_ascii_case("content-type"));
+    mock.headers
+        .push(("content-type".to_owned(), content_type.to_owned()));
 }

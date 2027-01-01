@@ -91,6 +91,9 @@
     "Add header" : {
 
     },
+    "Add step" : {
+
+    },
     "after %lld s" : {
 
     },
@@ -124,6 +127,9 @@
     "App name" : {
 
     },
+    "At the end" : {
+
+    },
     "Back" : {
 
     },
@@ -151,6 +157,9 @@
     "Capture paused, traffic passes through" : {
 
     },
+    "Chance" : {
+
+    },
     "Check what to show and drag to reorder" : {
 
     },
@@ -158,6 +167,9 @@
 
     },
     "Choose columns" : {
+
+    },
+    "Choose the file this response sends. It is copied into the project." : {
 
     },
     "Clear" : {
@@ -310,6 +322,9 @@
     "Field" : {
 
     },
+    "File" : {
+
+    },
     "Filter" : {
 
     },
@@ -352,6 +367,9 @@
     "How long it applies" : {
 
     },
+    "How many times" : {
+
+    },
     "How to respond" : {
 
     },
@@ -374,6 +392,9 @@
 
     },
     "iOS, URLSessionConfiguration" : {
+
+    },
+    "JSON" : {
 
     },
     "JSON of the answer" : {
@@ -672,6 +693,9 @@
     "Remove from list" : {
 
     },
+    "Remove step" : {
+
+    },
     "Remove this breakpoint" : {
 
     },
@@ -682,6 +706,9 @@
 
     },
     "Replace the response with" : {
+
+    },
+    "Replace…" : {
 
     },
     "Request" : {
@@ -705,10 +732,16 @@
     "Response body" : {
 
     },
+    "Response for step %lld" : {
+
+    },
     "Response name" : {
 
     },
     "Response stopped" : {
+
+    },
+    "Restart sequence" : {
 
     },
     "Restore default" : {
@@ -798,7 +831,16 @@
     "Something went wrong" : {
 
     },
+    "Start over" : {
+
+    },
     "Status" : {
+
+    },
+    "Stay on the last step" : {
+
+    },
+    "Step %lld" : {
 
     },
     "Stop again when the response comes back" : {
@@ -864,6 +906,9 @@
     "The app gets a network error." : {
 
     },
+    "The app is never answered. There is no status or body to edit." : {
+
+    },
     "The body is not text or is too large to show. It goes as it is." : {
 
     },
@@ -882,10 +927,16 @@
     "The details of this request are no longer kept." : {
 
     },
+    "The file is copied into the project folder. Its type goes in the Content-Type header." : {
+
+    },
     "The JSON you typed" : {
 
     },
     "The mock %@" : {
+
+    },
+    "The next call is the first step again" : {
 
     },
     "The project cannot be made now." : {
@@ -942,7 +993,16 @@
     "This response still has (hidden) values." : {
 
     },
+    "time" : {
+
+    },
     "Time" : {
+
+    },
+    "Timeout" : {
+
+    },
+    "times" : {
 
     },
     "Timing" : {
@@ -960,6 +1020,15 @@
     "Total" : {
 
     },
+    "Totals %lld%%. It must be 100%% or less." : {
+
+    },
+    "Totals %lld%%. The rest goes to the real server." : {
+
+    },
+    "Totals 100%" : {
+
+    },
     "Traffic" : {
 
     },
@@ -967,6 +1036,9 @@
 
     },
     "Type a JSON" : {
+
+    },
+    "Type of response" : {
 
     },
     "Typed at %@" : {

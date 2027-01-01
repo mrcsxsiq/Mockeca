@@ -2,7 +2,7 @@
 
 use mockeca_core::{
     next::{Answer, Next},
-    project::{Endpoint, Mock, MockBody, Respond},
+    project::{Endpoint, Failure, Mock, MockBody, Respond},
 };
 
 use crate::{NameValue, UnmatchedPolicy};
@@ -42,6 +42,13 @@ pub struct NextTime {
     pub unmatched: UnmatchedPolicy,
 }
 
+/// [`mockeca_core::project::Failure`] as the app sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FailureKind {
+    NoConnection,
+    Timeout,
+}
+
 /// A mock, to edit.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct MockDetails {
@@ -54,8 +61,8 @@ pub struct MockDetails {
     pub body: Option<String>,
     /// The file of the project it sends.
     pub file: Option<String>,
-    /// Whether it answers with no response at all.
-    pub failure: bool,
+    /// Set when it answers with no response at all.
+    pub failure: Option<FailureKind>,
     /// Whether the endpoint uses it a single time.
     pub once: bool,
 }
@@ -134,7 +141,10 @@ impl MockDetails {
                 .collect(),
             body,
             file,
-            failure: mock.failure.is_some(),
+            failure: mock.failure.map(|failure| match failure {
+                Failure::NoConnection => FailureKind::NoConnection,
+                Failure::Timeout => FailureKind::Timeout,
+            }),
             once: matches!(&endpoint.respond, Respond::Fixed { answer, once: true, .. } if *answer == mock.id),
         }
     }

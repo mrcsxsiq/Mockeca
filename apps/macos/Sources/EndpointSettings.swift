@@ -73,26 +73,35 @@ struct EndpointSettings: View {
     }
 
     private func mode(of endpoint: EndpointInfo) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("How to respond").font(.headline)
-            // The sequence and the random answer are set up in the files until they get
-            // their screens.
-            Picker("How to respond", selection: .constant(Self.mode(of: endpoint.answer))) {
-                Text("Fixed").tag(0)
-                Text("Sequence").tag(1)
-                Text("Random").tag(2)
+            Picker("How to respond", selection: Binding(
+                get: { ModeKind(endpoint.mode) },
+                set: { mode in Task { await model.set(mode: mode) } }
+            )) {
+                ForEach(ModeKind.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .disabled(true)
-        }
-    }
-
-    static func mode(of answer: NextAnswer) -> Int {
-        switch answer {
-        case .sequence: 1
-        case .random: 2
-        default: 0
+            // There is nothing to pick from.
+            .disabled(endpoint.mocks.isEmpty)
+            switch endpoint.mode {
+            case .fixed:
+                EmptyView()
+            case let .sequence(steps, restarts):
+                SequenceEditor(mocks: endpoint.mocks, steps: steps, restarts: restarts) { steps, restarts in
+                    Task { await model.set(steps: steps, restarts: restarts) }
+                } restart: {
+                    Task { await model.restartSequence() }
+                }
+            case let .random(shares):
+                RandomEditor(mocks: endpoint.mocks, shares: shares) { shares in
+                    Task { await model.set(shares: shares) }
+                }
+                .id(endpoint.id)
+            }
         }
     }
 }
@@ -269,8 +278,8 @@ private struct ResponseList: View {
                     .frame(width: 30, alignment: .leading)
                 Text(verbatim: mock.name).lineLimit(1)
                 Spacer(minLength: 0)
-                if model.inUse == mock.id {
-                    Text("In use")
+                if let tag = model.tag(of: mock.id) {
+                    Text(verbatim: tag)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.orange)
                 }

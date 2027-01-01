@@ -150,7 +150,7 @@ struct ResponseDraft: Equatable {
             headers: [json],
             body: "{\n  \n}",
             file: nil,
-            failure: false,
+            failure: nil,
             once: false
         )
         return ResponseDraft(source: .typed, name: nil, response: response)

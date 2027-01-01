@@ -60,7 +60,7 @@ struct PopupTests {
             headers: [NameValue(name: "x-a", value: "1")],
             body: #"{"status": "declined"}"#,
             file: nil,
-            failure: false,
+            failure: nil,
             once: false
         )
     }
