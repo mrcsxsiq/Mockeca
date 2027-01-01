@@ -9,6 +9,9 @@ mod connector;
 mod handler;
 mod measured;
 mod repeat;
+mod setup;
+#[cfg(test)]
+mod tests;
 
 pub use repeat::CannotRepeat;
 
@@ -39,9 +42,11 @@ use tokio::{
 };
 
 use crate::{
+    approvals::{Approvals, KnownDevice},
     ca::CertificateAuthority,
     capture::{Captures, Record},
     hosts::{HostAction, HostPolicy},
+    lan::LocalNetwork,
     next::{Next, Unusable},
     project::{self, Endpoint, Mock, Project, ProjectError, Rule, Scenario, Unmatched},
     recordings::{self, Recording},
@@ -205,6 +210,8 @@ pub enum Event {
         /// The port of this Mac it arrived at: that of [`RunningProxy::address`], or one of
         /// [`RunningProxy::listen`].
         via: u16,
+        /// The address of the device that sent it, when it is not this Mac.
+        from: Option<IpAddr>,
         at: SystemTime,
     },
     /// The app has the whole answer of a request.
@@ -265,6 +272,12 @@ pub enum Event {
     Blocked {
         host: String,
     },
+    /// A device of the network that the user did not decide about tried to use the proxy. Said
+    /// again when more is known of what it is.
+    DeviceAsks {
+        address: IpAddr,
+        name: String,
+    },
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -282,6 +295,8 @@ pub struct RunningProxy {
     shared: Arc<Shared>,
     server: Server,
     listening: Vec<Listening>,
+    /// The port open to the local network, and the address it is on.
+    network: Option<(IpAddr, Listening)>,
 }
 
 /// What a port of the proxy is made of, to open another.
@@ -609,16 +624,73 @@ impl RunningProxy {
 
     /// Stops taking connections. Those still open after a moment are dropped.
     pub async fn stop(self) {
-        let mut tasks = Vec::new();
-        for listening in self.listening {
-            let _ = listening.stop.send(());
-            tasks.push(listening.task);
-        }
-        let deadline = tokio::time::Instant::now() + STOP_WAIT;
-        for mut task in tasks {
-            if tokio::time::timeout_at(deadline, &mut task).await.is_err() {
-                task.abort();
+        let network = self.network.map(|(_, listening)| listening);
+        end(self.listening.into_iter().chain(network)).await;
+    }
+
+    /// Uses the approvals kept in a file, in place of those of this run only.
+    pub fn set_approvals(&self, approvals: Approvals) {
+        *self.shared.approvals() = approvals;
+    }
+
+    /// Opens the proxy to the local network, on the port it already has, or closes it. It is
+    /// open while a device is being connected, or while one of this network is allowed.
+    /// Returns the address devices reach it at.
+    pub async fn follow_network(
+        &mut self,
+        connecting: bool,
+        network: Option<&LocalNetwork>,
+    ) -> Result<Option<SocketAddr>, ProxyError> {
+        let wanted = {
+            let mut approvals = self.shared.approvals();
+            approvals.on_network(network.map_or("", |network| &network.router));
+            let wanted = connecting || approvals.any_allowed();
+            network.filter(|_| wanted).map(|network| network.address)
+        };
+
+        if self.network.as_ref().map(|(address, _)| *address) != wanted {
+            if let Some((_, listening)) = self.network.take() {
+                self.shared.set_network_address(None);
+                end([listening]).await;
             }
+            if let Some(address) = wanted {
+                let listener = TcpListener::bind((address, self.address.port())).await?;
+                let listening = serve(&self.server, listener, self.shared.clone())?;
+                self.shared.set_network_address(Some(address));
+                self.network = Some((address, listening));
+            }
+        }
+        let port = self.address.port();
+        Ok(wanted.map(|address| SocketAddr::new(address, port)))
+    }
+
+    /// Lets a device use the proxy, or not. `false` when it never tried.
+    pub fn decide_device(&self, address: IpAddr, allowed: bool) -> std::io::Result<bool> {
+        self.shared.approvals().decide(address, allowed)
+    }
+
+    /// Drops what was said about a device, which is asked about again.
+    pub fn forget_device(&self, address: IpAddr) -> std::io::Result<bool> {
+        self.shared.approvals().forget(address)
+    }
+
+    /// The devices of this network the user decided about.
+    pub fn known_devices(&self) -> Vec<KnownDevice> {
+        self.shared.approvals().devices()
+    }
+}
+
+/// Stops taking connections on ports. Those still open after a moment are dropped.
+async fn end(listening: impl IntoIterator<Item = Listening>) {
+    let mut tasks = Vec::new();
+    for listening in listening {
+        let _ = listening.stop.send(());
+        tasks.push(listening.task);
+    }
+    let deadline = tokio::time::Instant::now() + STOP_WAIT;
+    for mut task in tasks {
+        if tokio::time::timeout_at(deadline, &mut task).await.is_err() {
+            task.abort();
         }
     }
 }
@@ -642,6 +714,10 @@ pub async fn start(
 
     let listener = TcpListener::bind(config.listen).await?;
     let shared = Arc::new(Shared {
+        certificate_pem: config.authority.certificate_pem().to_owned(),
+        approvals: Mutex::default(),
+        network: Mutex::default(),
+        ports: Mutex::default(),
         hosts: Mutex::new(Hosts::new(config.hosts)),
         session: Mutex::default(),
         folder: Mutex::default(),
@@ -669,6 +745,7 @@ pub async fn start(
         shared,
         server,
         listening: vec![listening],
+        network: None,
     })
 }
 
@@ -679,6 +756,7 @@ fn serve(
     shared: Arc<Shared>,
 ) -> Result<Listening, ProxyError> {
     let via = listener.local_addr()?.port();
+    shared.ports().insert(via);
     let (stop, stopped) = oneshot::channel::<()>();
     let proxy = Proxy::builder()
         .with_listener(listener)
@@ -726,6 +804,13 @@ impl Hosts {
 }
 
 struct Shared {
+    /// The certificate devices install.
+    certificate_pem: String,
+    approvals: Mutex<Approvals>,
+    /// The address of this Mac on the local network, while the proxy is open to it.
+    network: Mutex<Option<IpAddr>>,
+    /// The ports the proxy listens on.
+    ports: Mutex<HashSet<u16>>,
     /// The user can change it while the proxy runs, as well as what follows.
     hosts: Mutex<Hosts>,
     session: Mutex<Session>,
@@ -770,6 +855,24 @@ impl Shared {
             let mut scenarios = session.project().scenarios.iter();
             scenarios.any(|scenario| scenario.name == name)
         })
+    }
+
+    fn approvals(&self) -> MutexGuard<'_, Approvals> {
+        self.approvals
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn ports(&self) -> MutexGuard<'_, HashSet<u16>> {
+        self.ports.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn network_address(&self) -> Option<IpAddr> {
+        *self.network.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn set_network_address(&self, address: Option<IpAddr>) {
+        *self.network.lock().unwrap_or_else(PoisonError::into_inner) = address;
     }
 
     fn hosts(&self) -> MutexGuard<'_, Hosts> {

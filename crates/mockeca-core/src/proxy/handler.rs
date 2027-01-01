@@ -1,6 +1,7 @@
 //! What happens to one request, in the order of SPEC section 3.
 
 use std::{
+    collections::HashSet,
     error::Error,
     net::IpAddr,
     sync::{Arc, atomic::Ordering},
@@ -16,7 +17,7 @@ use hudsucker::{
         body::{Body as _, Bytes, Frame},
         header::{
             CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue,
-            TRANSFER_ENCODING,
+            TRANSFER_ENCODING, USER_AGENT,
         },
     },
     hyper_util::client::legacy::{self, connect::HttpInfo},
@@ -24,8 +25,10 @@ use hudsucker::{
 
 use super::{
     By, Changes, Decision, Event, Origin, Shared, Side, Step, connector::Link, measured::Measured,
+    setup,
 };
 use crate::{
+    approvals::Verdict,
     capture::{Answer, Kept, Message, Record},
     dynamic, encoding,
     facts::Facts,
@@ -86,6 +89,47 @@ impl Handler {
         }
     }
 
+    /// What the proxy says itself: to a device that may not use it, and to whoever asks for
+    /// its own address. `None` for a request to carry.
+    pub(super) fn gate(&self, device: IpAddr, req: &Request<Body>) -> Option<Response<Body>> {
+        let device = device.to_canonical();
+        let agent = req
+            .headers()
+            .get(USER_AGENT)
+            .and_then(|value| value.to_str().ok());
+        let own_address = self.shared.network_address();
+        let remote = !device.is_loopback() && own_address != Some(device);
+        let verdict = if remote {
+            self.shared.approvals().admit(device, agent)
+        } else {
+            Verdict::Allowed
+        };
+        if let Verdict::Ask(name) = &verdict {
+            let (address, name) = (device, name.clone());
+            self.shared.send(Event::DeviceAsks { address, name });
+        }
+
+        // The certificate is for whoever asks: a device installs it before it is allowed.
+        if is_own(req.uri(), own_address, &self.shared.ports()) {
+            if req.method() == Method::CONNECT {
+                return Some(plain(StatusCode::FORBIDDEN, "This is the Mockeca proxy.\n"));
+            }
+            let agent = agent.unwrap_or_default();
+            let page = setup::page(req.uri().path(), agent, &self.shared.certificate_pem);
+            return Some(page);
+        }
+        if verdict != Verdict::Allowed {
+            let wait = "This device waits to be allowed in Mockeca, on the Mac.\n";
+            return Some(plain(StatusCode::FORBIDDEN, wait));
+        }
+        // What only this Mac can reach stays so.
+        if remote && req.uri().host().is_some_and(is_loopback) {
+            let refused = "Mockeca does not carry requests of a device to the Mac itself.\n";
+            return Some(plain(StatusCode::FORBIDDEN, refused));
+        }
+        None
+    }
+
     /// A request to a host that is read.
     async fn read(
         &mut self,
@@ -107,7 +151,16 @@ impl Handler {
             started,
         );
         shared.captures().insert(id, record);
-        shared.send(request_event(id, &method, &uri, host.clone(), self.via));
+        let from = (!device.is_loopback() && shared.network_address() != Some(device))
+            .then(|| device.to_canonical());
+        shared.send(request_event(
+            id,
+            &method,
+            &uri,
+            host.clone(),
+            self.via,
+            from,
+        ));
         shared.log(id, Step::Host);
         let req = self.copied(id, req);
 
@@ -834,8 +887,12 @@ impl Handler {
 impl HttpHandler for Handler {
     async fn handle_request(&mut self, ctx: &HttpContext, req: Request<Body>) -> RequestOrResponse {
         self.current = None;
+        // Before anything else, and with the capture paused too: a proxy open to the network
+        // must not carry the requests of whoever finds it.
+        if let Some(response) = self.gate(ctx.client_addr.ip(), &req) {
+            return response.into();
+        }
         let Some(host) = req.uri().host().map(str::to_owned) else {
-            // Someone opened the address of the proxy as if it were a site.
             return plain(StatusCode::BAD_REQUEST, "This is the Mockeca proxy.\n").into();
         };
         if self.shared.paused() {
@@ -886,6 +943,29 @@ impl HttpHandler for Handler {
                 .host()
                 .is_some_and(|host| self.shared.action(host) == HostAction::Read)
     }
+}
+
+/// Whether a request asks for the proxy itself: with no host, as a browser does that opens
+/// its address, or with that address, as one that already uses it does.
+fn is_own(uri: &Uri, network: Option<IpAddr>, ports: &HashSet<u16>) -> bool {
+    let Some(host) = uri.host() else {
+        return true;
+    };
+    let address = host.trim_matches(['[', ']']).parse::<IpAddr>().ok();
+    let mine = address.is_some_and(|address| address.is_loopback() || network == Some(address));
+    mine && ports.contains(&uri.port_u16().unwrap_or(80))
+}
+
+/// Whether a host of a URL is this Mac as seen by itself.
+fn is_loopback(host: &str) -> bool {
+    let host = host.trim_matches(['[', ']']).trim_end_matches('.');
+    let address = host.parse::<IpAddr>();
+    host.eq_ignore_ascii_case("localhost")
+        || host.to_ascii_lowercase().ends_with(".localhost")
+        || address.is_ok_and(|address| {
+            let address = address.to_canonical();
+            address.is_loopback() || address.is_unspecified()
+        })
 }
 
 /// Notices that the app stopped waiting for an answer that never comes.
@@ -968,7 +1048,14 @@ async fn buffered(req: Request<Body>) -> Result<(Request<Body>, String), String>
     ))
 }
 
-fn request_event(id: u64, method: &Method, uri: &Uri, host: String, via: u16) -> Event {
+fn request_event(
+    id: u64,
+    method: &Method,
+    uri: &Uri,
+    host: String,
+    via: u16,
+    from: Option<IpAddr>,
+) -> Event {
     Event::Request {
         id,
         method: method.to_string(),
@@ -979,6 +1066,7 @@ fn request_event(id: u64, method: &Method, uri: &Uri, host: String, via: u16) ->
             .path_and_query()
             .map_or_else(|| "/".to_owned(), ToString::to_string),
         via,
+        from,
         at: SystemTime::now(),
     }
 }

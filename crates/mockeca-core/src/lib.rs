@@ -1,6 +1,7 @@
 //! The Mockeca engine. It never depends on user interface code.
 
 pub mod android;
+pub mod approvals;
 pub mod ca;
 pub mod capture;
 pub mod devices;
@@ -11,6 +12,7 @@ mod encoding;
 pub mod facts;
 pub mod hosts;
 mod json_text;
+pub mod lan;
 pub mod mask;
 pub mod matching;
 mod mock;

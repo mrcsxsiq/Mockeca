@@ -6,11 +6,12 @@ use std::{
     net::{Ipv4Addr, SocketAddr},
     path::{Path, PathBuf},
     process::Command,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::AtomicBool},
     time::{Duration, SystemTime},
 };
 
 use mockeca_core::{
+    approvals::Approvals,
     ca::CertificateAuthority,
     capture::Record,
     devices::{self, Devices},
@@ -24,6 +25,7 @@ use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 
 mod details;
 mod endpoints;
+mod network;
 mod next;
 mod popup;
 mod recordings;
@@ -33,6 +35,7 @@ mod scenarios;
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
 };
+pub use network::{DeviceInfo, NetworkAddress};
 pub use next::{FailureKind, MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
 pub use popup::{HeldAnswer, RequestChanges, ResponseChanges};
 
@@ -94,6 +97,8 @@ pub enum TrafficEvent {
         target: String,
         /// The port of this Mac it arrived at, which says from which device.
         via: u16,
+        /// The address of the device of the network that sent it.
+        from: Option<String>,
         at: SystemTime,
     },
     /// The app has the whole answer of a request.
@@ -149,6 +154,11 @@ pub enum TrafficEvent {
     },
     Blocked {
         host: String,
+    },
+    /// A device of the network that the user did not decide about tried to use the proxy.
+    DeviceAsks {
+        address: String,
+        name: String,
     },
 }
 
@@ -273,6 +283,7 @@ impl TrafficEvent {
                 port,
                 target,
                 via,
+                from,
                 at,
             } => Self::Request {
                 id,
@@ -282,6 +293,7 @@ impl TrafficEvent {
                 port,
                 target,
                 via,
+                from: from.map(|address| address.to_string()),
                 at,
             },
             Event::Done {
@@ -314,6 +326,10 @@ impl TrafficEvent {
             Event::Failed { id, reason } => Self::Failed { id, reason },
             Event::PassedThrough { host, listed } => Self::PassedThrough { host, listed },
             Event::Blocked { host } => Self::Blocked { host },
+            Event::DeviceAsks { address, name } => Self::DeviceAsks {
+                address: address.to_string(),
+                name,
+            },
         })
     }
 }
@@ -347,6 +363,8 @@ pub struct Engine {
     watcher: Mutex<Option<AbortHandle>>,
     /// The port of each emulator connected so far, by serial number.
     ports: Mutex<HashMap<String, u16>>,
+    /// Whether the app shows how to connect a device of the network.
+    connecting_device: AtomicBool,
 }
 
 #[uniffi::export]
@@ -360,6 +378,7 @@ impl Engine {
             listener: Mutex::default(),
             watcher: Mutex::default(),
             ports: Mutex::default(),
+            connecting_device: AtomicBool::new(false),
         }))
     }
 
@@ -379,6 +398,8 @@ impl Engine {
             .block_on(proxy::start(config, sender))
             .map_err(failed)?;
         let port = proxy.address().port();
+        let undo_file = devices::undo_file().ok_or_else(|| failed("HOME is not set"))?;
+        proxy.set_approvals(Approvals::load(&undo_file.with_file_name("devices.json")));
         *lock(&self.listener) = Some(listener.clone());
         self.runtime.spawn(forward(events, listener));
         *lock(&self.proxy) = Some(proxy);
@@ -390,10 +411,12 @@ impl Engine {
             helper.arg("restore-helper").arg(file);
             helper
         };
-        let undo_file = devices::undo_file().ok_or_else(|| failed("HOME is not set"))?;
         let mut devices = Devices::new(undo_file, helper, port, certificate);
         devices.recover().map_err(failed)?;
         *lock(&self.devices) = Some(devices);
+        // A device allowed before finds the proxy again. A network that refuses it must not
+        // stop the app from starting.
+        let _ = self.follow_network();
         Ok(port)
     }
 
@@ -1442,6 +1465,39 @@ mod tests {
         assert_eq!(engine.endpoints(), []);
         assert!(!folder.join("endpoints/get-a.json").exists());
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_device_is_decided_about_only_after_it_asks() {
+        let engine = Engine::new().unwrap();
+        assert!(
+            engine.decide_device("192.168.0.52", true).is_err(),
+            "not running"
+        );
+        assert!(engine.forget_device("192.168.0.52").is_err(), "not running");
+        assert!(engine.set_connecting_device(false).is_err(), "not running");
+        assert_eq!(engine.known_devices(), []);
+
+        let (sender, _events) = mpsc::unbounded_channel();
+        let config = Config {
+            listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            hosts: HostPolicy::default(),
+            authority: CertificateAuthority::load_or_create(&InMemory::default()).unwrap(),
+            extra_roots: Vec::new(),
+        };
+        let proxy = engine.runtime.block_on(proxy::start(config, sender));
+        *lock(&engine.proxy) = Some(proxy.unwrap());
+
+        // With no device being connected and none allowed, nothing is opened.
+        assert_eq!(engine.set_connecting_device(false).unwrap(), None);
+        assert!(engine.decide_device("here", true).is_err());
+        assert!(
+            engine.decide_device("192.168.0.52", true).is_err(),
+            "never asked"
+        );
+        engine.forget_device("192.168.0.52").unwrap();
+        assert_eq!(engine.known_devices(), []);
+        assert_eq!(engine.stop(), [] as [String; 0]);
     }
 
     #[derive(Default)]
