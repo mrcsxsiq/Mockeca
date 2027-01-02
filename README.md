@@ -4,7 +4,7 @@
 
 A native macOS app that shows the HTTP traffic of your mobile app and mocks it, in the same window.
 
-> **Status: early development.** There is nothing to download yet. The images below are prototypes with invented data.
+> **Status: early development.** The first builds are not signed by Apple yet (see [Install](#install)). The images below are prototypes with invented data.
 
 ![Traffic list with the inspector open](design/screens/02-main-window.png)
 
@@ -19,6 +19,22 @@ Going from "I see this response" to "next time return this edited version" takes
 ![A request held at a breakpoint](design/screens/08-breakpoint-in-main-window.png)
 
 It is built with a Rust engine and a SwiftUI interface, for macOS 15 or later on Apple Silicon.
+
+## Install
+
+For macOS 15 or later on Apple Silicon. Download the disk image from [Releases](https://github.com/mrcsxsiq/Mockeca/releases) and drag Mockeca to Applications, or use Homebrew:
+
+```sh
+brew install --cask mrcsxsiq/tap/mockeca
+```
+
+A build with `unsigned` in its file name has no Apple Developer ID, so macOS blocks it. Check that the file you have is the one published, with the `.sha256` file downloaded next to it:
+
+```sh
+shasum -a 256 -c Mockeca-*.dmg.sha256
+```
+
+Then open Mockeca once, go to System Settings > Privacy & Security and choose **Open Anyway**.
 
 ## Build
 
@@ -115,3 +131,5 @@ Copyright (c) 2026 Marcos Paulo Farias.
 Mockeca is free software under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`), with no warranty.
 
 The licence does not grant rights to the Mockeca name or icon: a modified version needs its own.
+
+The libraries inside the app keep their own licences. Their notices are in `THIRD-PARTY-LICENCES.txt`, in the disk image and in the app.
