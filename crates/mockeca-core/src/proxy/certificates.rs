@@ -2,7 +2,10 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use hudsucker::{
@@ -22,6 +25,7 @@ struct Kept {
     authority: CertificateAuthority,
     provider: Arc<CryptoProvider>,
     cache: Mutex<HashMap<String, Arc<ServerConfig>>>,
+    http2: AtomicBool,
 }
 
 impl Certificates {
@@ -30,7 +34,19 @@ impl Certificates {
             authority,
             provider,
             cache: Mutex::default(),
+            http2: AtomicBool::new(true),
         }))
+    }
+
+    /// Offers HTTP/2 to the apps, or not.
+    pub fn set_http2(&self, on: bool) {
+        let mut cache = self
+            .0
+            .cache
+            .lock()
+            .expect("no panic while the cache is held");
+        self.0.http2.store(on, Ordering::Relaxed);
+        cache.clear();
     }
 }
 
@@ -54,7 +70,10 @@ impl Issuer for Certificates {
                     .with_no_client_auth()
                     .with_single_cert(vec![leaf.certificate], leaf.private_key)
                     .expect("key of the certificate");
-                config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+                config.alpn_protocols = vec![b"http/1.1".to_vec()];
+                if kept.http2.load(Ordering::Relaxed) {
+                    config.alpn_protocols.insert(0, b"h2".to_vec());
+                }
                 Arc::new(config)
             })
             .clone()

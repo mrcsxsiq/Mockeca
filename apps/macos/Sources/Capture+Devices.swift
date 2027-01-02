@@ -30,6 +30,20 @@ extension Capture {
         )
     }
 
+    func connectEmulators() {
+        let installation = String(
+            localized: """
+            To read HTTPS, install the certificate once: search for "CA certificate" in the Settings of the \
+            emulator and pick mockeca-ca.crt in Downloads.
+            """
+        )
+        connect(then: installation, ownPorts: true) { try $0.connectEmulators() }
+    }
+
+    func connectSimulators() {
+        connect(then: nil, ownPorts: false) { try $0.connectSimulators() }
+    }
+
     private func onEngine(_ work: @escaping @Sendable (Engine) throws -> Void) async -> Bool {
         guard let engine else { return false }
         let done: Void? = await perform { try work(engine) }

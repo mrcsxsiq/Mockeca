@@ -77,6 +77,19 @@ final class LiveModel {
     private static let closedLimit = 100
 
     var actions = LiveActions.none
+    /// Whether the connections are listed, as chosen in Settings. Nothing is held while not.
+    var enabled = true {
+        didSet {
+            guard !enabled else { return }
+            stopRepeating()
+            if holding {
+                holding = false
+            }
+            connections = []
+            selected = nil
+        }
+    }
+
     /// Waits between two sends of a repeated message.
     var pause: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
@@ -127,7 +140,7 @@ final class LiveModel {
     }
 
     func apply(_ batch: [TrafficEvent]) {
-        for event in batch {
+        for event in batch where enabled {
             switch event {
             case let .opened(id, kind, host, target):
                 let path = String(target.prefix { $0 != "?" })

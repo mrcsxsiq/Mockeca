@@ -279,7 +279,8 @@ async fn echo(req: Request<Incoming>) -> Result<Response<BoxBody<Bytes, Infallib
     if req.uri().path() == "/events" {
         return Ok(events(&req));
     }
-    let mut response = Response::builder().status(201);
+    let version = format!("{:?}", req.version());
+    let mut response = Response::builder().status(201).header("x-version", version);
     if let Some(encoding) = req.headers().get("x-encoding") {
         response = response.header("content-encoding", encoding);
     }

@@ -679,6 +679,43 @@ impl Engine {
         Ok(())
     }
 
+    /// Moves the proxy to another port and returns it. Disconnect the devices first: they
+    /// point at the old one.
+    pub fn set_port(&self, port: u16) -> Result<u16, EngineError> {
+        let port = {
+            let mut proxy = lock(&self.proxy);
+            let proxy = proxy
+                .as_mut()
+                .ok_or_else(|| failed("the proxy is not running"))?;
+            self.runtime.block_on(proxy.move_to(port)).map_err(failed)?
+        };
+        if let Some(devices) = lock(&self.devices).as_mut() {
+            devices.set_port(port);
+        }
+        // A device allowed before finds the proxy again.
+        let _ = self.follow_network();
+        Ok(port)
+    }
+
+    /// Speaks HTTP/2 where it can, or HTTP/1.1 only.
+    pub fn set_http2(&self, on: bool) {
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.set_http2(on);
+        }
+    }
+
+    /// How many exchanges are remembered.
+    pub fn set_kept(&self, count: u32) {
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.set_kept(count as usize);
+        }
+    }
+
+    /// Points this Mac at the proxy, until [`Engine::disconnect`].
+    pub fn use_mac_proxy(&self) -> Result<(), EngineError> {
+        self.with_devices(Devices::use_system_proxy).map(|_| ())
+    }
+
     /// While paused, traffic goes straight to the server, unseen.
     pub fn set_paused(&self, paused: bool) {
         if let Some(proxy) = lock(&self.proxy).as_ref() {

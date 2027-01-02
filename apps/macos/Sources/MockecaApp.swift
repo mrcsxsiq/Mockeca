@@ -43,6 +43,10 @@ struct MockecaApp: App {
             CaptureCommands(capture: delegate.capture)
             RequestCommands()
         }
+
+        Settings {
+            SettingsView(model: delegate.capture.settings)
+        }
     }
 }
 

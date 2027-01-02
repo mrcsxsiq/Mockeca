@@ -71,6 +71,19 @@ struct LiveModelTests {
         #expect(model.text == "two")
     }
 
+    @Test func turnedOffNothingIsListedOrHeld() {
+        let model = model()
+        model.holding = true
+
+        model.enabled = false
+        model.apply([.opened(id: 2, kind: .webSocket, host: "api.example.com", target: "/other")])
+
+        #expect(model.connections.isEmpty)
+        #expect(model.selected == nil)
+        #expect(!model.holding)
+        #expect(engine.holding == false)
+    }
+
     @Test func aHeldMessageStaysInFrontAndIsReleasedAsItIsOrAsEdited() {
         let model = model()
         model.holding = true

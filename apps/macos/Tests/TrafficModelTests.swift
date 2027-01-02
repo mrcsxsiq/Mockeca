@@ -82,6 +82,15 @@ struct TrafficModelTests {
         #expect(traffic.rows.last?.outcome == .answered(201))
     }
 
+    @Test func aSmallerLimitLetsTheOldestGo() {
+        let traffic = TrafficModel()
+        traffic.apply((1 ... 5).map(request))
+
+        traffic.limit = 2
+
+        #expect(traffic.rows.map(\.request) == [4, 5])
+    }
+
     @Test func clearingForgetsTheRows() {
         let traffic = TrafficModel()
         traffic.apply([request(1)])

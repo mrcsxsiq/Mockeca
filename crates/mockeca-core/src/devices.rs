@@ -97,6 +97,12 @@ impl Devices {
         self.port
     }
 
+    /// The proxy moved. Call [`Devices::disconnect`] first: what is connected points at the
+    /// old port.
+    pub fn set_port(&mut self, port: u16) {
+        self.port = port;
+    }
+
     pub fn set_company_proxy(&mut self, set: bool) {
         self.company_proxy = set;
     }

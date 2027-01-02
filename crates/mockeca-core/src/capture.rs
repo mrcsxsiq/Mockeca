@@ -21,7 +21,7 @@ use crate::{encoding, mask::Mask};
 pub const BODY_LIMIT: usize = 10 * 1024 * 1024;
 /// The most that all the bodies take together: the oldest go first.
 const TOTAL_LIMIT: usize = 256 * 1024 * 1024;
-/// The most exchanges that are remembered, as many as the table of the app shows.
+/// The most exchanges that are remembered, unless the user chooses another number.
 const COUNT_LIMIT: usize = 10_000;
 /// The most messages of one connection that are kept: the oldest go first.
 pub const MESSAGE_LIMIT: usize = 1_000;
@@ -411,17 +411,34 @@ fn quoted(text: &str) -> String {
 }
 
 /// The exchanges that are remembered, by id.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Captures {
     records: BTreeMap<u64, Record>,
     bytes: usize,
+    /// The most exchanges remembered.
+    limit: usize,
+}
+
+impl Default for Captures {
+    fn default() -> Self {
+        Self {
+            records: BTreeMap::new(),
+            bytes: 0,
+            limit: COUNT_LIMIT,
+        }
+    }
 }
 
 impl Captures {
+    pub fn set_limit(&mut self, limit: usize) {
+        self.limit = limit;
+        self.trim(limit, TOTAL_LIMIT);
+    }
+
     pub fn insert(&mut self, id: u64, record: Record) {
         self.bytes += record.weight();
         self.records.insert(id, record);
-        self.trim(COUNT_LIMIT, TOTAL_LIMIT);
+        self.trim(self.limit, TOTAL_LIMIT);
     }
 
     /// Changes one that is still remembered.
@@ -432,7 +449,7 @@ impl Captures {
         let before = record.weight();
         change(record);
         self.bytes = self.bytes - before + record.weight();
-        self.trim(COUNT_LIMIT, TOTAL_LIMIT);
+        self.trim(self.limit, TOTAL_LIMIT);
     }
 
     pub fn get(&self, id: u64) -> Option<&Record> {
@@ -440,7 +457,8 @@ impl Captures {
     }
 
     pub fn clear(&mut self) {
-        *self = Self::default();
+        self.records.clear();
+        self.bytes = 0;
     }
 
     pub fn remove(&mut self, id: u64) {

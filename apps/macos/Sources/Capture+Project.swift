@@ -80,3 +80,20 @@ extension Capture {
         return project != nil
     }
 }
+
+/// Opening the folder of a project.
+extension Capture {
+    /// Asks for a project folder, whose mocks, rules and scenarios then answer.
+    func chooseProject() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.message = String(localized: "Choose a project folder, such as Name.mockeca.")
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        openProject(at: folder)
+    }
+
+    func openProject(at folder: URL) {
+        Task { await open(folder) }
+    }
+}

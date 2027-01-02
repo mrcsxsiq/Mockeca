@@ -91,6 +91,10 @@ struct HeldRequest: Identifiable, Equatable {
 final class TrafficModel {
     /// The oldest rows go away past this many (SPEC section 9).
     static let limit = 10000
+    /// The rows kept, as chosen in Settings.
+    var limit = TrafficModel.limit {
+        didSet { trim() }
+    }
 
     private(set) var rows: [TrafficRow] = []
     /// The rows that are requests, and not hosts that are not read. Kept, and not counted each time.
@@ -371,7 +375,7 @@ final class TrafficModel {
     }
 
     private func trim() {
-        let extra = rows.count - Self.limit
+        let extra = rows.count - limit
         guard extra > 0 else { return }
         requestCount -= rows.prefix(extra).count { !$0.method.isEmpty }
         rows.removeFirst(extra)

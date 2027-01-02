@@ -188,6 +188,9 @@
         }
       }
     },
+    "%lld requests" : {
+
+    },
     "%lld s" : {
 
     },
@@ -521,6 +524,9 @@
     "Compact" : {
 
     },
+    "Company proxy" : {
+
+    },
     "Conditional breakpoint" : {
 
     },
@@ -810,6 +816,9 @@
     "File" : {
 
     },
+    "Fill this in if your network only reaches the internet through a proxy." : {
+
+    },
     "Filter" : {
 
     },
@@ -842,6 +851,9 @@
 
     },
     "Format" : {
+
+    },
+    "Free" : {
 
     },
     "From the app" : {
@@ -911,6 +923,9 @@
 
     },
     "How to respond" : {
+
+    },
+    "HTTP/2" : {
 
     },
     "HTTPS" : {
@@ -1031,6 +1046,9 @@
     "Keep %@" : {
 
     },
+    "Keep in traffic" : {
+
+    },
     "Kind of device" : {
 
     },
@@ -1078,6 +1096,9 @@
 
     },
     "Lost on the %@ network of the device" : {
+
+    },
+    "macOS proxy" : {
 
     },
     "Match by" : {
@@ -1462,6 +1483,9 @@
     "Open the simulator" : {
 
     },
+    "Open when I log in to this Mac" : {
+
+    },
     "Open window" : {
 
     },
@@ -1546,6 +1570,9 @@
     "Point the camera at the QR code and install the downloaded profile in Settings." : {
 
     },
+    "Port" : {
+
+    },
     "Prepare emulator" : {
 
     },
@@ -1571,6 +1598,12 @@
 
     },
     "Protocol" : {
+
+    },
+    "Protocols" : {
+
+    },
+    "Proxy" : {
 
     },
     "Proxy listening on port %@" : {
@@ -1983,6 +2016,9 @@
     "SSE, open, ^[%lld message](inflect: true)" : {
 
     },
+    "Start capturing" : {
+
+    },
     "Start over" : {
 
     },
@@ -2191,6 +2227,9 @@
     "The JSON you typed" : {
 
     },
+    "The macOS proxy goes back to normal when Mockeca quits, even if it crashes." : {
+
+    },
     "The mock %@" : {
 
     },
@@ -2392,6 +2431,9 @@
     "Turn Off Scenario" : {
 
     },
+    "Turn on the macOS proxy" : {
+
+    },
     "Type" : {
 
     },
@@ -2426,6 +2468,9 @@
 
     },
     "Use %@" : {
+
+    },
+    "Use a number between 1024 and 65535" : {
 
     },
     "Use Folder" : {
@@ -2482,6 +2527,9 @@
     "WebSocket and SSE connections of the hosts you read appear here." : {
 
     },
+    "WebSocket and SSE in Live messages" : {
+
+    },
     "WebSocket and SSE messages, one by one" : {
 
     },
@@ -2513,6 +2561,9 @@
 
     },
     "When" : {
+
+    },
+    "When Mockeca opens" : {
 
     },
     "When you are done, set Configure Proxy back to Off, or the iPhone loses its internet when Mockeca closes." : {
