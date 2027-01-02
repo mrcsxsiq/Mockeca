@@ -12,6 +12,8 @@ module Approvals
   OWN_CHECKS = ['Evaluate approvals', 'Note the review'].freeze
   # Shown with each approval of the review bot, in a comment of its own.
   PICTURE = '.github/review/approved.png'
+  # What takes its place when the approval is gone.
+  LOST_PICTURE = '.github/review/approval-lost.png'
   # How that comment is found again. The page does not show it.
   MARK = /\A<!-- mockeca-approval (\h{40}) -->/
 
@@ -57,22 +59,21 @@ module Approvals
 
   # The comment that shows an approval: only the picture, and a hidden mark with the commit.
   def self.picture_comment(repo:, head:)
-    "<!-- mockeca-approval #{head} -->\n#{picture(repo)}"
+    "<!-- mockeca-approval #{head} -->\n#{picture(repo, PICTURE, 'PR approved. LGTM')}"
   end
 
-  # What that comment becomes once the approval is gone: struck through, the picture folded away.
+  # What that comment becomes once the approval is gone: the picture in grey and crossed out.
   def self.lost_comment(repo:, commit:, why:)
     "<!-- mockeca-approval-lost #{commit} -->\n" \
-      "~~PR approved · LGTM~~\n\n" \
-      "The approval of #{commit[0, 7]} no longer counts: #{why}.\n\n" \
-      "<details><summary>Show the picture</summary>\n\n#{picture(repo)}\n\n</details>"
+      "#{picture(repo, LOST_PICTURE, 'Approval lost')}\n\n" \
+      "Approval of `#{commit[0, 7]}` lost: #{why}."
   end
 
-  # The picture is read from the default branch.
-  def self.picture(repo)
-    url = "https://raw.githubusercontent.com/#{repo}/HEAD/#{PICTURE}"
+  # A picture is read from the default branch.
+  def self.picture(repo, path, text)
+    url = "https://raw.githubusercontent.com/#{repo}/HEAD/#{path}"
 
-    "<img src=\"#{url}\" width=\"600\" alt=\"PR approved. LGTM\">"
+    "<img src=\"#{url}\" width=\"600\" alt=\"#{text}\">"
   end
 
   # The comments of the bot that still show an approval, each with its commit. A mark that anyone
@@ -84,7 +85,7 @@ module Approvals
     end
   end
 
-  # What to do with the comments after a look at a pull request: the ones to strike, each with
+  # What to do with the comments after a look at a pull request: the ones to cross out, each with
   # its commit and why, and whether the approval of +head+ still has to be shown.
   def self.pictures(comments:, reviews:, head:)
     shown = shown(comments)

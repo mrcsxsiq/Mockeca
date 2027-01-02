@@ -81,11 +81,11 @@ def comments_of(number)
 end
 
 # Each approval of the review bot has a comment with the picture. The one of an approval that is
-# gone is struck through, never removed.
+# gone gets the picture crossed out; it is never removed.
 def show_approval(number, reviews, head)
   lost, missing = Approvals.pictures(comments: comments_of(number), reviews: reviews, head: head)
   lost.each do |comment, commit, why|
-    change("strike the comment of the approval of #{commit[0, 7]}", '-X', 'PATCH',
+    change("cross out the picture of the approval of #{commit[0, 7]}", '-X', 'PATCH',
            "repos/#{REPO}/issues/comments/#{comment['id']}",
            '-f', "body=#{Approvals.lost_comment(repo: REPO, commit: commit, why: why)}",
            token: ENV.fetch('REVIEW_TOKEN', nil))

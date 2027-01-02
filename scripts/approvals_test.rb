@@ -122,34 +122,35 @@ class ApprovalsTest < Minitest::Test
     assert_equal [[], false], pictures([shown_for(NEW)], approval)
   end
 
-  def test_a_newer_commit_strikes_the_approval_of_the_older_one
+  def test_a_newer_commit_crosses_out_the_approval_of_the_older_one
     old = review(Approvals::BOT, state: 'DISMISSED', commit: OLD)
 
     assert_equal [[[1, 'a newer commit was pushed']], false], pictures([shown_for(OLD)], old)
-    # Approved again: the old comment is struck and the new approval gets its own.
+    # Approved again: the old comment is crossed out and the new approval gets its own.
     assert_equal [[[1, 'a newer commit was pushed']], true],
                  pictures([shown_for(OLD)], old, review(Approvals::BOT, commit: NEW))
   end
 
-  def test_a_dismissed_approval_is_struck
+  def test_a_dismissed_approval_is_crossed_out
     dismissed = review(Approvals::BOT, state: 'DISMISSED', commit: NEW)
 
     assert_equal [[[1, 'it was dismissed']], false], pictures([shown_for(NEW)], dismissed)
   end
 
   def test_only_the_comments_of_the_bot_that_still_show_are_touched
-    struck = { 'id' => 2, 'user' => Approvals::BOT,
+    crossed = { 'id' => 2, 'user' => Approvals::BOT,
                'body' => Approvals.lost_comment(repo: 'someone/project', commit: OLD, why: 'it was dismissed') }
     other = { 'id' => 3, 'user' => Approvals::BOT, 'body' => '## Coverage' }
 
-    assert_equal [[], false], pictures([shown_for(OLD, user: 'stranger'), struck, other])
+    assert_equal [[], false], pictures([shown_for(OLD, user: 'stranger'), crossed, other])
   end
 
-  def test_a_struck_comment_keeps_the_picture_folded_away
+  def test_a_lost_approval_shows_the_picture_crossed_out
     body = Approvals.lost_comment(repo: 'someone/project', commit: OLD, why: 'a newer commit was pushed')
 
-    assert_includes body, '~~PR approved · LGTM~~'
-    assert_includes body, 'The approval of 0000000 no longer counts: a newer commit was pushed.'
-    assert_match(%r{<details><summary>Show the picture</summary>\n\n<img [^<]*>\n\n</details>\z}, body)
+    assert_includes body, "/HEAD/#{Approvals::LOST_PICTURE}"
+    refute_includes body, Approvals::PICTURE
+    assert_includes body, 'Approval of `0000000` lost: a newer commit was pushed.'
+    assert_path_exists File.expand_path("../#{Approvals::LOST_PICTURE}", __dir__)
   end
 end
