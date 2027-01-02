@@ -759,6 +759,9 @@
     "Endpoint" : {
 
     },
+    "Endpoints and response examples, to document the API" : {
+
+    },
     "Endpoints are added to the project, with secrets hidden." : {
 
     },
@@ -786,7 +789,16 @@
     "exists" : {
 
     },
+    "Export" : {
+
+    },
     "Export .log" : {
+
+    },
+    "Export %@" : {
+
+    },
+    "Export…" : {
 
     },
     "Failed" : {
@@ -823,6 +835,9 @@
     "For the endpoint there is" : {
 
     },
+    "For your team, for other tools or as documentation." : {
+
+    },
     "Forget" : {
 
     },
@@ -845,6 +860,9 @@
 
     },
     "greater than" : {
+
+    },
+    "HAR" : {
 
     },
     "Headers" : {
@@ -911,6 +929,9 @@
         }
       }
     },
+    "Import" : {
+
+    },
     "Import ^[%lld endpoint](inflect: true)" : {
 
     },
@@ -924,6 +945,9 @@
 
     },
     "In use" : {
+
+    },
+    "Include" : {
 
     },
     "Info" : {
@@ -1100,6 +1124,9 @@
       "shouldTranslate" : false
     },
     "Mockeca finds the device through adb." : {
+
+    },
+    "Mockeca folder" : {
 
     },
     "Mockeca installs the certificate in the open simulator and turns on the macOS proxy." : {
@@ -1408,6 +1435,9 @@
     "Only project hosts" : {
 
     },
+    "Only recorded requests and responses, to open in other tools" : {
+
+    },
     "Only the method and address are saved: the secrets are left out." : {
 
     },
@@ -1433,6 +1463,9 @@
 
     },
     "Open window" : {
+
+    },
+    "OpenAPI" : {
 
     },
     "Opens the breakpoint popup.\nThe app waits until you continue." : {
@@ -1604,6 +1637,9 @@
 
     },
     "Recorded HTTP sessions" : {
+
+    },
+    "Recorded responses" : {
 
     },
     "Refused" : {
@@ -2236,6 +2272,9 @@
     "The unmatched policy chooses" : {
 
     },
+    "The whole project, for your team to open or version in Git" : {
+
+    },
     "Their traffic now goes through Mockeca." : {
 
     },
@@ -2327,6 +2366,9 @@
 
     },
     "Today’s date" : {
+
+    },
+    "Tokens and hidden fields are exported as “(hidden)”." : {
 
     },
     "Total" : {

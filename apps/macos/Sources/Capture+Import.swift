@@ -21,6 +21,7 @@ extension Capture {
     /// Shows the import sheet, empty.
     func showImport() {
         importer.reset()
-        showingImport = true
+        transfer = .importing
+        showingTransfer = true
     }
 }

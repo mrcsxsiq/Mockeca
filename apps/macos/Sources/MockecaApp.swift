@@ -32,6 +32,12 @@ struct MockecaApp: App {
                 }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(delegate.capture.project == nil)
+                Button("Export…") {
+                    MenuBarItem.showWindow()
+                    delegate.capture.showExport()
+                }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(delegate.capture.project == nil)
             }
             SidebarCommands()
             CaptureCommands(capture: delegate.capture)
