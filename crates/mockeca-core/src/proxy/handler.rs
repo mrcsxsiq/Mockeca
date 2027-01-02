@@ -23,10 +23,11 @@ use hudsucker::{
 };
 
 use super::{
-    By, Changes, Decision, Event, Origin, Shared, Side, Step,
+    By, Changes, Decision, DeviceSettings, Event, NetworkProfile, Origin, Shared, Side, Step,
     connector::Link,
     gate::{Asked, gate},
     measured::Measured,
+    paced::Paced,
     refusals,
 };
 use crate::{
@@ -59,6 +60,15 @@ struct Exchange {
     rules: Ruling,
     /// A rule asks for the connection to be dropped instead of delivering.
     drop_by: Option<By>,
+    /// The network of the device that asked.
+    network: NetworkProfile,
+}
+
+impl Exchange {
+    /// How long the app waits for the answer: the delay chosen for it, and that of its network.
+    fn wait_ms(&self) -> u64 {
+        self.delay_ms.saturating_add(self.network.delay_ms())
+    }
 }
 
 /// What the rules may do to one request.
@@ -90,6 +100,12 @@ impl Handler {
         }
     }
 
+    /// What the device behind a connection has of its own.
+    fn settings_of(&self, ctx: &HttpContext) -> DeviceSettings {
+        let device = self.shared.device_id(ctx.client_addr.ip(), self.via);
+        self.shared.profiles().settings(device)
+    }
+
     /// A request to a host that is read.
     async fn read(
         &mut self,
@@ -98,6 +114,9 @@ impl Handler {
         device: IpAddr,
     ) -> RequestOrResponse {
         let shared = self.shared.clone();
+        let sender = shared.device_id(device, self.via);
+        let settings = shared.profiles().settings(sender);
+        let network = settings.network;
         let id = shared.next_id.fetch_add(1, Ordering::Relaxed);
         let method = req.method().clone();
         let uri = req.uri().clone();
@@ -121,17 +140,19 @@ impl Handler {
             from,
         ));
         shared.log(id, Step::Host);
+        // A request lost on the network reaches nothing.
+        let lost = shared.profiles().lose(sender);
+        if lost {
+            let by = By::Network(network);
+            return self.close(id, network.delay_ms(), by).await.into();
+        }
         let req = self.copied(id, req);
 
         let breakpoints = shared.breakpoints_active();
         let mocks = shared.mocks_active();
-        let (own, active) = {
-            let scenarios = shared.in_force();
-            let own = scenarios.devices.get(&device.to_canonical()).cloned();
-            (own, scenarios.project.clone())
-        };
+        let active = shared.active().clone();
         let in_force = InForce {
-            device: own.as_deref(),
+            device: settings.scenario.as_deref(),
             active: active.as_deref(),
         };
         // The body is taken in only when choosing the endpoint, a rule, or what may be typed at
@@ -196,6 +217,7 @@ impl Handler {
             stop_response: None,
             asked_stop: None,
             drop_by: None,
+            network,
             rules: Ruling {
                 set,
                 changes: mocks,
@@ -358,7 +380,7 @@ impl Handler {
             }
             Reply::Unmatched(Unmatched::Drop) => {
                 drain(req).await;
-                self.close(id, exchange.delay_ms, By::NoMock).await.into()
+                self.close(id, exchange.wait_ms(), By::NoMock).await.into()
             }
             Reply::ServerError => {
                 drain(req).await;
@@ -370,7 +392,7 @@ impl Handler {
             }
             Reply::NoConnection => {
                 drain(req).await;
-                self.close(id, exchange.delay_ms, By::Scenario(scenario))
+                self.close(id, exchange.wait_ms(), By::Scenario(scenario))
                     .await
                     .into()
             }
@@ -386,7 +408,7 @@ impl Handler {
         let by = By::Mock(mock.name.clone());
         match mock.failure {
             Some(Failure::NoConnection) => {
-                self.close(exchange.id, exchange.delay_ms, by).await.into()
+                self.close(exchange.id, exchange.wait_ms(), by).await.into()
             }
             Some(Failure::Timeout) => self.stall(exchange, by).await,
             None => {
@@ -475,7 +497,7 @@ impl Handler {
         exchange.delay_ms = mock.delay_ms;
         match mock.failure {
             Some(Failure::NoConnection) => {
-                self.close(exchange.id, exchange.delay_ms, by).await.into()
+                self.close(exchange.id, exchange.wait_ms(), by).await.into()
             }
             Some(Failure::Timeout) => self.stall(exchange, by).await,
             None => {
@@ -662,7 +684,7 @@ impl Handler {
             }
         }
         match exchange.drop_by.take() {
-            Some(by) => self.close(id, exchange.delay_ms, by).await,
+            Some(by) => self.close(id, exchange.wait_ms(), by).await,
             None => self.deliver(exchange, response, by).await,
         }
     }
@@ -692,10 +714,11 @@ impl Handler {
         response: Response<Body>,
         by: Option<By>,
     ) -> Response<Body> {
+        let delay_ms = exchange.wait_ms();
         let Exchange {
             id,
             started,
-            delay_ms,
+            network,
             ..
         } = exchange;
         wait(delay_ms).await;
@@ -718,7 +741,7 @@ impl Handler {
             Some(by) => Event::Answered { id, status, by },
         });
         self.shared.log(id, Step::Delivered { delay_ms });
-        self.measured(id, started, response)
+        self.measured(id, started, paced(response, network))
     }
 
     /// The app is about to get what there is, after the delay.
@@ -864,7 +887,8 @@ impl HttpHandler for Handler {
         let Some(host) = req.uri().host().map(str::to_owned) else {
             return plain(StatusCode::BAD_REQUEST, "This is the Mockeca proxy.\n").into();
         };
-        if self.shared.paused() {
+        let settings = self.settings_of(ctx);
+        if self.shared.paused() || !settings.captured {
             return req.into();
         }
 
@@ -881,9 +905,19 @@ impl HttpHandler for Handler {
                 self.shared.send(Event::Blocked { host });
                 plain(StatusCode::FORBIDDEN, "Blocked by Mockeca.\n").into()
             }
+            // With no internet nothing passes, read or not.
+            HostAction::PassThrough if settings.network == NetworkProfile::Offline => {
+                if req.method() == Method::CONNECT {
+                    plain(StatusCode::BAD_GATEWAY, "No internet, says Mockeca.\n").into()
+                } else {
+                    mock::dropped().into()
+                }
+            }
             HostAction::PassThrough => {
                 let listed = self.shared.hosts().policy.is_listed(&host);
-                self.shared.send(Event::PassedThrough { host, listed });
+                if listed || !settings.only_listed_hosts {
+                    self.shared.send(Event::PassedThrough { host, listed });
+                }
                 req.into()
             }
             // The request that opens a tunnel says nothing; those inside it come next.
@@ -916,8 +950,9 @@ impl HttpHandler for Handler {
         )
     }
 
-    async fn should_intercept_connect(&mut self, _ctx: &HttpContext, req: &Request<Body>) -> bool {
+    async fn should_intercept_connect(&mut self, ctx: &HttpContext, req: &Request<Body>) -> bool {
         !self.shared.paused()
+            && self.settings_of(ctx).captured
             && req
                 .uri()
                 .host()
@@ -934,6 +969,14 @@ struct Stalled<'a> {
 impl Drop for Stalled<'_> {
     fn drop(&mut self) {
         self.shared.send(Event::GaveUp { id: self.id });
+    }
+}
+
+/// The answer as fast as the network of the device brings it.
+fn paced(response: Response<Body>, network: NetworkProfile) -> Response<Body> {
+    match network.bytes_per_second() {
+        Some(speed) => response.map(|body| Body::from(BoxBody::new(Paced::new(body, speed)))),
+        None => response,
     }
 }
 
