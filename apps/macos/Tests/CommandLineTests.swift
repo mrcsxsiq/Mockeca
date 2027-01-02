@@ -90,7 +90,7 @@ struct CommandInstallerTests {
 
     /// Compiled, never run: running it asks for the password.
     @Test func theScriptOfAnAdministratorIsValid() throws {
-        let script = try #require(NSAppleScript(source: CommandInstaller.privileged))
+        let script = try #require(CommandInstaller.privilegedScript())
         var failure: NSDictionary?
 
         let compiled = script.compileAndReturnError(&failure)

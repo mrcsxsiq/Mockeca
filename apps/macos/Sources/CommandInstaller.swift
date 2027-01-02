@@ -15,17 +15,19 @@ struct CommandInstaller {
     }
 
     /// What runs as an administrator. The paths come in as arguments and are never part of it.
-    static let privileged = """
-    on linkcommand(theCommand, theLink, theFolder)
-        set theWork to "/bin/mkdir -p " & quoted form of theFolder
-        set theWork to theWork & " && /bin/ln -sfn " & quoted form of theCommand & " " & quoted form of theLink
-        do shell script theWork with administrator privileges
-    end linkcommand
+    static func privilegedScript() -> NSAppleScript? {
+        NSAppleScript(source: """
+        on linkcommand(theCommand, theLink, theFolder)
+            set theWork to "/bin/mkdir -p " & quoted form of theFolder
+            set theWork to theWork & " && /bin/ln -sfn " & quoted form of theCommand & " " & quoted form of theLink
+            do shell script theWork with administrator privileges
+        end linkcommand
 
-    on unlinkcommand(theLink)
-        do shell script "/bin/rm -f " & quoted form of theLink with administrator privileges
-    end unlinkcommand
-    """
+        on unlinkcommand(theLink)
+            do shell script "/bin/rm -f " & quoted form of theLink with administrator privileges
+        end unlinkcommand
+        """)
+    }
 
     /// The command inside the app.
     var command = Bundle.main.bundleURL.appending(path: "Contents/Helpers/mockeca")
@@ -88,8 +90,7 @@ struct CommandInstaller {
         do {
             try work()
         } catch let error as CocoaError where error.code == .fileWriteNoPermission {
-            let script = NSAppleScript(source: Self.privileged)
-            let failure = script.flatMap { Self.call(handler, of: $0, with: arguments).failure }
+            let failure = Self.privilegedScript().flatMap { Self.call(handler, of: $0, with: arguments).failure }
             // -128: the user closed the password prompt.
             guard let failure, failure[NSAppleScript.errorNumber] as? Int != -128 else { return }
             let message = failure[NSAppleScript.errorMessage] as? String
