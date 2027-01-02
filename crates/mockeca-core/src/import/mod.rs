@@ -3,13 +3,15 @@
 
 mod curl;
 mod har;
+mod openapi;
+mod postman;
 
 use hudsucker::hyper::Uri;
 
 use crate::{
-    mask::Mask,
+    mask::{HIDDEN, Mask},
     next::{Answer, Unusable},
-    project::{Endpoint, Match, Mock, Project, Respond, Stops, VERSION},
+    project::{Endpoint, Match, Mock, MockBody, Project, Respond, Stops, VERSION},
 };
 
 /// The most responses taken for one endpoint, as many as the recordings that are kept.
@@ -22,6 +24,10 @@ pub enum Source {
     Har,
     /// A `curl` command.
     Curl,
+    /// A Postman collection, version 2.1.
+    Postman,
+    /// An `OpenAPI` 3 description, in YAML or JSON.
+    OpenApi,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -30,6 +36,10 @@ pub enum ImportError {
     NotHar,
     #[error("this is not a cURL command")]
     NotCurl,
+    #[error("this is not a Postman collection of version 2")]
+    NotPostman,
+    #[error("this is not an OpenAPI 3 file")]
+    NotOpenApi,
     #[error("no request with an HTTP address was found")]
     Nothing,
 }
@@ -38,7 +48,8 @@ pub enum ImportError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
     pub method: String,
-    pub host: String,
+    /// Without one, the endpoint is the same on every host.
+    pub host: Option<String>,
     /// Without the query.
     pub path: String,
     /// What it can answer with. Their ids are given when they are added.
@@ -71,15 +82,14 @@ impl Found {
     }
 
     /// The item of a method, host and path, made when there is none.
-    fn item(&mut self, method: &str, host: &str, path: &str) -> &mut Item {
-        let place = self
-            .items
-            .iter()
-            .position(|item| item.method == method && item.host == host && item.path == path);
+    fn item(&mut self, method: &str, host: Option<&str>, path: &str) -> &mut Item {
+        let place = self.items.iter().position(|item| {
+            item.method == method && item.host.as_deref() == host && item.path == path
+        });
         let place = place.unwrap_or_else(|| {
             self.items.push(Item {
                 method: method.to_owned(),
-                host: host.to_owned(),
+                host: host.map(ToOwned::to_owned),
                 path: path.to_owned(),
                 responses: Vec::new(),
                 headers: 0,
@@ -88,6 +98,40 @@ impl Found {
             self.items.len() - 1
         });
         &mut self.items[place]
+    }
+}
+
+/// Hides the secrets of a response, and counts them.
+fn hidden(
+    found: &mut Found,
+    mask: &Mask,
+    headers: &[(String, String)],
+    body: Option<&str>,
+) -> (Vec<(String, String)>, Option<MockBody>) {
+    let kept = mask.kept_headers(headers);
+    for (name, value) in &kept {
+        if value == HIDDEN && mask.hides(name) {
+            found.secret(name);
+        }
+    }
+    let body = body.map(|text| {
+        let hidden = mask.body(text);
+        found.tokens += hidden.matches(HIDDEN).count() - text.matches(HIDDEN).count();
+        MockBody::Text { text: hidden }
+    });
+    (kept, body)
+}
+
+/// A response of a status, with nothing yet.
+fn response(name: String, status: u16) -> Mock {
+    Mock {
+        id: String::new(),
+        name,
+        status: Some(status),
+        delay_ms: 0,
+        headers: Vec::new(),
+        body: None,
+        failure: None,
     }
 }
 
@@ -105,6 +149,8 @@ pub fn read(source: Source, text: &str, mask: &Mask) -> Result<Found, ImportErro
     let found = match source {
         Source::Har => har::read(text, mask)?,
         Source::Curl => curl::read(text, mask)?,
+        Source::Postman => postman::read(text, mask)?,
+        Source::OpenApi => openapi::read(text, mask)?,
     };
     if found.items.is_empty() {
         return Err(ImportError::Nothing);
@@ -132,10 +178,10 @@ impl Project {
                 endpoint.method.eq_ignore_ascii_case(&item.method)
                     && endpoint.path == item.path
                     && endpoint.matching == Match::Path
-                    && endpoint
-                        .host
-                        .as_deref()
-                        .is_none_or(|host| host.eq_ignore_ascii_case(&item.host))
+                    && match (&endpoint.host, &item.host) {
+                        (Some(there), Some(new)) => there.eq_ignore_ascii_case(new),
+                        _ => true,
+                    }
             })
             .map(|(id, _)| id.as_str())
     }
@@ -149,6 +195,8 @@ impl Project {
                 self.merge(&id, &item.responses)?;
                 id
             }
+            // Nothing to put in their place: the responses there are stay.
+            (Some(id), Way::Replace) if item.responses.is_empty() => id,
             (Some(id), Way::Replace) => {
                 let old: Vec<String> = self.endpoints[&id]
                     .mocks
@@ -164,7 +212,7 @@ impl Project {
             }
             (None, _) | (Some(_), Way::Another) => self.add_item(item)?,
         };
-        self.read_host(Some(&item.host));
+        self.read_host(item.host.as_deref());
         Ok(id)
     }
 
@@ -173,7 +221,7 @@ impl Project {
         let endpoint = Endpoint {
             version: VERSION,
             method: item.method.clone(),
-            host: Some(item.host.clone()),
+            host: item.host.clone(),
             path: item.path.clone(),
             matching: Match::Path,
             respond: Respond::default(),
@@ -219,10 +267,7 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        hosts::HostAction,
-        project::{Host, MockBody},
-    };
+    use crate::{hosts::HostAction, project::Host};
 
     fn item(responses: &[(u16, &str)]) -> Item {
         let responses = responses
@@ -241,7 +286,7 @@ mod tests {
             .collect();
         Item {
             method: "GET".to_owned(),
-            host: "api.example.com".to_owned(),
+            host: Some("api.example.com".to_owned()),
             path: "/v1/orders".to_owned(),
             responses,
             headers: 0,

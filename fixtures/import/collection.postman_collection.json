@@ -1,0 +1,81 @@
+{
+  "info": {
+    "name": "Corner Market",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.example.com/v1"
+    },
+    {
+      "key": "store",
+      "value": "Corner Market"
+    }
+  ],
+  "item": [
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "List orders",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/orders?status=open"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer secret-request"
+              }
+            ]
+          },
+          "response": [
+            {
+              "name": "Two orders",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Set-Cookie",
+                  "value": "session=secret-cookie"
+                }
+              ],
+              "body": "[{\"store\":\"{{store}}\",\"password\":\"secret-password\"}]"
+            },
+            {
+              "name": "None",
+              "code": 200,
+              "body": "[]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A store",
+      "request": {
+        "method": "get",
+        "url": "{{baseUrl}}/stores/{{storeId}}"
+      },
+      "response": [
+        {
+          "code": 404
+        }
+      ]
+    },
+    {
+      "name": "Remove an address",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "{{host}}/addresses/:id"
+        }
+      }
+    }
+  ]
+}

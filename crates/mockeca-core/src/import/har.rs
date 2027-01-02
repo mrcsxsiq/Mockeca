@@ -4,11 +4,8 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::Deserialize;
 
-use super::{Found, ImportError, RESPONSE_LIMIT, address};
-use crate::{
-    mask::{HIDDEN, Mask},
-    project::{Mock, MockBody},
-};
+use super::{Found, ImportError, RESPONSE_LIMIT, address, hidden, response};
+use crate::{mask::Mask, project::Mock};
 
 #[derive(Deserialize)]
 struct Har {
@@ -114,23 +111,9 @@ fn add(found: &mut Found, entry: Entry, mask: &Mask) {
     if !typed && !mime.is_empty() && body.is_some() {
         headers.push(("Content-Type".to_owned(), mime));
     }
-    let kept = mask.kept_headers(&headers);
-    let secrets: Vec<String> = kept
-        .iter()
-        .filter(|(name, value)| value == HIDDEN && mask.hides(name))
-        .map(|(name, _)| name.clone())
-        .collect();
-    let body = body.map(|text| {
-        let hidden = mask.body(&text);
-        let more = hidden.matches(HIDDEN).count() - text.matches(HIDDEN).count();
-        found.tokens += more;
-        MockBody::Text { text: hidden }
-    });
-    for name in secrets {
-        found.secret(&name);
-    }
+    let (kept, body) = hidden(found, mask, &headers, body.as_deref());
 
-    let item = found.item(&method, &host, &path);
+    let item = found.item(&method, Some(&host), &path);
     let same = |mock: &Mock| mock.status == Some(status) && mock.body == body;
     if item.responses.iter().any(same) {
         return;
@@ -149,19 +132,16 @@ fn add(found: &mut Found, entry: Entry, mask: &Mask) {
         taken => format!("{status} ({})", taken + 1),
     };
     item.responses.push(Mock {
-        id: String::new(),
-        name,
-        status: Some(status),
-        delay_ms: 0,
         headers: kept,
         body,
-        failure: None,
+        ..response(name, status)
     });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{mask::HIDDEN, project::MockBody};
 
     const SESSION: &str = include_str!("../../../../fixtures/import/session.har");
 
@@ -187,7 +167,7 @@ mod tests {
         // The image is not text, and is left out.
         assert_eq!((found.requests, found.skipped), (5, 1));
         assert_eq!((found.tokens, found.cookies), (1, 1));
-        assert_eq!(found.items[0].host, "api.example.com");
+        assert_eq!(found.items[0].host.as_deref(), Some("api.example.com"));
 
         let first = &found.items[0].responses[0];
         assert_eq!(first.name, "200");

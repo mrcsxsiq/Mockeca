@@ -1,0 +1,76 @@
+openapi: 3.0.3
+info:
+  title: Corner Market
+  version: "1"
+servers:
+  - url: https://{stage}.example.com/v1/
+    variables:
+      stage:
+        default: api
+paths:
+  /orders:
+    get:
+      responses:
+        "200":
+          description: The orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        default:
+          description: Anything else
+  /payments:
+    post:
+      responses:
+        "201":
+          description: Paid
+          content:
+            application/json:
+              examples:
+                card:
+                  value:
+                    method: card
+                    access_token: secret-token
+                pix:
+                  value:
+                    method: pix
+        "422":
+          description: Refused
+          content:
+            text/plain:
+              example: not valid
+  /stores/{id}:
+    get:
+      responses:
+        2XX:
+          description: The store
+components:
+  schemas:
+    Order:
+      allOf:
+        - type: object
+          properties:
+            id:
+              type: integer
+              minimum: 1
+            status:
+              type: string
+              enum: [open, paid]
+        - type: object
+          properties:
+            placed_at:
+              type: string
+              format: date-time
+            total:
+              type: number
+              example: 12.50
+            note:
+              type: string
+              writeOnly: true
+  responses:
+    SignedOut:
+      description: Signed out

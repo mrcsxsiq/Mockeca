@@ -1,8 +1,8 @@
 //! A `curl` command. It becomes an endpoint that answers 200 with nothing: of the request,
 //! only method, host and path are kept.
 
-use super::{Found, ImportError, address};
-use crate::{mask::Mask, project::Mock};
+use super::{Found, ImportError, address, response};
+use crate::mask::Mask;
 
 /// Options that take a value, which is not used here.
 const SKIPPED_WITH_VALUE: [&str; 24] = [
@@ -143,18 +143,10 @@ impl Command {
 
         let method = self.method();
         let (headers, has_body) = (self.headers.len(), self.data && !self.get);
-        let item = found.item(&method, &host, &path);
+        let item = found.item(&method, Some(&host), &path);
         item.headers = headers;
         item.has_body = has_body;
-        item.responses.push(Mock {
-            id: String::new(),
-            name: "200".to_owned(),
-            status: Some(200),
-            delay_ms: 0,
-            headers: Vec::new(),
-            body: None,
-            failure: None,
-        });
+        item.responses.push(response("200".to_owned(), 200));
         Ok(found)
     }
 }
@@ -250,8 +242,12 @@ mod tests {
 
         let item = &found.items[0];
         assert_eq!(
-            (item.method.as_str(), item.host.as_str(), item.path.as_str()),
-            ("POST", "api.example.com", "/v1/reviews")
+            (
+                item.method.as_str(),
+                item.host.as_deref(),
+                item.path.as_str()
+            ),
+            ("POST", Some("api.example.com"), "/v1/reviews")
         );
         assert_eq!((item.headers, item.has_body), (2, true));
         assert_eq!(item.responses[0].status, Some(200));
