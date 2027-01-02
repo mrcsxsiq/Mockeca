@@ -11,6 +11,7 @@ struct FormSheet<Fields: View, Content: View>: View {
     let problem: String?
     let cancel: () -> Void
     let done: () -> Void
+    var size = CGSize(width: 660, height: 640)
     @ViewBuilder let fields: Fields
     @ViewBuilder let content: Content
 
@@ -43,7 +44,7 @@ struct FormSheet<Fields: View, Content: View>: View {
             }
             .padding(14)
         }
-        .frame(width: 660, height: 640)
+        .frame(width: size.width, height: size.height)
     }
 }
 

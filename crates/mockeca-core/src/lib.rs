@@ -11,6 +11,7 @@ pub mod editor;
 mod encoding;
 pub mod facts;
 pub mod hosts;
+pub mod import;
 mod json_text;
 pub mod lan;
 pub mod mask;

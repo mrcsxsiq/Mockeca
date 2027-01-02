@@ -1265,6 +1265,7 @@ dependencies = [
 name = "mockeca-core"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "brotli-decompressor",
  "flate2",
  "futures-util",

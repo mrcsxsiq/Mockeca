@@ -40,10 +40,12 @@ struct MainView: View {
                 endpoints.form = nil
                 capture.pairing.showing = false
                 capture.setup.showing = false
+                capture.showingImport = false
             }
         }
         .modifier(PairingPresentation(capture: capture))
         .modifier(SetupPresentation(capture: capture))
+        .modifier(ImportPresentation(capture: capture))
         .alert("Something went wrong", isPresented: alerts(\.problem), presenting: capture.problem) { _ in
             Button("OK") {}
         } message: { problem in
@@ -119,6 +121,8 @@ struct MainView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 MocksToggle(capture: capture)
+                Button("Import…") { capture.showImport() }
+                    .disabled(capture.project == nil)
                 Button("New Endpoint…") { endpoints.open(.endpoint) }
                     .buttonStyle(.borderedProminent)
                     .disabled(capture.project == nil)

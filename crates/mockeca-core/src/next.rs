@@ -191,7 +191,7 @@ impl Project {
 
     /// A project that mocks a host reads it, also where no one chose it, as in `mockeca run`.
     /// What the project already says about the host stays.
-    fn read_host(&mut self, host: Option<&str>) {
+    pub(crate) fn read_host(&mut self, host: Option<&str>) {
         let Some(host) = host else { return };
         let mut listed = HostPolicy::nothing();
         for entry in &self.settings.hosts {

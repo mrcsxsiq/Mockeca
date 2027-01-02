@@ -518,6 +518,14 @@ impl RunningProxy {
     }
 
     /// Changes the open project, writes the files that changed and uses it from now on.
+    /// Reads the open project as it is now.
+    pub fn read_project<T>(&self, read: impl FnOnce(&Project) -> T) -> Result<T, ChangeError> {
+        if self.shared.folder().is_none() {
+            return Err(ChangeError::NoProject);
+        }
+        Ok(read(self.shared.session().project()))
+    }
+
     pub fn change_project<T>(
         &self,
         change: impl FnOnce(&mut Project) -> Result<T, Unusable>,

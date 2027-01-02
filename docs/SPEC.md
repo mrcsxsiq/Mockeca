@@ -169,6 +169,10 @@ The table must stay smooth with 10,000 rows while traffic arrives.
   - Besides requests, it says when the proxy starts, a device connects or asks to use it, a certificate is refused, a host is not read or is blocked, and the project cannot be read. A failure is an error; an app that gave up, a request with no mock answered by the policy and a broken project are warnings. **(proposal)**
   - A host that is not read also has a button to read it. **(proposal)**
 - **Import:** HAR, Postman 2.1, OpenAPI, cURL. Preview the items; for endpoints that exist, choose merge, replace or create another. **Export:** Mockeca folder, HAR, OpenAPI, always masked.
+  - Secrets are hidden as a file is read, before it is previewed or saved. Of a request, only method, host and path are kept. **(proposal)**
+  - HAR: the requests of a method, host and path are one endpoint. A response of the same status and body is taken once, up to 20; one that is not text is left out. **(proposal)**
+  - cURL: the command is an endpoint that answers 200 with nothing. **(proposal)**
+  - A new endpoint answers with its first response that is not an error. Merging adds what is new and keeps what answers; replacing takes the place of the responses there are; another endpoint of the same method and path answers only once its match is changed. A host the project says nothing of is read. **(proposal)**
 - **Settings:** Proxy, Hosts, Security, Command line, Updates.
 - **Menu bar:** switch mocks on or off, choose the scenario and the answer of recent endpoints without opening the window. "Send everything to the real server" turns off the scenario and the mocks, which skips mocks, scenarios, rules and the unmatched policy; nothing in the project changes. **(proposal)** Choosing an answer in the panel turns off the scenario that is on. A right click opens a menu to pause the capture and to quit.
 - **First run:** install the certificate, allow local network devices, allow notifications. Each step can be skipped.
