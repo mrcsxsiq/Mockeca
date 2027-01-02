@@ -268,7 +268,7 @@ One file per endpoint, stable key order, two-space indent, final newline: this k
 mockeca run CornerMarket.mockeca --scenario "Everything down" --unmatched error --report mockeca.json
 ```
 
-Same engine, no window. Made for CI. **(proposal)** Also: `--port` (default 9090) and exit code 0 on a clean stop, 1 on a run error, 2 on bad usage. The report lists requests with no mock and mocks that no test used. Nobody can answer a breakpoint without a window, so "stop at breakpoint" returns the unmatched error and is listed in the report.
+Same engine, no window. Made for CI. The app carries the command and installs it as a link at `/usr/local/bin/mockeca`, asking for the password when that folder needs it. **(proposal)** Also: `--port` (default 9090) and exit code 0 on a clean stop, 1 on a run error, 2 on bad usage. The report lists requests with no mock and mocks that no test used. Nobody can answer a breakpoint without a window, so "stop at breakpoint" returns the unmatched error and is listed in the report.
 
 The command also runs on Linux. With `--new-certificate FILE` it makes a certificate for that run only and writes it to `FILE`, for the clients to trust; on Linux every run uses a certificate of its own. The Android emulator works on both; `--simulator` and `--system-proxy` need macOS.
 

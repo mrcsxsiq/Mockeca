@@ -27,7 +27,7 @@ body{margin:0}
 a{color:#0a64d8}a:hover{color:#084da6}
 </style>
 </helmet>
-<div class="dv {{theme}}" style="width: 780px; height: 540px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="dv {{theme}}" style="width: 780px; height: {{winH}}px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--win); color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
 <header style="flex: none; padding: 14px 20px 12px; display: flex; flex-direction: column; gap: 12px; background: var(--bar); border-bottom: 1px solid var(--line)">
 <div style="display: flex; align-items: center"><div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 14px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div><h1 style="margin: 0; font-size: 13px; font-weight: 600">Settings</h1></div>
 <div role="group" aria-label="Section" style="display: flex; gap: 4px; margin-left: -4px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="height: 28px; padding: 0 13px; border: 0; border-radius: 7px; background: {{t.bg}}; font-weight: {{t.w}}">{{t.n}}</button></sc-for></div>
@@ -113,7 +113,7 @@ class Component extends DCLogic {
     const s = this.state, set = (o) => this.setState(o), tab = s.tab || this.props.tab || 'proxy', pn = Number(s.port);
     const busy = s.port === '8080', bad = !(pn >= 1024 && pn <= 65535);
     const cmd = 'mockeca run CornerMarket.mockeca \\\n  --scenario "' + s.cs + '" \\\n  --unmatched ' + s.cp + (s.o.rep ? ' \\\n  --report mockeca.json' : '');
-    const yml = '- name: Start the mocks\n  run: mockeca run CornerMarket.mockeca --scenario "' + s.cs + '" --unmatched ' + s.cp + ' &\n- name: App tests\n  run: xcodebuild test -scheme CornerMarket';
+    const yml = '- name: Start the mocks\n  run: |\n    xcrun simctl bootstatus "iPhone 17" -b\n    mockeca run CornerMarket.mockeca --scenario "' + s.cs + '" \\\n      --unmatched ' + s.cp + (s.o.rep ? ' --report mockeca.json' : '') + ' \\\n      --simulator --new-certificate ca.pem &\n- name: App tests\n  run: |\n    xcodebuild test -scheme CornerMarket \\\n      -destination \'platform=iOS Simulator,name=iPhone 17\'' + (s.o.rep ? '\n- name: Write the report\n  if: always()\n  run: pkill -INT -f "mockeca run" && sleep 2' : '');
     const cp = (i, t) => () => { try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} set({ copied: i }); };
     const pri = 'height: 28px; padding: 0 13px; border: 0; border-radius: 7px; font-weight: 500; ';
     return {
@@ -126,6 +126,7 @@ class Component extends DCLogic {
       certT: s.conf ? 'Generate another certificate?' : 'Mockeca certificate active', certD: s.conf ? 'All devices will need to install the new one. The current one stops working immediately.' : s.fresh ? 'Just generated. Install it again on your devices.' : 'Created only for this Mac. The private key stays in the Keychain and never goes into the project.',
       newL: s.conf ? 'Generate and replace' : 'Generate another', askNew: () => (s.conf ? set({ conf: false, fresh: true }) : set({ conf: true })), conf: s.conf, cancelNew: () => set({ conf: false }), noop: () => {},
       masks: s.masks.map((n, i) => ({ n, builtIn: i < 12, mine: i >= 12, del: () => set({ masks: s.masks.filter((x) => x !== n) }) })), nm: s.nm, setNm: (e) => set({ nm: e.target.value }), addM: () => { const v = s.nm.trim(); if (v && !s.masks.includes(v)) set({ nm: '', masks: [...s.masks, v] }); }, ret: s.ret, setRet: (e) => set({ ret: e.target.value }),
+      winH: tab === 'cli' ? 700 : 540,
       cliT: s.inst ? 'Installed at /usr/local/bin/mockeca' : 'Runs the mocks without opening the window, in the terminal or in CI.', inst: () => set({ inst: !s.inst }), instL: s.inst ? 'Remove' : 'Install', instS: pri + (s.inst ? 'background: var(--line); color: var(--text)' : 'background: var(--blue); color: #fff'),
       cs: s.cs, setCs: (e) => set({ cs: e.target.value }), cp: s.cp, setCp: (e) => set({ cp: e.target.value }), cmd, yml, cp1: cp(1, cmd), cp2: cp(2, yml), cl1: s.copied === 1 ? 'Copied' : 'Copy', cl2: s.copied === 2 ? 'Copied' : 'Copy',
       updT: s.upd === 0 ? 'You are on the latest version' : s.upd === 1 ? 'Version [NEW VERSION] available' : 'Ready to install on relaunch', updL: ['Check for updates', 'Download', 'Relaunch now'][s.upd], upd: () => set({ upd: (s.upd + 1) % 3 }), found: s.upd > 0, can: s.can, setCan: (e) => set({ can: e.target.value })
