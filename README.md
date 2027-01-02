@@ -112,6 +112,7 @@ A build you compile yourself is not signed with a stable identity, so macOS asks
 
 | Document | What is in it |
 |---|---|
+| [Guide](docs/GUIDE.md) | Using the app: connecting each kind of device and what to do when something fails |
 | [Specification](docs/SPEC.md) | Behaviour, architecture, file format and known traps |
 | [Screens](docs/SCREENS.md) | Every screen, with its image |
 | [Build plan](docs/PLAN.md) | Milestones and acceptance criteria |
