@@ -25,6 +25,7 @@ use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 
 mod details;
 mod endpoints;
+mod import;
 mod live;
 mod network;
 mod next;
@@ -39,6 +40,7 @@ mod steps;
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
 };
+pub use import::{ImportChoice, ImportItem, ImportPreview, ImportSource, ImportWay};
 pub use network::{DeviceInfo, NetworkAddress};
 pub use next::{FailureKind, MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
 pub use popup::{HeldAnswer, RequestChanges, ResponseChanges};

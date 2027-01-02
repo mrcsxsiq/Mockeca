@@ -27,6 +27,16 @@
     "%@ (edited)" : {
 
     },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "%@ added" : {
 
     },
@@ -159,6 +169,9 @@
         }
       }
     },
+    "%@, with body" : {
+
+    },
     "%lld B" : {
 
     },
@@ -191,6 +204,9 @@
     "^[%lld error](inflect: true)" : {
 
     },
+    "^[%lld header](inflect: true)" : {
+
+    },
     "^[%lld message](inflect: true)" : {
 
     },
@@ -211,6 +227,32 @@
     },
     "^[%lld request](inflect: true) stopped" : {
 
+    },
+    "^[%lld request](inflect: true), ^[%lld endpoint](inflect: true)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%1$lld request](inflect: true), ^[%2$lld endpoint](inflect: true)"
+          }
+        }
+      }
+    },
+    "^[%lld response](inflect: true)" : {
+
+    },
+    "^[%lld response](inflect: true) left out: not text, or too many." : {
+
+    },
+    "^[%lld secret](inflect: true) and ^[%lld cookie](inflect: true) will be hidden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%1$lld secret](inflect: true) and ^[%2$lld cookie](inflect: true) will be hidden."
+          }
+        }
+      }
     },
     "<1 ms" : {
 
@@ -413,6 +455,9 @@
     "Check what to show and drag to reorder" : {
 
     },
+    "Choose a HAR file to see its endpoints." : {
+
+    },
     "Choose a project folder, such as Name.mockeca." : {
 
     },
@@ -513,6 +558,9 @@
 
     },
     "could not reach the server" : {
+
+    },
+    "Create another" : {
 
     },
     "Create endpoint" : {
@@ -684,6 +732,9 @@
     "Endpoint" : {
 
     },
+    "Endpoints are added to the project, with secrets hidden." : {
+
+    },
     "Endpoints are saved in a project." : {
 
     },
@@ -741,6 +792,9 @@
           }
         }
       }
+    },
+    "For the endpoint there is" : {
+
     },
     "Forget" : {
 
@@ -829,6 +883,15 @@
           }
         }
       }
+    },
+    "Import ^[%lld endpoint](inflect: true)" : {
+
+    },
+    "Import into %@" : {
+
+    },
+    "Import…" : {
+
     },
     "In sequence" : {
 
@@ -973,6 +1036,9 @@
 
     },
     "matches regex" : {
+
+    },
+    "Merge responses" : {
 
     },
     "Message" : {
@@ -1129,6 +1195,9 @@
     "No connection" : {
 
     },
+    "No cURL command with an address was found here." : {
+
+    },
     "No delay" : {
 
     },
@@ -1136,6 +1205,9 @@
 
     },
     "No file" : {
+
+    },
+    "No file chosen" : {
 
     },
     "No headers." : {
@@ -1303,6 +1375,12 @@
     "Only project hosts" : {
 
     },
+    "Only the method and address are saved: the secrets are left out." : {
+
+    },
+    "Only the method and address are saved." : {
+
+    },
     "Only what you save" : {
 
     },
@@ -1367,6 +1445,12 @@
 
     },
     "Passed straight through to the server." : {
+
+    },
+    "Paste a cURL command to see the endpoint." : {
+
+    },
+    "Paste the command" : {
 
     },
     "Path" : {
@@ -1486,6 +1570,9 @@
     "Recorded from the server" : {
 
     },
+    "Recorded HTTP sessions" : {
+
+    },
     "Refused" : {
 
     },
@@ -1529,6 +1616,12 @@
 
     },
     "Replace body with" : {
+
+    },
+    "Replace File…" : {
+
+    },
+    "Replace responses" : {
 
     },
     "Replace the response with" : {
@@ -2011,7 +2104,13 @@
     "The endpoint's own mode chooses" : {
 
     },
+    "The file could not be read as text." : {
+
+    },
     "The file is copied into the project folder. Its type goes in the Content-Type header." : {
+
+    },
+    "The file is larger than 100 MB." : {
 
     },
     "The first matching rule wins. It acts on the response chosen for the endpoint, real or mock." : {
@@ -2129,6 +2228,9 @@
 
     },
     "This host is set to be blocked." : {
+
+    },
+    "This is not a HAR file with HTTP requests." : {
 
     },
     "this Mac" : {

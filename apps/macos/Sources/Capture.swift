@@ -13,6 +13,8 @@ final class Capture {
     let roster = DevicesModel()
     let live = LiveModel()
     let log = LogModel()
+    let importer = ImportModel()
+    var showingImport = false
     let setup = SetupModel()
     private var networkWatch: NetworkWatch?
     /// The folder of the open project.
@@ -74,9 +76,7 @@ final class Capture {
                 }
                 report(projectProblemsIn: batch)
                 if batch.contains(.projectChanged) {
-                    refreshSummary()
-                    roster.refresh()
-                    revision += 1
+                    projectEdited()
                 }
             }
         }
@@ -90,6 +90,7 @@ final class Capture {
             roster.actions = deviceActions
             live.actions = liveActions
             log.actions = logActions
+            importer.actions = importActions
             log.device = { [traffic] in traffic.device(of: $0) }
             pairing.actions = pairingActions
             pairing.named = { [traffic] in traffic.name(address: $0, $1) }
@@ -213,6 +214,13 @@ final class Capture {
     /// What the window shows of the project is read again after writing to it.
     func projectWasWritten() {
         refreshSummary()
+        revision += 1
+    }
+
+    /// Shows what the open project holds now.
+    func projectEdited() {
+        refreshSummary()
+        roster.refresh()
         revision += 1
     }
 

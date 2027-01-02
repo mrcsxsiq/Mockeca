@@ -26,6 +26,12 @@ struct MockecaApp: App {
                     .disabled(delegate.capture.listeningPort == nil)
                 Button("Close Project") { delegate.capture.closeProject() }
                     .disabled(delegate.capture.project == nil)
+                Button("Import…") {
+                    MenuBarItem.showWindow()
+                    delegate.capture.showImport()
+                }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(delegate.capture.project == nil)
             }
             SidebarCommands()
             CaptureCommands(capture: delegate.capture)
