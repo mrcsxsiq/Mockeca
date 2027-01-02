@@ -5,25 +5,40 @@
 //! was: whoever saves, copies or prints them must mask it first (SPEC section 9).
 
 mod certificates;
+mod connector;
+mod gate;
 mod handler;
+mod live;
 mod measured;
+mod paced;
+mod profiles;
+mod refusals;
+mod repeat;
+mod setup;
+#[cfg(test)]
+mod tests;
+
+pub use profiles::{DeviceId, DeviceSettings, NetworkProfile};
+pub use repeat::CannotRepeat;
 
 use std::{
     collections::{HashMap, HashSet},
     net::{IpAddr, SocketAddr},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError, RwLock,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use hudsucker::{
-    Proxy, hyper::Method, hyper_util::client::legacy::connect::HttpConnector, rustls::ClientConfig,
-    rustls::crypto::aws_lc_rs, tokio_tungstenite::Connector,
+    Proxy,
+    hyper::{Method, Uri},
+    rustls::ClientConfig,
+    rustls::crypto::aws_lc_rs,
+    tokio_tungstenite::Connector as Websocket,
 };
-use hyper_rustls::HttpsConnector;
 use rustls_pki_types::CertificateDer;
 use rustls_platform_verifier::Verifier;
 use tokio::{
@@ -33,36 +48,83 @@ use tokio::{
 };
 
 use crate::{
+    approvals::{Approvals, KnownDevice},
     ca::CertificateAuthority,
+    capture::{Captures, Direction, LiveKind, LiveMessage, Record},
     hosts::{HostAction, HostPolicy},
-    project::{self, Project, ProjectError, Unmatched},
+    lan::LocalNetwork,
+    next::{Next, Unusable},
+    project::{self, Endpoint, Mock, Project, ProjectError, Rule, Scenario, Unmatched},
+    recordings::{self, Recording},
+    rules::{self, Trial},
     session::{Session, Source, Summary},
 };
 use certificates::Certificates;
+use connector::Connector;
 use handler::Handler;
+use profiles::Profiles;
+use refusals::Ending;
 
 /// How long [`RunningProxy::stop`] waits for open connections.
 const STOP_WAIT: Duration = Duration::from_secs(2);
 
-/// Where requests are held before they go to the server. The query does not count.
+/// How long closing the port of the network waits for them.
+const CLOSE_WAIT: Duration = Duration::from_millis(100);
+
+/// Where requests are held, before they go to the server or with the answer ready. The query
+/// does not count.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Breakpoint {
     pub method: String,
     pub host: String,
     pub path: String,
+    pub side: Side,
 }
 
-/// What to do with a request that is held.
+/// Why the project could not be changed.
+#[derive(Debug, thiserror::Error)]
+pub enum ChangeError {
+    #[error("no project is open")]
+    NoProject,
+    #[error(transparent)]
+    Unusable(#[from] Unusable),
+    #[error(transparent)]
+    Project(#[from] ProjectError),
+}
+
+/// What to do with a request that is held. What is answered here is final: neither a rule nor
+/// a breakpoint touches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
     /// Let it go on: to the server, or to the app.
     Continue,
-    /// Give the app this JSON, byte for byte. Nothing else touches it.
+    /// Let it go on with what was changed.
+    Change(Box<Changes>),
+    /// Give the app this JSON, byte for byte.
     Answer { status: u16, body: String },
+    /// Answer with this mock. One with no id was typed here, and is not of the project.
+    Mock(Box<Mock>),
+    /// The app gets a network error.
+    Abort,
+}
+
+/// What was changed of a held request, or of the answer held for it. What is `None` goes as it
+/// came, byte for byte.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Changes {
+    /// Of an answer only.
+    pub status: Option<u16>,
+    pub method: Option<String>,
+    /// The path and the query.
+    pub target: Option<String>,
+    pub headers: Option<Vec<(String, String)>>,
+    pub body: Option<String>,
+    /// Whether to stop again with the answer ready. `None` leaves what the breakpoints say.
+    pub stop_response: Option<bool>,
 }
 
 /// Where a request is held.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Side {
     /// Before anything answers it.
     Request,
@@ -77,6 +139,8 @@ pub enum Origin {
     App,
     /// The endpoint, in the project.
     Project,
+    /// The popup of the request, which asked to stop at this answer too.
+    Popup,
     /// The unmatched policy.
     Unmatched,
     /// A rule.
@@ -98,6 +162,8 @@ pub enum By {
     Scenario(String),
     /// The unmatched policy.
     NoMock,
+    /// The network profile of the device, which lost the request.
+    Network(NetworkProfile),
 }
 
 /// What the app gets from the unmatched policy "return an error".
@@ -128,6 +194,21 @@ pub enum Step {
     Choice(Option<Source>),
     /// The rule that acted, by id.
     Rule(Option<String>),
+    /// It left for the server.
+    Forwarded,
+    /// The server answered, before any rule or breakpoint.
+    Received {
+        status: u16,
+    },
+    /// A mock of the project answers, by name.
+    Mocked(String),
+    /// What the rule of the step before did.
+    Changed {
+        status: Option<u16>,
+        body: bool,
+        wait_ms: u64,
+        dropped: bool,
+    },
     /// Whether it stops with the answer ready.
     ResponseBreakpoint(bool),
     Delivered {
@@ -157,6 +238,8 @@ pub enum Event {
         /// The port of this Mac it arrived at: that of [`RunningProxy::address`], or one of
         /// [`RunningProxy::listen`].
         via: u16,
+        /// The address of the device that sent it, when it is not this Mac.
+        from: Option<IpAddr>,
         at: SystemTime,
     },
     /// The app has the whole answer of a request.
@@ -202,6 +285,8 @@ pub enum Event {
     Log {
         id: u64,
         step: Step,
+        /// Since the request arrived.
+        after: Duration,
     },
     /// The server could not be reached. The app received a 502.
     Failed {
@@ -216,6 +301,65 @@ pub enum Event {
     },
     Blocked {
         host: String,
+    },
+    /// A device of the network that the user did not decide about tried to use the proxy. Said
+    /// again when more is known of what it is.
+    DeviceAsks {
+        address: IpAddr,
+        name: String,
+    },
+    /// A WebSocket or a stream of events is open, under the id of the request that asked for
+    /// it. Its messages follow.
+    Opened {
+        id: u64,
+        kind: LiveKind,
+        host: String,
+        /// Path and query.
+        target: String,
+    },
+    /// A message went through a connection that stays open.
+    Message {
+        id: u64,
+        /// From 1; [`RunningProxy::message`] has the whole message.
+        seq: u64,
+        direction: Direction,
+        at: SystemTime,
+        size: u64,
+        /// False for a binary message.
+        text: bool,
+        /// The start of a text message.
+        preview: String,
+        /// The app gets it only when it is released.
+        held: bool,
+        /// The user made it up.
+        simulated: bool,
+    },
+    /// A held message went on to the app, perhaps edited.
+    Released {
+        id: u64,
+        seq: u64,
+        size: u64,
+        preview: String,
+    },
+    /// The app will never get this held message.
+    Discarded {
+        id: u64,
+        seq: u64,
+    },
+    Closed {
+        id: u64,
+    },
+    /// An app did not accept the certificate it was shown for a host: it pins the server's, or
+    /// its device does not trust ours.
+    Refused {
+        host: String,
+        /// The address of the device, when it is not this Mac.
+        from: Option<IpAddr>,
+        /// The port of this Mac it arrived at.
+        via: u16,
+        /// Whether the same device accepted the certificate for another request, which says
+        /// that it is the app that pins.
+        trusted: bool,
     },
 }
 
@@ -234,12 +378,14 @@ pub struct RunningProxy {
     shared: Arc<Shared>,
     server: Server,
     listening: Vec<Listening>,
+    /// The port open to the local network, and the address it is on.
+    network: Option<(IpAddr, Listening)>,
 }
 
 /// What a port of the proxy is made of, to open another.
 struct Server {
     certificates: Certificates,
-    connector: HttpsConnector<HttpConnector>,
+    connector: Connector,
     upstream: Arc<ClientConfig>,
 }
 
@@ -252,6 +398,158 @@ struct Listening {
 impl RunningProxy {
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// What was said in the exchange `id`, as far as it went. `None` when it is not
+    /// remembered.
+    pub fn record(&self, id: u64) -> Option<Record> {
+        self.shared.captures().get(id).cloned()
+    }
+
+    /// What `rule` would do with the exchange `id`. `None` when it has no answer, or is not
+    /// remembered.
+    pub fn try_rule(&self, rule: &Rule, id: u64) -> Option<Trial> {
+        rules::try_on(rule, &self.record(id)?)
+    }
+
+    /// The rules of the open project, in the order they are tried.
+    pub fn rules(&self) -> Vec<Rule> {
+        self.shared.session().project().rules.clone()
+    }
+
+    /// Forgets what was said in the exchange `id`.
+    pub fn forget(&self, id: u64) {
+        self.shared.captures().remove(id);
+    }
+
+    /// One message of a connection that stays open, while it is kept.
+    pub fn message(&self, id: u64, seq: u64) -> Option<LiveMessage> {
+        self.shared.captures().get(id)?.messages.get(seq).cloned()
+    }
+
+    /// Sends the request of the exchange `id` again. The returned future does it, and ends when
+    /// the answer is all there: spawn it.
+    pub fn repeat(&self, id: u64) -> Result<impl Future<Output = ()> + use<>, CannotRepeat> {
+        let request = repeat::request(&self.record(id).ok_or(CannotRepeat::Gone)?)?;
+        let address = self.address;
+        Ok(async move {
+            // A failure is also told by the events: a dropped connection is what a mock may do.
+            let _ = repeat::send(address, request).await;
+        })
+    }
+
+    /// The request of the exchange `id` as a `curl` command, with its secrets hidden.
+    pub fn curl(&self, id: u64) -> Option<String> {
+        let mask = self.shared.session().mask();
+        Some(self.record(id)?.curl(&mask))
+    }
+
+    /// An endpoint of the open project.
+    pub fn endpoint(&self, id: &str) -> Option<Endpoint> {
+        self.shared.session().endpoint(id).cloned()
+    }
+
+    /// What answers the next call like the exchange `id`, with `scenario` on. `None` with no
+    /// project, or when the exchange is not remembered.
+    pub fn next(&self, id: u64, scenario: Option<&str>) -> Option<Next> {
+        self.shared.folder().as_ref()?;
+        let record = self.record(id)?;
+        self.shared.session().next(&record, scenario).ok()
+    }
+
+    /// The endpoints of the open project, by their ids, in its order.
+    pub fn endpoints(&self) -> Vec<(String, Endpoint)> {
+        let session = self.shared.session();
+        let endpoints = session.project().endpoints.iter();
+        endpoints
+            .map(|(id, endpoint)| (id.clone(), endpoint.clone()))
+            .collect()
+    }
+
+    /// Saves what the server sent in the exchange `id`, with its secrets hidden, and returns
+    /// the ids of the endpoint and of the recording. The endpoint is added when the project
+    /// has none.
+    pub fn save_recording(&self, id: u64) -> Result<(String, String), ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        let record = self.record(id).ok_or(Unusable::Gone)?;
+        let mut session = self.shared.session();
+        // First what cannot be saved at all, so that no endpoint is added for nothing.
+        let recording = Recording::of(&record, &session.mask())?;
+        let mut project = session.project().clone();
+        let endpoint = project.endpoint_for(&record)?;
+        // Replacing the project when nothing changed would not do harm, but saving often must
+        // not start the sequences over.
+        if project != *session.project() {
+            project.save_changes(session.project(), &folder)?;
+            session.replace(project);
+        }
+        let saved = recordings::save(&folder, &endpoint, &recording)?;
+        Ok((endpoint, saved))
+    }
+
+    /// The recordings of an endpoint and their ids, the newest first.
+    pub fn recordings(&self, endpoint: &str) -> Vec<(String, Recording)> {
+        let folder = self.shared.folder().clone();
+        folder.map_or_else(Vec::new, |folder| recordings::list(&folder, endpoint))
+    }
+
+    pub fn recording(&self, endpoint: &str, id: &str) -> Option<Recording> {
+        let folder = self.shared.folder().clone()?;
+        recordings::read(&folder, endpoint, id)
+    }
+
+    pub fn remove_recording(&self, endpoint: &str, id: &str) -> Result<(), ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        Ok(recordings::remove(&folder, endpoint, id)?)
+    }
+
+    /// Copies a file into the open project, for a response to send it.
+    pub fn add_file(&self, source: &Path) -> Result<String, ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        Ok(project::add_file(&folder, source)?)
+    }
+
+    /// The next call to an endpoint with a sequence is its first step again.
+    pub fn restart_sequence(&self, endpoint: &str) {
+        self.shared.session().restart_sequence(endpoint);
+    }
+
+    /// Changes the open project, writes the files that changed and uses it from now on.
+    /// Reads the open project as it is now.
+    pub fn read_project<T>(&self, read: impl FnOnce(&Project) -> T) -> Result<T, ChangeError> {
+        if self.shared.folder().is_none() {
+            return Err(ChangeError::NoProject);
+        }
+        Ok(read(self.shared.session().project()))
+    }
+
+    /// A copy of the open project and its folder, so that a long reading holds nothing up.
+    pub fn open_project(&self) -> Result<(Project, PathBuf), ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        Ok((self.shared.session().project().clone(), folder))
+    }
+
+    pub fn change_project<T>(
+        &self,
+        change: impl FnOnce(&mut Project) -> Result<T, Unusable>,
+    ) -> Result<T, ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        let mut session = self.shared.session();
+        let mut project = session.project().clone();
+        let done = change(&mut project)?;
+        project.save_changes(session.project(), &folder)?;
+        session.replace(project);
+        Ok(done)
+    }
+
+    /// Forgets what was said in every exchange.
+    pub fn clear_records(&self) {
+        self.shared.captures().clear();
     }
 
     /// Lists a host. It applies to the connections made from now on, over what the project
@@ -278,7 +576,29 @@ impl RunningProxy {
         self.shared.hosts().change(|hosts| hosts.of_project.clear());
         *self.shared.folder() = None;
         *self.shared.session() = Session::default();
-        *self.shared.in_force() = Scenarios::default();
+        *self.shared.active() = None;
+        for own in self.shared.profiles().scenarios() {
+            *own = None;
+        }
+    }
+
+    /// The scenarios of the open project, in its order.
+    pub fn scenarios(&self) -> Vec<Scenario> {
+        self.shared.session().project().scenarios.clone()
+    }
+
+    /// Changes a scenario and writes it. One that is on stays on under its new name.
+    pub fn change_scenario(&self, name: &str, changed: Scenario) -> Result<(), ChangeError> {
+        let renamed = changed.name.trim().to_owned();
+        self.change_project(|project| project.set_scenario(name, changed))?;
+        let rename = |on: &mut Option<String>| {
+            if on.as_deref() == Some(name) {
+                *on = Some(renamed.clone());
+            }
+        };
+        rename(&mut self.shared.active());
+        self.shared.profiles().scenarios().for_each(rename);
+        Ok(())
     }
 
     /// Makes a scenario of the project the active one, or none. `false` when there is no such
@@ -286,22 +606,26 @@ impl RunningProxy {
     pub fn set_scenario(&self, name: Option<&str>) -> bool {
         let known = self.shared.knows(name);
         if known {
-            self.shared.in_force().project = name.map(str::to_owned);
+            *self.shared.active() = name.map(str::to_owned);
         }
         known
     }
 
-    /// Gives the device at an address a scenario of its own, which wins over the active one.
-    pub fn set_device_scenario(&self, device: IpAddr, name: Option<&str>) -> bool {
-        let known = self.shared.knows(name);
+    /// Sets what a device has of its own. `false` when the project has no scenario of that
+    /// name, and then nothing changes.
+    pub fn set_device(&self, device: DeviceId, settings: DeviceSettings) -> bool {
+        let known = self.shared.knows(settings.scenario.as_deref());
         if known {
-            let devices = &mut self.shared.in_force().devices;
-            match name {
-                Some(name) => devices.insert(device.to_canonical(), name.to_owned()),
-                None => devices.remove(&device.to_canonical()),
-            };
+            let network = settings.network;
+            self.shared.profiles().set(device, settings);
+            self.shared.cut_if_offline(device, network);
         }
         known
+    }
+
+    /// What a device has of its own.
+    pub fn device_settings(&self, device: DeviceId) -> DeviceSettings {
+        self.shared.profiles().settings(device)
     }
 
     /// The mocks of the project that no request has been answered with.
@@ -330,7 +654,7 @@ impl RunningProxy {
 
     /// What the project in use holds, with the active scenario applied.
     pub fn summary(&self) -> Summary {
-        let active = self.shared.in_force().project.clone();
+        let active = self.shared.active().clone();
         self.shared.session().summary(active.as_deref())
     }
 
@@ -352,6 +676,29 @@ impl RunningProxy {
     }
 
     /// Adds or removes a breakpoint. It applies to the requests made from now on.
+    /// Picks the response of the next call like the exchange `id`, for that call only. It is
+    /// not stopped before the server, since it is already decided. `false` when the exchange is
+    /// not remembered.
+    pub fn answer_next(&self, id: u64, mock: Mock) -> bool {
+        let Some(record) = self.record(id) else {
+            return false;
+        };
+        let Ok(uri) = record.url.parse::<Uri>() else {
+            return false;
+        };
+        let Some(host) = uri.host() else {
+            return false;
+        };
+        let call = Breakpoint {
+            side: Side::Request,
+            method: record.method.to_string(),
+            host: host.to_owned(),
+            path: uri.path().to_owned(),
+        };
+        self.shared.one_shots().insert(call, mock);
+        true
+    }
+
     pub fn set_breakpoint(&self, breakpoint: Breakpoint, on: bool) {
         let breakpoints = &self.shared.breakpoints;
         let mut breakpoints = breakpoints.write().unwrap_or_else(PoisonError::into_inner);
@@ -387,16 +734,93 @@ impl RunningProxy {
 
     /// Stops taking connections. Those still open after a moment are dropped.
     pub async fn stop(self) {
-        let mut tasks = Vec::new();
-        for listening in self.listening {
-            let _ = listening.stop.send(());
-            tasks.push(listening.task);
-        }
-        let deadline = tokio::time::Instant::now() + STOP_WAIT;
-        for mut task in tasks {
-            if tokio::time::timeout_at(deadline, &mut task).await.is_err() {
-                task.abort();
+        let network = self.network.map(|(_, listening)| listening);
+        end(self.listening.into_iter().chain(network), STOP_WAIT).await;
+    }
+
+    /// Uses the approvals kept in a file, in place of those of this run only.
+    pub fn set_approvals(&self, approvals: Approvals) {
+        *self.shared.approvals() = approvals;
+    }
+
+    /// Opens the proxy to the local network, on the port it already has, or closes it. It is
+    /// open while a device is being connected, or while one of this network is allowed.
+    /// Returns the address devices reach it at.
+    pub async fn follow_network(
+        &mut self,
+        connecting: bool,
+        network: Option<&LocalNetwork>,
+    ) -> Result<Option<SocketAddr>, ProxyError> {
+        let wanted = {
+            let mut approvals = self.shared.approvals();
+            // A router that cannot be told apart is kept apart by the address of the Mac,
+            // and what is decided there is not written.
+            let router = network.map(|network| match network.router.as_str() {
+                "" => format!("?{}", network.address),
+                router => router.to_owned(),
+            });
+            approvals.on_network(&router.unwrap_or_default());
+            let wanted = connecting || approvals.any_allowed();
+            network.filter(|_| wanted).map(|network| network.address)
+        };
+
+        if self.network.as_ref().map(|(address, _)| *address) != wanted {
+            if let Some((_, listening)) = self.network.take() {
+                self.shared.set_network_address(None);
+                // Only the port has to be free: what is still open goes on by itself, and is
+                // asked about at each request. The app waits for this call.
+                end([listening], CLOSE_WAIT).await;
             }
+            if let Some(address) = wanted {
+                let listener = TcpListener::bind((address, self.address.port())).await?;
+                let listening = serve(&self.server, listener, self.shared.clone())?;
+                self.shared.set_network_address(Some(address));
+                self.network = Some((address, listening));
+            }
+        }
+        let port = self.address.port();
+        Ok(wanted.map(|address| SocketAddr::new(address, port)))
+    }
+
+    /// Lets a device use the proxy, or not. `false` when it never tried.
+    pub fn decide_device(&self, address: IpAddr, allowed: bool) -> std::io::Result<bool> {
+        self.shared.approvals().decide(address, allowed)
+    }
+
+    /// The certificate that devices install, as PEM.
+    pub fn certificate_pem(&self) -> &str {
+        &self.shared.certificate_pem
+    }
+
+    /// Names a device of the network that the user decided about.
+    pub fn rename_device(&self, address: IpAddr, name: &str) -> std::io::Result<bool> {
+        self.shared.approvals().rename(address, name)
+    }
+
+    /// Drops what was said about a device, which is asked about again.
+    pub fn forget_device(&self, address: IpAddr) -> std::io::Result<bool> {
+        self.shared.approvals().forget(address)
+    }
+
+    /// The devices of this network the user decided about.
+    pub fn known_devices(&self) -> Vec<KnownDevice> {
+        self.shared.approvals().devices()
+    }
+}
+
+/// Stops taking connections on ports. Those still open after a moment are dropped.
+async fn end(listening: impl IntoIterator<Item = Listening>, wait: Duration) {
+    let mut tasks = Vec::new();
+    for listening in listening {
+        let _ = listening.stop.send(());
+        tasks.push(listening.task);
+    }
+    let deadline = tokio::time::Instant::now() + wait;
+    for mut task in tasks {
+        if tokio::time::timeout_at(deadline, &mut task).await.is_err() {
+            task.abort();
+            // The port is free once the task is gone.
+            let _ = task.await;
         }
     }
 }
@@ -416,32 +840,41 @@ pub async fn start(
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth();
-    let connector = hyper_rustls::HttpsConnectorBuilder::new()
-        .with_tls_config(upstream.clone())
-        .https_or_http()
-        .enable_http1()
-        .enable_http2()
-        .build();
+    let connector = Connector::new(upstream.clone());
+    let upstream = Arc::new(upstream);
 
+    refusals::listen();
     let listener = TcpListener::bind(config.listen).await?;
     let shared = Arc::new(Shared {
+        certificate_pem: config.authority.certificate_pem().to_owned(),
+        approvals: Mutex::default(),
+        network: Mutex::default(),
+        ports: Mutex::default(),
+        came_through: Mutex::default(),
+        left: Mutex::default(),
         hosts: Mutex::new(Hosts::new(config.hosts)),
         session: Mutex::default(),
         folder: Mutex::default(),
         paused: AtomicBool::new(false),
         mocks: AtomicBool::new(true),
-        scenarios: Mutex::default(),
+        scenario: Mutex::default(),
+        profiles: Mutex::default(),
         stopping: AtomicBool::new(true),
         breakpoints: RwLock::default(),
         held: Mutex::default(),
+        one_shots: Mutex::default(),
+        captures: Mutex::default(),
         events,
         next_id: AtomicU64::new(1),
+        upstream: upstream.clone(),
+        live: Mutex::default(),
+        holding: AtomicBool::new(false),
     });
     let address = listener.local_addr()?;
     let server = Server {
         certificates: Certificates::new(config.authority, provider),
         connector,
-        upstream: Arc::new(upstream),
+        upstream,
     };
     let listening = serve(&server, listener, shared.clone())?;
 
@@ -450,6 +883,7 @@ pub async fn start(
         shared,
         server,
         listening: vec![listening],
+        network: None,
     })
 }
 
@@ -460,12 +894,13 @@ fn serve(
     shared: Arc<Shared>,
 ) -> Result<Listening, ProxyError> {
     let via = listener.local_addr()?.port();
+    shared.ports().insert(via);
     let (stop, stopped) = oneshot::channel::<()>();
     let proxy = Proxy::builder()
         .with_listener(listener)
         .with_ca(server.certificates.clone())
         .with_http_connector(server.connector.clone())
-        .with_websocket_connector(Connector::Rustls(server.upstream.clone()))
+        .with_websocket_connector(Websocket::Rustls(server.upstream.clone()))
         .with_http_handler(Handler::new(shared, via))
         .with_graceful_shutdown(async {
             let _ = stopped.await;
@@ -475,6 +910,13 @@ fn serve(
         stop,
         task: tokio::spawn(proxy.start()),
     })
+}
+
+/// A device, by its address and the port of this Mac it arrived at, and a host.
+type Visit = (IpAddr, u16, String);
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The listed hosts: those the proxy started with, then those of the project, then those
@@ -507,12 +949,25 @@ impl Hosts {
 }
 
 struct Shared {
+    /// The certificate devices install.
+    certificate_pem: String,
+    approvals: Mutex<Approvals>,
+    /// The address of this Mac on the local network, while the proxy is open to it.
+    network: Mutex<Option<IpAddr>>,
+    /// The ports the proxy listens on.
+    ports: Mutex<HashSet<u16>>,
+    /// The hosts each device, by address and port of arrival, sent a request to through TLS.
+    came_through: Mutex<HashSet<Visit>>,
+    /// The hosts a device left with no request, once.
+    left: Mutex<HashSet<Visit>>,
     /// The user can change it while the proxy runs, as well as what follows.
     hosts: Mutex<Hosts>,
     session: Mutex<Session>,
     /// The folder of the project in use.
     folder: Mutex<Option<PathBuf>>,
-    scenarios: Mutex<Scenarios>,
+    /// The active scenario of the project, by name.
+    scenario: Mutex<Option<String>>,
+    profiles: Mutex<Profiles>,
     paused: AtomicBool,
     /// Whether the mocks are active.
     mocks: AtomicBool,
@@ -521,24 +976,36 @@ struct Shared {
     breakpoints: RwLock<HashSet<Breakpoint>>,
     /// One channel for each request held, so that none waits for another.
     held: Mutex<HashMap<u64, oneshot::Sender<Decision>>>,
+    /// The responses picked for one call that has not come yet.
+    one_shots: Mutex<HashMap<Breakpoint, Mock>>,
+    /// What was said in each exchange, for the inspector.
+    captures: Mutex<Captures>,
     events: UnboundedSender<Event>,
     next_id: AtomicU64,
-}
-
-/// The scenarios that are on, by name.
-#[derive(Default)]
-struct Scenarios {
-    /// The active one of the project.
-    project: Option<String>,
-    /// Those of the devices that have their own, by their address.
-    devices: HashMap<IpAddr, String>,
+    /// How servers are checked, for the connections the handler opens itself.
+    upstream: Arc<ClientConfig>,
+    /// The connections that stay open, by the id of their request.
+    live: Mutex<live::Connections>,
+    /// Whether the messages of the servers wait to be released.
+    holding: AtomicBool,
 }
 
 impl Shared {
-    fn in_force(&self) -> MutexGuard<'_, Scenarios> {
-        self.scenarios
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+    fn active(&self) -> MutexGuard<'_, Option<String>> {
+        lock(&self.scenario)
+    }
+
+    fn profiles(&self) -> MutexGuard<'_, Profiles> {
+        lock(&self.profiles)
+    }
+
+    /// The device behind a request that came from an address to a port of this Mac.
+    fn device_id(&self, from: IpAddr, via: u16) -> DeviceId {
+        if self.is_device(from) {
+            DeviceId::Network(from.to_canonical())
+        } else {
+            DeviceId::Local(via)
+        }
     }
 
     fn knows(&self, name: Option<&str>) -> bool {
@@ -547,6 +1014,64 @@ impl Shared {
             let mut scenarios = session.project().scenarios.iter();
             scenarios.any(|scenario| scenario.name == name)
         })
+    }
+
+    /// A request of a device came through TLS: it accepted the certificate.
+    fn came_through(&self, device: IpAddr, via: u16, host: &str) {
+        let visit = (device.to_canonical(), via, host.to_owned());
+        lock(&self.came_through).insert(visit);
+    }
+
+    /// A tunnel to `host` ended with no request, in a way that may say the certificate was
+    /// not accepted.
+    fn refused(&self, client: SocketAddr, host: &str, ending: Ending, via: u16) {
+        let device = client.ip().to_canonical();
+        let visit = (device, via, host.to_owned());
+        let came_through = lock(&self.came_through);
+        let trusted = came_through
+            .iter()
+            .any(|(of, at, _)| *of == device && *at == via);
+        let read_before = came_through.contains(&visit);
+        drop(came_through);
+        // Clients open connections they end up not using: to a host they get through to,
+        // leaving in silence says nothing.
+        if ending == Ending::Silent && read_before {
+            return;
+        }
+        // Once may be a client that gave up; the second time it is the certificate.
+        if ending != Ending::Refused && lock(&self.left).insert(visit) {
+            return;
+        }
+        self.send(Event::Refused {
+            host: host.to_owned(),
+            from: self.is_device(device).then_some(device),
+            via,
+            trusted,
+        });
+    }
+
+    fn approvals(&self) -> MutexGuard<'_, Approvals> {
+        self.approvals
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn ports(&self) -> MutexGuard<'_, HashSet<u16>> {
+        self.ports.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn network_address(&self) -> Option<IpAddr> {
+        *self.network.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether an address is of a device of the network, and not of this Mac.
+    fn is_device(&self, address: IpAddr) -> bool {
+        let address = address.to_canonical();
+        !address.is_loopback() && self.network_address() != Some(address)
+    }
+
+    fn set_network_address(&self, address: Option<IpAddr>) {
+        *self.network.lock().unwrap_or_else(PoisonError::into_inner) = address;
     }
 
     fn hosts(&self) -> MutexGuard<'_, Hosts> {
@@ -559,6 +1084,10 @@ impl Shared {
 
     fn folder(&self) -> MutexGuard<'_, Option<PathBuf>> {
         self.folder.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn captures(&self) -> MutexGuard<'_, Captures> {
+        self.captures.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn paused(&self) -> bool {
@@ -583,20 +1112,42 @@ impl Shared {
     }
 
     fn log(&self, id: u64, step: Step) {
-        self.send(Event::Log { id, step });
+        let started = self
+            .captures()
+            .get(id)
+            .and_then(|record| record.marks.started);
+        let after = started.map_or(Duration::ZERO, |started| started.elapsed());
+        self.send(Event::Log { id, step, after });
     }
 
     fn held(&self) -> MutexGuard<'_, HashMap<u64, oneshot::Sender<Decision>>> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn stops(&self, method: &Method, host: &str, path: &str) -> bool {
+    fn one_shots(&self) -> MutexGuard<'_, HashMap<Breakpoint, Mock>> {
+        self.one_shots
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The response picked for this call, which is used up.
+    fn one_shot(&self, method: &Method, host: &str, path: &str) -> Option<Mock> {
+        self.one_shots().remove(&Breakpoint {
+            side: Side::Request,
+            method: method.to_string(),
+            host: host.to_owned(),
+            path: path.to_owned(),
+        })
+    }
+
+    fn stops(&self, method: &Method, host: &str, path: &str, side: Side) -> bool {
         let breakpoints = &self.breakpoints;
         let breakpoints = breakpoints.read().unwrap_or_else(PoisonError::into_inner);
         breakpoints.iter().any(|breakpoint| {
             breakpoint.method == method.as_str()
                 && breakpoint.host == host
                 && breakpoint.path == path
+                && breakpoint.side == side
         })
     }
 
@@ -606,8 +1157,12 @@ impl Shared {
         self.held().insert(id, decide);
         let _waiting = Waiting { shared: self, id };
         self.send(Event::Held { id, side, origin });
+        let since = Instant::now();
         // The sender stays in the map until it is used, so this does not fail.
-        decided.await.unwrap_or(Decision::Continue)
+        let decision = decided.await.unwrap_or(Decision::Continue);
+        self.captures()
+            .change(id, |record| record.marks.held += since.elapsed());
+        decision
     }
 }
 

@@ -13,11 +13,11 @@ struct BreakpointsButton: View {
             HStack(spacing: 4) {
                 Image(systemName: "tag.fill").foregroundStyle(Color.accentColor)
                 if !capture.traffic.breakpoints.isEmpty {
-                    Text(verbatim: String(capture.traffic.breakpoints.count)).monospacedDigit()
+                    Text(verbatim: String(capture.traffic.breakpoints.places.count)).monospacedDigit()
                 }
             }
         }
-        .accessibilityLabel(Text("Breakpoints, \(capture.traffic.breakpoints.count)"))
+        .accessibilityLabel(Text("Breakpoints, \(capture.traffic.breakpoints.places.count)"))
         .help("Breakpoints")
         .popover(isPresented: $showing, arrowEdge: .bottom) {
             BreakpointList(capture: capture)
@@ -25,7 +25,7 @@ struct BreakpointsButton: View {
     }
 }
 
-private struct BreakpointList: View {
+struct BreakpointList: View {
     let capture: Capture
 
     var body: some View {
@@ -39,11 +39,11 @@ private struct BreakpointList: View {
                 ))
                 .toggleStyle(.checkbox)
             }
-            if breakpoints.isEmpty {
+            if capture.traffic.breakpoints.isEmpty {
                 Text("Click the tag beside a request to stop at it.")
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(breakpoints, id: \.self, content: row)
+                ForEach(capture.traffic.breakpoints.places, id: \.self, content: row)
             }
             Divider()
             // Comes with the rules screen.
@@ -52,26 +52,39 @@ private struct BreakpointList: View {
                 .disabled(true)
         }
         .padding(16)
-        .frame(width: 360)
+        .frame(width: 390)
     }
 
-    private var breakpoints: [Breakpoint] {
-        capture.traffic.breakpoints.sorted { ($0.path, $0.method, $0.host) < ($1.path, $1.method, $1.host) }
-    }
-
-    private func row(_ breakpoint: Breakpoint) -> some View {
-        HStack {
-            Image(systemName: "tag.fill").foregroundStyle(Color.accentColor).accessibilityHidden(true)
-            Text(verbatim: "\(breakpoint.method) \(breakpoint.path)")
+    private func row(_ place: Breakpoint) -> some View {
+        HStack(spacing: 8) {
+            Image(nsImage: BreakpointMark.image(capture.traffic.breakpoints.sides(of: place)))
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            Text(verbatim: "\(place.method) \(place.path)")
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .help(breakpoint.host + breakpoint.path)
+                .help(place.host + place.path)
             Spacer()
-            Button("Remove breakpoint from \(breakpoint.path)", systemImage: "xmark") {
-                capture.setBreakpoint(breakpoint, enabled: false)
+            Toggle("Request", isOn: side(of: place, atResponse: false))
+                .accessibilityLabel("Stop at request of \(place.path)")
+            Toggle("Response", isOn: side(of: place, atResponse: true))
+                .accessibilityLabel("Stop at response of \(place.path)")
+            Button("Remove breakpoint from \(place.path)", systemImage: "xmark") {
+                // Removes both sides.
+                capture.toggleBreakpoint(place)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
         }
+        .toggleStyle(.button)
+        .controlSize(.small)
+    }
+
+    private func side(of place: Breakpoint, atResponse: Bool) -> Binding<Bool> {
+        let breakpoint = place.atResponse(atResponse)
+        return Binding(
+            get: { capture.traffic.breakpoints.contains(breakpoint) },
+            set: { capture.setBreakpoint(breakpoint, enabled: $0) }
+        )
     }
 }

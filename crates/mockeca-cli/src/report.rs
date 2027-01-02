@@ -32,6 +32,7 @@ impl Report {
                 port,
                 target,
                 via: _,
+                from: _,
                 at: _,
             } => {
                 let port = port.map_or_else(String::new, |port| format!(":{port}"));
@@ -43,6 +44,7 @@ impl Report {
             Event::Log {
                 id,
                 step: Step::Endpoint(None) | Step::Choice(Some(Source::Unmatched)),
+                after: _,
             } => {
                 if let Some(request) = self.under_way.get(id)
                     && self.counted.insert(*id)

@@ -13,11 +13,11 @@ struct MainToolbar: ToolbarContent {
                 capture.setPaused(!capture.paused)
             }
             .disabled(capture.listeningPort == nil)
-            Button("Clear", systemImage: "trash") { capture.traffic.clear() }
+            Button("Clear", systemImage: "trash") { capture.clear() }
                 .disabled(capture.traffic.rows.isEmpty)
             BreakpointsButton(capture: capture)
             ColumnsButton(state: view)
-            ConnectMenu(capture: capture)
+            ConnectButton(capture: capture)
         }
         ToolbarItemGroup(placement: .primaryAction) {
             DevicePicker(capture: capture, view: view)
@@ -68,32 +68,12 @@ struct ScenarioPicker: View {
     }
 }
 
-struct ConnectMenu: View {
+/// Opens the sheet that connects a device.
+struct ConnectButton: View {
     let capture: Capture
 
     var body: some View {
-        Menu {
-            ConnectButtons(capture: capture)
-        } label: {
-            Label("Connect device", systemImage: "iphone")
-        }
-        .disabled(capture.listeningPort == nil || capture.connecting)
-    }
-}
-
-struct ConnectButtons: View {
-    let capture: Capture
-
-    var body: some View {
-        Button("Android Emulator") { capture.connectEmulators() }
-        Button {
-            capture.connectSimulators()
-        } label: {
-            Text("iOS Simulator")
-            Text("Sets the proxy of this Mac while connected")
-        }
-        Divider()
-        Button("Disconnect All") { capture.disconnect() }
-            .disabled(capture.devices.isEmpty)
+        Button("Connect device", systemImage: "iphone") { capture.pairing.showing = true }
+            .disabled(capture.listeningPort == nil)
     }
 }

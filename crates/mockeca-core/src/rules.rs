@@ -3,9 +3,11 @@
 
 use std::fmt;
 
+use hudsucker::hyper::Uri;
 use regex::Regex;
 
 use crate::{
+    capture::{Record, Text},
     facts::Facts,
     json_text,
     matching::{PathPattern, query_params},
@@ -73,6 +75,53 @@ pub struct Outcome {
     pub stop: bool,
 }
 
+/// What a rule would do with a captured exchange.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Trial {
+    /// Why it does not match. `None` when it does.
+    pub reason: Option<Reason>,
+    /// The answer as it was before any rule.
+    pub status: u16,
+    pub body: Option<String>,
+    /// What the rule does to it. Empty when it does not match.
+    pub outcome: Outcome,
+}
+
+/// Tries `rule` on an exchange that went through, off or not. `None` when it has no answer.
+pub fn try_on(rule: &Rule, record: &Record) -> Option<Trial> {
+    let answer = record.server.as_ref().or(record.response.as_ref())?;
+    let uri: Uri = record.url.parse().ok()?;
+    let text = |message: &crate::capture::Message| match message.text() {
+        Text::Text(text) => Some(text),
+        _ => None,
+    };
+    let facts = Facts {
+        method: record.method.to_string(),
+        path: uri.path().to_owned(),
+        headers: record.request.headers.clone(),
+        query: uri.query().unwrap_or_default().to_owned(),
+        params: Default::default(),
+        body: text(&record.request).unwrap_or_default(),
+        call: record.call.max(1),
+    };
+    let body = text(&answer.message);
+    let seen = Seen {
+        status: answer.status,
+        body: body.as_deref(),
+    };
+    let reason = Rules::why_not(rule, &facts, seen).err();
+    let outcome = match reason {
+        Some(_) => Outcome::default(),
+        None => run(rule, seen.status, seen.body),
+    };
+    Some(Trial {
+        reason,
+        status: answer.status,
+        body,
+        outcome,
+    })
+}
+
 impl Rules {
     pub fn new(rules: &[Rule]) -> Self {
         let compiled = rules.iter().map(|rule| Compiled {
@@ -108,6 +157,18 @@ impl Rules {
     pub fn need_request_body(&self, set: &RuleSet, method: &str, path: &str) -> bool {
         self.in_scope(set, method, path)
             .any(|compiled| compiled.reads(&[Field::RequestBody]))
+    }
+
+    /// Whether one of them may hold the request or its answer.
+    pub fn may_stop(&self, set: &RuleSet, method: &str, path: &str) -> bool {
+        self.in_scope(set, method, path)
+            .any(|compiled| compiled.rule.actions.contains(&Action::Breakpoint))
+    }
+
+    /// Whether one of them may change or hold an answer.
+    pub fn may_act(&self, set: &RuleSet, method: &str, path: &str) -> bool {
+        self.in_scope(set, method, path)
+            .any(|compiled| !compiled.rule.actions.is_empty())
     }
 
     /// Whether it takes the body of the response.

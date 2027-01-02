@@ -46,6 +46,7 @@ struct TrafficTableTests {
                 port: nil,
                 target: "/v1/orders/\(id)",
                 via: 9090,
+                from: nil,
                 at: .now
             )
         })
@@ -96,13 +97,48 @@ struct TrafficTableTests {
 
         model.apply([
             .response(id: 1, status: 204),
-            .request(id: 3, method: "PUT", scheme: "https", host: "h", port: nil, target: "/new", via: 9090, at: .now),
+            .request(
+                id: 3,
+                method: "PUT",
+                scheme: "https",
+                host: "h",
+                port: nil,
+                target: "/new",
+                via: 9090,
+                from: nil,
+                at: .now
+            ),
         ])
         controller.show(model.rows.reversed(), breakpoints: [])
 
         #expect(controller.table.numberOfRows == 3)
         #expect(text(controller, .path, row: 0) == "/new")
         #expect(text(controller, .status, row: 2) == "204")
+    }
+
+    @Test func theOpenRowStaysSelectedAsRowsComeAndGo() {
+        let traffic = traffic(3)
+        let controller = controller(showing: traffic.rows.reversed())
+        var reported: [TrafficRow.ID?] = []
+        controller.onSelect = { reported.append($0) }
+
+        // The user chooses a row.
+        controller.table.selectRowIndexes([1], byExtendingSelection: false)
+        #expect(reported == [traffic.rows[1].id])
+
+        // Rows that come in, and a filter that hides it, are not choices of the user.
+        let chosen = traffic.rows[1].id
+        controller.show(Array(traffic.rows.reversed().dropFirst()), breakpoints: [])
+        #expect(controller.table.selectedRow == 0)
+        controller.show([traffic.rows[0]], breakpoints: [])
+        #expect(controller.table.selectedRow == -1)
+        #expect(controller.selected == chosen)
+        controller.show(traffic.rows.reversed(), breakpoints: [])
+        #expect(controller.table.selectedRow == 1)
+
+        controller.select(nil)
+        #expect(controller.table.selectedRow == -1)
+        #expect(reported.count == 1)
     }
 
     @Test func aPathAndAHostThatFitAreNotCut() throws {

@@ -4,7 +4,7 @@
 
 A native macOS app that shows the HTTP traffic of your mobile app and mocks it, in the same window.
 
-> **Status: early development.** There is nothing to download yet. The images below are prototypes with invented data.
+> **Status: early development.** The first builds are not signed by Apple yet (see [Install](#install)). The images below are prototypes with invented data.
 
 ![Traffic list with the inspector open](design/screens/02-main-window.png)
 
@@ -19,6 +19,22 @@ Going from "I see this response" to "next time return this edited version" takes
 ![A request held at a breakpoint](design/screens/08-breakpoint-in-main-window.png)
 
 It is built with a Rust engine and a SwiftUI interface, for macOS 15 or later on Apple Silicon.
+
+## Install
+
+For macOS 15 or later on Apple Silicon. Download the disk image from [Releases](https://github.com/mrcsxsiq/Mockeca/releases) and drag Mockeca to Applications, or use Homebrew:
+
+```sh
+brew install --cask mrcsxsiq/tap/mockeca
+```
+
+A build with `unsigned` in its file name has no Apple Developer ID, so macOS blocks it. Check that the file you have is the one published, with the `.sha256` file downloaded next to it:
+
+```sh
+shasum -a 256 -c Mockeca-*.dmg.sha256
+```
+
+Then open Mockeca once, go to System Settings > Privacy & Security and choose **Open Anyway**.
 
 ## Build
 
@@ -43,11 +59,11 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 
 ## The app
 
-`make run` opens it. It listens on this Mac only, on port 9090. "Connect device" points the running Android emulators or the booted iOS simulators at it, as the command line options below do. A host shows as "Not read" until you press "Read"; its requests are listed from its next connection on. Quitting puts every setting back.
+`make run` opens it. It listens on port 9090. "Connect device" points the running Android emulators or the booted iOS simulators at it, as the command line options below do, and explains how to set up an iPhone or an Android phone on the same Wi-Fi: proxy, certificate and trust. The app listens to the network only while that sheet is open or a device is allowed, and a new device is refused until you allow it. A host shows as "Not read" until you press "Read"; its requests are listed from its next connection on. A host whose certificate an app refuses, as one that pins its server's does, shows as "Refused", with why and a button that passes it through. The Devices screen gives each device its own scenario and network, from 4G to no internet, and says whether HTTPS is read from it. Live messages lists the messages of WebSockets and server-sent events, holds those of the server to be edited, released or discarded, and sends messages of your own. The Log says, step by step, why each request got its answer, and exports as a `.log` file. File > Import… adds endpoints to the project from a HAR file, a Postman collection, an OpenAPI description or a cURL command, with their secrets hidden. File > Export… writes the project as a folder, its recorded responses as HAR or its endpoints as OpenAPI, masked too. Quitting puts every setting back.
 
 The tag at the left of a request stops the next ones with the same method, host and path, before they reach the server. A popup lets you continue, or answer with a JSON of your own, which the app receives byte for byte.
 
-File > Open Project… opens a [project folder](docs/PROJECT-FORMAT.md), and its mocks, rules and scenarios then answer; "Answered by" names the one that did. The window does not edit them yet: change the files, and the app reads them again.
+File > All Projects… lists and creates [project folders](docs/PROJECT-FORMAT.md), and File > Open Project… opens any other. The mocks, rules and scenarios of the open project then answer, and Saved endpoints in the sidebar edits its endpoints and their responses, adds new ones and lists what was saved from the server (with secrets hidden, kept only on your computer); "Answered by" names the one that did. Rules in the sidebar lists the rules in the order they are tried, edits them and shows what one would do with a captured request. Scenarios is a table with a column for each scenario: turn one on, choose who answers each endpoint in it and copy the command that runs it with no window. The icon in the menu bar opens a panel that switches the mocks, the scenario and the answers of recent endpoints without the window.
 
 This is a first version of the windows in the images above.
 
@@ -60,7 +76,7 @@ cargo run -p mockeca-cli -- run --read api.example.com
 cargo run -p mockeca-cli -- certificate > mockeca-ca.pem
 ```
 
-A device has to trust that certificate to be read. The first run creates it, with its private key in your Keychain.
+A device has to trust that certificate to be read. The first run creates it, with its private key in your Keychain. The app's setup screen can make this Mac trust it, after you type your password; to undo that, delete the certificate named "Mockeca CA" in Keychain Access.
 
 ### A project
 
@@ -115,3 +131,5 @@ Copyright (c) 2026 Marcos Paulo Farias.
 Mockeca is free software under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`), with no warranty.
 
 The licence does not grant rights to the Mockeca name or icon: a modified version needs its own.
+
+The libraries inside the app keep their own licences. Their notices are in `THIRD-PARTY-LICENCES.txt`, in the disk image and in the app.

@@ -1,0 +1,5 @@
+curl -X POST 'https://api.example.com/v1/reviews?access_token=secret-query' \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" \
+  -b "session=secret-cookie" \
+  -d '{"order":1042,"rating":5}'

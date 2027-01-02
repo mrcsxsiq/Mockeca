@@ -25,7 +25,7 @@ extension TrafficRow {
         case .dropped: String(localized: "Dropped")
         case .failed: String(localized: "Failed")
         case let .answered(status), let .mocked(status, _): String(status)
-        case .notRead, .readFromNowOn: ""
+        case .notRead, .refused, .readFromNowOn: ""
         }
     }
 
@@ -41,22 +41,29 @@ extension TrafficRow {
         if case .held = outcome {
             return "…"
         }
-        guard let duration else { return "" }
-        if duration < 1000 {
-            return String(localized: "\(Int(duration)) ms")
+        return duration.map { Self.durationText(milliseconds: $0) } ?? ""
+    }
+
+    static func durationText(milliseconds: UInt64) -> String {
+        if milliseconds < 1000 {
+            return String(localized: "\(Int(milliseconds)) ms")
         }
-        return String(localized: "\(Self.oneDecimal(Double(duration) / 1000)) s")
+        return String(localized: "\(oneDecimal(Double(milliseconds) / 1000)) s")
     }
 
     var sizeText: String {
         guard let size, size > 0 else { return "" }
-        if size < 1000 {
-            return String(localized: "\(Int(size)) B")
+        return Self.sizeText(bytes: size)
+    }
+
+    static func sizeText(bytes: UInt64) -> String {
+        if bytes < 1000 {
+            return String(localized: "\(Int(bytes)) B")
         }
-        if size < 1_000_000 {
-            return String(localized: "\(Self.oneDecimal(Double(size) / 1000)) KB")
+        if bytes < 1_000_000 {
+            return String(localized: "\(oneDecimal(Double(bytes) / 1000)) KB")
         }
-        return String(localized: "\(Self.oneDecimal(Double(size) / 1_000_000)) MB")
+        return String(localized: "\(oneDecimal(Double(bytes) / 1_000_000)) MB")
     }
 
     /// The kind of the body, from its content type.
@@ -93,6 +100,7 @@ extension TrafficRow {
         case .popup: Self.yourJSON
         case let .mock(name), let .rule(name), let .scenario(name): name
         case .noMock: Self.noMock
+        case let .network(profile): profile.title
         case nil: ""
         }
     }

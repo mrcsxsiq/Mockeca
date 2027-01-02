@@ -28,16 +28,6 @@ use crate::{
 const MOCKED: HeaderName = HeaderName::from_static("x-mockeca");
 const JSON: HeaderValue = HeaderValue::from_static("application/json; charset=utf-8");
 
-/// Whether the answer of a mock depends on the body of the request.
-pub fn needs_body(mock: &Mock) -> bool {
-    let in_body = matches!(&mock.body, Some(MockBody::Text { text }) if dynamic::uses_body(text));
-    in_body
-        || mock
-            .headers
-            .iter()
-            .any(|(_, value)| dynamic::uses_body(value))
-}
-
 /// The answer a mock describes, with its dynamic values filled in. The files of file mocks are
 /// in `folder`, and are sent as they are.
 ///
@@ -135,8 +125,9 @@ pub fn replace_body(response: &mut Response<Body>, text: String) {
     *response.body_mut() = Body::from(text);
 }
 
-/// No answer at all. The body fails before anything is written, so the connection is closed
-/// (HTTP/1.1) or the stream is reset (HTTP/2) and the app sees a network error.
+/// No answer at all. The body fails before it says anything, so the connection is closed
+/// (`HTTP/1.1`) or the stream is reset (`HTTP/2`) and the app sees a network error. Over `HTTP/2`
+/// the status can now and then leave before the reset: the app then fails reading the body.
 pub fn dropped() -> Response<Body> {
     let failure = io::Error::other("the connection was dropped on purpose");
     let body = stream::iter([Err::<Bytes, _>(failure)]);

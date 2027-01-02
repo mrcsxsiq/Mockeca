@@ -64,6 +64,8 @@ final class PathCell: NSTableCellView {
     private let second = NSTextField(labelWithString: "")
     private let read = NSButton(title: String(localized: "Read"), target: nil, action: nil)
     private var onRead: () -> Void = {}
+    /// Whether the second line says that something is wrong.
+    private var warns = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -86,12 +88,20 @@ final class PathCell: NSTableCellView {
 
     func show(_ row: TrafficRow, onRead: @escaping () -> Void) {
         self.onRead = onRead
-        read.isHidden = row.outcome != .notRead
+        read.isHidden = true
+        warns = false
         switch row.outcome {
         case .notRead:
             first.stringValue = row.host
             second.stringValue = String(localized: "Not read")
             toolTip = String(localized: "Decrypt \(row.host) from its next connection on")
+            offer(String(localized: "Read"))
+        case .refused:
+            first.stringValue = row.host
+            second.stringValue = String(localized: "Refused")
+            toolTip = String(localized: "Select the row to see why \(row.host) was refused")
+            warns = true
+            offer(String(localized: "Pass Through"))
         case .readFromNowOn:
             first.stringValue = row.host
             second.stringValue = String(localized: "Read from now on")
@@ -105,14 +115,21 @@ final class PathCell: NSTableCellView {
         needsLayout = true
     }
 
-    /// The host gives way to the path, and both to the button.
+    private func offer(_ title: String) {
+        read.title = title
+        read.isHidden = false
+    }
+
+    /// The host gives way to the path, and both to the button. What is wrong with a host is
+    /// said whole, and it is its name that gives way.
     override func layout() {
         super.layout()
         let gap: CGFloat = 6
         let button = read.isHidden ? 0 : read.intrinsicContentSize.width
         let room = max(0, bounds.width - (button > 0 ? button + gap : 0))
-        let path = min(first.intrinsicContentSize.width.rounded(.up), room)
-        let host = min(second.intrinsicContentSize.width.rounded(.up), max(0, room - path - gap))
+        let note = second.intrinsicContentSize.width.rounded(.up)
+        let path = min(first.intrinsicContentSize.width.rounded(.up), max(0, warns ? room - note - gap : room))
+        let host = min(note, max(0, room - path - gap))
         place(first, left: 0, width: path)
         place(second, left: path + gap, width: host)
         if button > 0 {
@@ -127,7 +144,8 @@ final class PathCell: NSTableCellView {
     private func tint() {
         let selected = backgroundStyle == .emphasized
         first.textColor = selected ? .alternateSelectedControlTextColor : .labelColor
-        second.textColor = selected ? .alternateSelectedControlTextColor : .tertiaryLabelColor
+        let quiet: NSColor = warns ? .systemRed : .tertiaryLabelColor
+        second.textColor = selected ? .alternateSelectedControlTextColor : quiet
     }
 
     @objc private func readClicked() {
@@ -196,7 +214,7 @@ final class BreakpointCell: NSTableCellView {
     private static let side: CGFloat = 16
 
     let button = NSButton()
-    private var isSet = false
+    private(set) var sides = StopSides()
     private var hovering = false
     private var onToggle: () -> Void = {}
 
@@ -220,10 +238,10 @@ final class BreakpointCell: NSTableCellView {
         fatalError("not loaded from a file")
     }
 
-    func show(path: String, isSet: Bool, onToggle: @escaping () -> Void) {
-        self.isSet = isSet
+    func show(path: String, sides: StopSides, onToggle: @escaping () -> Void) {
+        self.sides = sides
         self.onToggle = onToggle
-        let label = isSet
+        let label = sides.any
             ? String(localized: "Remove breakpoint from \(path)")
             : String(localized: "Stop at \(path)")
         button.setAccessibilityLabel(label)
@@ -254,9 +272,10 @@ final class BreakpointCell: NSTableCellView {
     }
 
     private func draw() {
-        let symbol = isSet || hovering ? "tag.fill" : "tag"
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        button.contentTintColor = isSet ? .controlAccentColor : .quaternaryLabelColor
+        // The pointer over an empty place shows what a click sets.
+        let shown = !sides.any && hovering ? StopSides(request: true) : sides
+        button.image = BreakpointMark.image(shown)
+        button.contentTintColor = sides.any ? .controlAccentColor : .quaternaryLabelColor
     }
 
     @objc private func clicked() {

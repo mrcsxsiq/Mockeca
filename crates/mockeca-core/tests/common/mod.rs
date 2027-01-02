@@ -13,11 +13,16 @@ use std::{
     time::Duration,
 };
 
-use futures_util::{StreamExt, stream};
+use futures_util::{SinkExt, StreamExt, stream};
 use http_body_util::{BodyExt, Full, StreamBody, combinators::BoxBody};
+use hudsucker::tokio_tungstenite::{
+    WebSocketStream,
+    tungstenite::{Message, handshake::derive_accept_key, protocol::Role},
+};
 use hyper::{
     Request, Response,
     body::{Bytes, Frame, Incoming},
+    header::HeaderValue,
     service::service_fn,
 };
 use hyper_util::{
@@ -27,7 +32,7 @@ use hyper_util::{
 use mockeca_core::{
     ca::CertificateAuthority,
     hosts::{HostAction, HostPolicy},
-    proxy::{self, Breakpoint, Config, Event, RunningProxy, Step},
+    proxy::{self, Breakpoint, Config, Event, RunningProxy, Side, Step},
     secrets::InMemory,
 };
 use rustls_pki_types::CertificateDer;
@@ -162,9 +167,19 @@ impl Bench {
 
 pub fn breakpoint(method: &str, path: &str) -> Breakpoint {
     Breakpoint {
+        side: Side::Request,
         method: method.to_owned(),
         host: "localhost".to_owned(),
         path: path.to_owned(),
+    }
+}
+
+/// Whether the app got a network error, and no answer. Over `HTTP/2` the status now and then
+/// leaves before the stream is reset, and the app then fails reading the body.
+pub async fn failed(answer: reqwest::Result<reqwest::Response>) -> bool {
+    match answer {
+        Err(_) => true,
+        Ok(answer) => answer.bytes().await.is_err(),
     }
 }
 
@@ -172,10 +187,75 @@ pub fn authority() -> CertificateAuthority {
     CertificateAuthority::load_or_create(&InMemory::default()).unwrap()
 }
 
+/// A WebSocket that says hello and then echoes, or a refusal at `/refused`. Its answer tells
+/// what the request asked for.
+fn socket(mut req: Request<Incoming>) -> Response<BoxBody<Bytes, Infallible>> {
+    if req.uri().path() == "/refused" {
+        let body = BoxBody::new(Full::new(Bytes::from("who are you?")));
+        return Response::builder().status(401).body(body).unwrap();
+    }
+    let asked = |name: &str| {
+        let value = req.headers().get(name).cloned();
+        value.unwrap_or_else(|| HeaderValue::from_static("none"))
+    };
+    let key = asked("sec-websocket-key");
+    let mut response = Response::builder()
+        .status(101)
+        .header("connection", "Upgrade")
+        .header("upgrade", "websocket")
+        .header("sec-websocket-accept", derive_accept_key(key.as_bytes()))
+        .header("x-asked-extensions", asked("sec-websocket-extensions"));
+    // `/quiet` takes no notice of subprotocols, as some servers do.
+    let protocols = req.headers().get("sec-websocket-protocol").cloned();
+    if let Some(first) = protocols.filter(|_| req.uri().path() != "/quiet") {
+        let first = first.to_str().unwrap().split(',').next().unwrap().trim();
+        response = response.header("sec-websocket-protocol", first);
+    }
+
+    let upgrade = hyper::upgrade::on(&mut req);
+    tokio::spawn(async move {
+        let upgraded = TokioIo::new(upgrade.await.unwrap());
+        let mut socket = WebSocketStream::from_raw_socket(upgraded, Role::Server, None).await;
+        socket.send(Message::text("hello")).await.unwrap();
+        while let Some(Ok(message)) = socket.next().await {
+            if message.is_text() || message.is_binary() {
+                socket.send(message).await.unwrap();
+            }
+        }
+    });
+    let body = BoxBody::new(Full::new(Bytes::new()));
+    response.body(body).unwrap()
+}
+
+/// Two events and a comment, in pieces that do not end where the events do.
+fn events(req: &Request<Incoming>) -> Response<BoxBody<Bytes, Infallible>> {
+    let encoding = req.headers().get("accept-encoding").cloned();
+    let pieces = [
+        "data: 1\n",
+        "\n: still here\n\nevent: done\nda",
+        "ta: 2\n\n",
+    ];
+    let pieces = pieces.map(|piece| Ok(Frame::data(Bytes::from(piece))));
+    Response::builder()
+        .header("content-type", "text/event-stream")
+        .header(
+            "x-asked-encoding",
+            encoding.unwrap_or_else(|| HeaderValue::from_static("none")),
+        )
+        .body(BoxBody::new(StreamBody::new(stream::iter(pieces))))
+        .unwrap()
+}
+
 /// Answers 201 with the body it received.
 /// Answers with the body it received, and with the encoding that `x-encoding` asks for. At
 /// `/endless`, it sends a first piece and never ends.
 async fn echo(req: Request<Incoming>) -> Result<Response<BoxBody<Bytes, Infallible>>, Infallible> {
+    if req.headers().contains_key("upgrade") {
+        return Ok(socket(req));
+    }
+    if req.uri().path() == "/events" {
+        return Ok(events(&req));
+    }
     let mut response = Response::builder().status(201);
     if let Some(encoding) = req.headers().get("x-encoding") {
         response = response.header("content-encoding", encoding);
@@ -217,7 +297,7 @@ async fn tls_origin(authority: &CertificateAuthority, calls: Arc<AtomicUsize>) -
                     echo(req)
                 });
                 let _ = auto::Builder::new(TokioExecutor::new())
-                    .serve_connection(TokioIo::new(socket), service)
+                    .serve_connection_with_upgrades(TokioIo::new(socket), service)
                     .await;
             });
         }
@@ -234,7 +314,7 @@ pub async fn plain_origin() -> SocketAddr {
             let (socket, _) = listener.accept().await.unwrap();
             tokio::spawn(async move {
                 let _ = auto::Builder::new(TokioExecutor::new())
-                    .serve_connection(TokioIo::new(socket), service_fn(echo))
+                    .serve_connection_with_upgrades(TokioIo::new(socket), service_fn(echo))
                     .await;
             });
         }

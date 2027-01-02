@@ -8,6 +8,30 @@ final class Capture {
     nonisolated static let port: UInt16 = 9090
 
     let traffic = TrafficModel()
+    let projects = ProjectList()
+    let pairing = PairingModel()
+    let roster = DevicesModel()
+    let live = LiveModel()
+    let log = LogModel()
+    let importer = ImportModel()
+    let exporter = ExportModel()
+    var showingTransfer = false
+    var transfer = Transfer.importing
+    let setup = SetupModel()
+    private var networkWatch: NetworkWatch?
+    /// The folder of the open project.
+    private(set) var projectFolder: URL?
+    /// The part of the app on screen.
+    var page = Page.traffic
+    /// Whether the list of projects is on screen.
+    var showingProjects = false
+    /// A response to open on the screen of the saved endpoints.
+    var reveal: MockRef?
+    /// A rule to open on the screen of the rules.
+    var revealRule: RuleReveal?
+    /// "Save everything that passes": every answer of the server is recorded. Off each time the
+    /// app opens.
+    var savesAll = false
     private(set) var listeningPort: UInt16?
     /// Names of the devices connected.
     private(set) var devices: [String] = []
@@ -22,11 +46,13 @@ final class Capture {
     private(set) var paused = false
     private(set) var mocksActive = true
     private(set) var breakpointsActive = true
+    /// Counts what may have changed what the inspector shows of the project.
+    private(set) var revision = 0
     /// Something to tell the user that is not a failure.
     var notice: String?
     var problem: String?
 
-    private var engine: Engine?
+    private(set) var engine: Engine?
     private var events: Task<Void, Never>?
 
     func start() {
@@ -43,15 +69,47 @@ final class Capture {
         events = Task {
             for await batch in stream {
                 traffic.apply(batch)
+                roster.apply(batch)
+                live.apply(batch)
+                log.apply(batch)
+                ask(about: batch)
+                if savesAll, project != nil {
+                    saveAll(in: batch)
+                }
                 report(projectProblemsIn: batch)
                 if batch.contains(.projectChanged) {
-                    refreshSummary()
+                    projectEdited()
                 }
             }
         }
         let listener = Listener(continuation)
         Task {
             listeningPort = await perform { try engine.start(port: Self.port, listener: listener) }
+            if let listeningPort {
+                roster.listening(on: listeningPort)
+                log.listening(on: listeningPort)
+            }
+            roster.actions = deviceActions
+            live.actions = liveActions
+            log.actions = logActions
+            importer.actions = importActions
+            exporter.actions = exportActions
+            log.device = { [traffic] in traffic.device(of: $0) }
+            pairing.actions = pairingActions
+            pairing.named = { [traffic] in traffic.name(address: $0, $1) }
+            await pairing.load()
+            await roster.load()
+            setup.actions = setupActions
+            await setup.start()
+            networkWatch = NetworkWatch { [pairing] in await pairing.networkChanged() }
+        }
+    }
+
+    /// A device of the network that waits has to be seen, with the app behind others too.
+    private func ask(about batch: [TrafficEvent]) {
+        for case let .deviceAsks(address, name) in batch {
+            pairing.asks(address, name: name)
+            NSApp.requestUserAttention(.informationalRequest)
         }
     }
 
@@ -79,6 +137,7 @@ final class Capture {
                 traffic.forgetName(port: listeningPort)
             }
             devices = []
+            roster.disconnected()
             connecting = false
         }
     }
@@ -94,21 +153,26 @@ final class Capture {
     }
 
     func openProject(at folder: URL) {
+        Task { await open(folder) }
+    }
+
+    func open(_ folder: URL) async {
         guard let engine else { return }
-        Task {
-            let opened: Void? = await perform { try engine.openProject(folder: folder.path) }
-            if opened != nil {
-                project = folder.deletingPathExtension().lastPathComponent
-                // The engine starts a project with no scenario.
-                scenario = nil
-                refreshSummary()
-            }
+        let opened: Void? = await perform { try engine.openProject(folder: folder.path) }
+        if opened != nil {
+            project = folder.deletingPathExtension().lastPathComponent
+            projectFolder = URL(filePath: folder.path, directoryHint: .isDirectory)
+            projects.opened(folder)
+            // The engine starts a project with no scenario.
+            scenario = nil
+            refreshSummary()
         }
     }
 
     func closeProject() {
         engine?.closeProject()
         project = nil
+        projectFolder = nil
         scenario = nil
         refreshSummary()
     }
@@ -134,13 +198,33 @@ final class Capture {
         refreshSummary()
     }
 
+    /// The engine keeps a scenario on under its new name; this says which name that is.
+    func scenarioWasRenamed(_ old: String, to new: String) {
+        if scenario == old {
+            scenario = new
+        }
+    }
+
     /// Changes what happens to a request with no mock, also in the open project.
     func setUnmatched(_ policy: UnmatchedPolicy) {
         guard let engine else { return }
         Task {
             await perform { try engine.setUnmatched(policy: policy) }
-            refreshSummary()
+            projectWasWritten()
         }
+    }
+
+    /// What the window shows of the project is read again after writing to it.
+    func projectWasWritten() {
+        refreshSummary()
+        revision += 1
+    }
+
+    /// Shows what the open project holds now.
+    func projectEdited() {
+        refreshSummary()
+        roster.refresh()
+        revision += 1
     }
 
     private func refreshSummary() {
@@ -153,29 +237,19 @@ final class Capture {
         summary = engine.summary()
     }
 
-    func read(host: String) {
-        engine?.readHost(host: host)
-        traffic.markRead(host: host)
+    /// What was said in a request, read away from the main thread: a large body takes a moment.
+    func details(of row: TrafficRow) async -> ExchangeDetails? {
+        guard let engine, let request = row.request else { return nil }
+        return await Task.detached { engine.details(id: request) }.value
     }
 
-    func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {
-        engine?.setBreakpoint(method: breakpoint.method, host: breakpoint.host, path: breakpoint.path, on: enabled)
-        traffic.setBreakpoint(breakpoint, enabled: enabled)
-    }
-
-    func resume(_ held: HeldRequest) {
-        _ = engine?.continueRequest(id: held.id)
-        traffic.release(held.id)
-    }
-
-    func answer(_ held: HeldRequest, status: UInt16, json: String) {
-        _ = engine?.answerRequest(id: held.id, status: status, body: json)
-        traffic.release(held.id)
-    }
-
-    /// Closes the popup of a request the app gave up on.
-    func dismiss(_ held: HeldRequest) {
-        traffic.release(held.id)
+    /// Empties the table and forgets what was said.
+    func clear() {
+        traffic.clear()
+        roster.cleared()
+        live.cleared()
+        log.cleared()
+        engine?.clearDetails()
     }
 
     /// Called while quitting: it returns once the devices have their settings back.
@@ -202,9 +276,11 @@ final class Capture {
                     // The simulators and this Mac share a port, and cannot be told apart.
                     let name = ownPorts ? device.name : String(localized: "iOS Simulator")
                     traffic.name(port: device.port, name, ownPort: ownPorts)
+                    roster.connected(port: device.port, name: device.name)
                 }
                 let names = connected.map(\.name)
                 devices.append(contentsOf: names.filter { !devices.contains($0) })
+                log.connected(names)
                 notice = instructions
             }
             connecting = false
@@ -212,7 +288,7 @@ final class Capture {
     }
 
     /// Engine calls can take seconds, so they are made away from the main actor.
-    private func perform<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async -> T? {
+    func perform<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async -> T? {
         do {
             return try await Task.detached(operation: work).value
         } catch {
@@ -233,11 +309,8 @@ final class Capture {
         problem = String(localized: "Some settings could not be restored. Run these yourself:\n\(commands)")
     }
 
-    private func message(of error: any Error) -> String {
-        if case let EngineError.Failed(message) = error {
-            return message
-        }
-        return error.localizedDescription
+    func message(of error: any Error) -> String {
+        error.said
     }
 }
 

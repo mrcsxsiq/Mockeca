@@ -8,6 +8,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64 = "0.23"
 brotli-decompressor = "6"
 flate2 = "1"
 getrandom = "0.4"
@@ -21,10 +22,14 @@ rustls-pki-types = "1"
 rustls-platform-verifier = "0.7"
 ruzstd = "0.9"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 thiserror = "2"
 time = { version = "0.3", features = ["formatting"] }
 tokio = { version = "1", features = ["fs", "net", "rt", "sync", "time"] }
+tower-service = "0.3"
+yaml-rust2 = { version = "0.13", default-features = false }
 
 [dev-dependencies]
 futures-util = "0.3"

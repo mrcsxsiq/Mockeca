@@ -4,8 +4,11 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
+    capture::Record,
     dynamic,
+    mask::Mask,
     matching::{Call, Found, Matcher},
+    next::{Answer, Next, Unusable},
     project::{
         Chance, Choice, Endpoint, Mock, Project, REAL, Respond, RuleSet, Scenario, SequenceEnd,
         Step, Unmatched,
@@ -31,6 +34,8 @@ pub enum Reply {
 /// The level that made the choice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
+    /// A response picked for this one call at a popup.
+    Popup,
     DeviceScenario(String),
     Scenario(String),
     Endpoint,
@@ -150,6 +155,25 @@ impl Session {
 
     pub fn endpoint(&self, id: &str) -> Option<&Endpoint> {
         self.project.endpoints.get(id)
+    }
+
+    /// What answers the next call like `record`. A mock for one use that has had it is no
+    /// longer the answer.
+    pub fn next(&self, record: &Record, scenario: Option<&str>) -> Result<Next, Unusable> {
+        let mut next = self.project.next(record, scenario)?;
+        if next.once
+            && let (Some(id), Answer::Mock(mock)) = (&next.endpoint, &next.answer)
+            && self.used.contains(&(id.clone(), mock.clone()))
+        {
+            next.answer = Answer::Unmatched;
+            next.once = false;
+        }
+        Ok(next)
+    }
+
+    /// What is hidden when something leaves the memory, with the names the project adds.
+    pub fn mask(&self) -> Mask {
+        Mask::with(&self.project.settings.mask)
     }
 
     pub fn needs_body(&self, method: &str, host: &str, path: &str) -> bool {

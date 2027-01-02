@@ -33,6 +33,7 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: true
         LOCALIZATION_PREFERS_STRING_CATALOGS: true
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Mockeca reaches the servers on your network for the apps that use it.
         ENABLE_HARDENED_RUNTIME: true
   MockecaTests:
     type: bundle.unit-test

@@ -10,6 +10,12 @@ module Approvals
   CHECK_APPS = %w[github-actions github-advanced-security].freeze
   # The jobs of this mechanism say nothing about the code.
   OWN_CHECKS = ['Evaluate approvals', 'Note the review'].freeze
+  # Shown with each approval of the review bot, in a comment of its own.
+  PICTURE = '.github/review/approved.png'
+  # What takes its place when the approval is gone.
+  LOST_PICTURE = '.github/review/approval-lost.png'
+  # How that comment is found again. The page does not show it.
+  MARK = /\A<!-- mockeca-approval (\h{40}) -->/
 
   # The logins whose approval a pull request needs. Nobody can approve their own.
   def self.required(author:, owner:)
@@ -49,6 +55,46 @@ module Approvals
   # The newest of each name.
   def self.latest(items)
     items.sort_by { |item| item['id'] }.to_h { |item| [item['name'], item] }
+  end
+
+  # The comment that shows an approval: only the picture, and a hidden mark with the commit.
+  def self.picture_comment(repo:, head:)
+    "<!-- mockeca-approval #{head} -->\n#{picture(repo, PICTURE, 'PR approved. LGTM')}"
+  end
+
+  # What that comment becomes once the approval is gone: the picture in grey and crossed out.
+  def self.lost_comment(repo:, commit:, why:)
+    "<!-- mockeca-approval-lost #{commit} -->\n" \
+      "#{picture(repo, LOST_PICTURE, 'Approval lost')}\n\n" \
+      "Approval of `#{commit[0, 7]}` lost: #{why}."
+  end
+
+  # A picture is read from the default branch.
+  def self.picture(repo, path, text)
+    url = "https://raw.githubusercontent.com/#{repo}/HEAD/#{path}"
+
+    "<img src=\"#{url}\" width=\"600\" alt=\"#{text}\">"
+  end
+
+  # The comments of the bot that still show an approval, each with its commit. A mark that anyone
+  # else wrote is not ours to touch.
+  def self.shown(comments)
+    comments.filter_map do |comment|
+      commit = comment['user'] == BOT && comment['body'].to_s[MARK, 1]
+      [comment, commit] if commit
+    end
+  end
+
+  # What to do with the comments after a look at a pull request: the ones to cross out, each with
+  # its commit and why, and whether the approval of +head+ still has to be shown.
+  def self.pictures(comments:, reviews:, head:)
+    shown = shown(comments)
+    approved = approved?(reviews, BOT, head)
+    lost = shown.reject { |_comment, commit| approved && commit == head }.map do |comment, commit|
+      [comment, commit, commit == head ? 'it was dismissed' : 'a newer commit was pushed']
+    end
+
+    [lost, approved && shown.none? { |_comment, commit| commit == head }]
   end
 
   # The state and text of the check "Approvals".

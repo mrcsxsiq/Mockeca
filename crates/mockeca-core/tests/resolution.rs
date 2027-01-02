@@ -4,7 +4,7 @@ mod common;
 
 use std::{collections::BTreeMap, io::Read, path::PathBuf, time::Instant};
 
-use common::Bench;
+use common::{Bench, failed};
 use flate2::{Compression, read::GzEncoder};
 use mockeca_core::{
     hosts::HostAction,
@@ -12,7 +12,7 @@ use mockeca_core::{
         Action, Choice, Condition, Endpoint, Failure, Field, Join, Match, Mock, MockBody, Op,
         Project, Respond, Rule, RuleSet, Scenario, Settings, Stops, Unmatched, VERSION,
     },
-    proxy::{By, Decision, Event, Origin, Side, Step},
+    proxy::{By, Decision, DeviceId, DeviceSettings, Event, Origin, Side, Step},
     session::Source,
 };
 
@@ -108,6 +108,7 @@ async fn a_mock_answers_byte_for_byte_and_the_server_is_not_called() {
             Step::Endpoint(Some("order".to_owned())),
             Step::RequestBreakpoint(false),
             Step::Choice(Some(Source::Endpoint)),
+            Step::Mocked("On the way".to_owned()),
             Step::Rule(None),
             Step::ResponseBreakpoint(false),
             Step::Delivered { delay_ms: 0 },
@@ -239,6 +240,56 @@ async fn a_response_breakpoint_holds_what_the_server_said_and_can_replace_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn what_is_typed_at_a_popup_has_its_dynamic_values_filled_in() {
+    let post = |path: &str, respond| {
+        let mut endpoint = endpoint(path, respond);
+        endpoint.method = "POST".to_owned();
+        endpoint
+    };
+    let mut at_request = post("/ask/:id", fixed(false));
+    at_request.breakpoint.request = true;
+    let mut at_response = post("/real", Respond::Real { delay_ms: 0 });
+    at_response.breakpoint.response = true;
+    let ruled = post("/ruled", Respond::Real { delay_ms: 0 });
+    let project = Project {
+        endpoints: BTreeMap::from([
+            ("ask".to_owned(), at_request),
+            ("real".to_owned(), at_response),
+            ("ruled".to_owned(), ruled),
+        ]),
+        rules: vec![Rule {
+            path: "/ruled".to_owned(),
+            ..rule(
+                "stop",
+                vec![condition(Field::Status, Op::Is, "201")],
+                vec![Action::Breakpoint],
+            )
+        }],
+        ..Project::default()
+    };
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    bench.running.set_project(project, PathBuf::new());
+
+    let typed = r#"{"order":"{{body.order}}","call":"{{count}}","note":"order {{body.order}}"}"#;
+    let filled = r#"{"order":7.50,"call":1,"note":"order 7.50"}"#;
+    for (id, path) in [(1, "/ask/9"), (2, "/real"), (3, "/ruled")] {
+        let request = bench.send("POST", path, r#"{"order": 7.50}"#);
+        assert!(matches!(bench.next().await, Event::Request { .. }));
+        let event = bench.next().await;
+        assert!(matches!(event, Event::Held { .. }), "{path}: {event:?}");
+        let answer = Decision::Answer {
+            status: 200,
+            body: typed.to_owned(),
+        };
+        assert!(bench.running.decide(id, answer));
+
+        let response = request.await.unwrap().unwrap();
+        assert_eq!(response.text().await.unwrap(), filled, "{path}");
+        assert!(matches!(bench.next().await, Event::Answered { .. }));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn while_paused_traffic_goes_to_the_server_unseen() {
     let mut stopped = endpoint("/paused", fixed(false));
     stopped.breakpoint.request = true;
@@ -357,8 +408,8 @@ async fn a_dropped_connection_is_a_network_error_and_not_an_answer() {
         .send()
         .await;
 
-    assert!(secure.is_err(), "{secure:?}");
-    assert!(plain.is_err(), "{plain:?}");
+    assert!(failed(secure).await);
+    assert!(failed(plain).await);
     assert_eq!(bench.calls(), 0);
     assert!(matches!(bench.next().await, Event::Request { .. }));
     assert_eq!(
@@ -468,7 +519,7 @@ async fn a_mock_with_no_connection_drops_it_after_the_delays() {
 
     let answer = bench.send("GET", "/kind", "").await.unwrap();
 
-    assert!(answer.is_err(), "{answer:?}");
+    assert!(failed(answer).await);
     assert!(started.elapsed().as_millis() >= 300);
     assert!(matches!(bench.next().await, Event::Request { .. }));
     assert_eq!(
@@ -677,11 +728,22 @@ async fn a_rule_changes_one_field_of_a_compressed_answer() {
             by: By::Rule("No price".to_owned())
         }
     );
-    assert!(
-        bench
-            .steps()
-            .await
-            .contains(&Step::Rule(Some("No price".to_owned())))
+    let steps = bench.steps().await;
+    assert_eq!(
+        steps[steps.len() - 6..],
+        [
+            Step::Forwarded,
+            Step::Received { status: 201 },
+            Step::Rule(Some("No price".to_owned())),
+            Step::Changed {
+                status: None,
+                body: true,
+                wait_ms: 0,
+                dropped: false,
+            },
+            Step::ResponseBreakpoint(false),
+            Step::Delivered { delay_ms: 0 },
+        ]
     );
 }
 
@@ -766,7 +828,7 @@ async fn a_rule_can_wait_and_drop_and_does_not_touch_what_the_popup_answered() {
     let mut bench = ruled(vec![rule("Down", Vec::new(), actions)]).await;
     let started = Instant::now();
 
-    assert!(bench.send("GET", "/down", "").await.unwrap().is_err());
+    assert!(failed(bench.send("GET", "/down", "").await.unwrap()).await);
     assert!(started.elapsed().as_millis() >= 1000);
     assert!(matches!(bench.next().await, Event::Request { .. }));
     assert_eq!(
@@ -862,7 +924,7 @@ async fn the_active_scenario_chooses_for_every_endpoint() {
         orders.text().await.unwrap(),
         r#"{"error":"server_error","message":"Simulated server error."}"#
     );
-    assert!(products.is_err(), "{products:?}");
+    assert!(failed(products).await);
     // Its own policy for what has no endpoint, and none of the rules.
     assert_eq!(other.status(), 501);
     assert_eq!(bench.calls(), 0);
@@ -884,9 +946,13 @@ async fn the_active_scenario_chooses_for_every_endpoint() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_scenario_of_a_device_wins_over_the_active_one() {
     let mut bench = switched().await;
-    let device = "127.0.0.1".parse().unwrap();
+    let device = DeviceId::Local(bench.running.address().port());
+    let own = DeviceSettings {
+        scenario: Some("Late".to_owned()),
+        ..DeviceSettings::default()
+    };
     bench.running.set_scenario(Some("Everything down"));
-    assert!(bench.running.set_device_scenario(device, Some("Late")));
+    assert!(bench.running.set_device(device, own));
 
     // Its mock, and the one rule the scenario keeps.
     let orders = get(&bench, "/orders").await;
@@ -916,7 +982,7 @@ async fn the_scenario_of_a_device_wins_over_the_active_one() {
     assert!(bench.running.decide(2, Decision::Continue));
     assert_eq!(request.await.unwrap().unwrap().status(), 410);
 
-    bench.running.set_device_scenario(device, None);
+    bench.running.set_device(device, DeviceSettings::default());
     assert_eq!(get(&bench, "/orders").await.status(), 500);
 }
 

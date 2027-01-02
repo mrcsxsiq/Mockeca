@@ -3,6 +3,7 @@
 mod model;
 mod validate;
 
+use crate::recordings;
 use std::{
     collections::BTreeMap,
     fs,
@@ -43,7 +44,7 @@ pub struct ProjectError {
 }
 
 impl ProjectError {
-    fn new(file: impl Into<String>, reason: impl ToString) -> Self {
+    pub(crate) fn new(file: impl Into<String>, reason: impl ToString) -> Self {
         Self {
             file: file.into(),
             reason: reason.to_string(),
@@ -83,6 +84,25 @@ impl Project {
         Ok(project)
     }
 
+    /// Makes a project of `folder`, which may not exist yet, unless it is one already. A
+    /// folder with other things in it is left alone.
+    pub fn create(folder: &Path) -> Result<(), ProjectError> {
+        if folder.join(SETTINGS).exists() {
+            return Ok(());
+        }
+        // Hidden files, such as those of the Finder or of Git, do not count.
+        let used = fs::read_dir(folder).is_ok_and(|entries| {
+            entries
+                .flatten()
+                .any(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+        });
+        if used {
+            let reason = "choose an empty folder or a project folder";
+            return Err(ProjectError::new(SETTINGS, reason));
+        }
+        Self::default().save(folder)
+    }
+
     /// Writes the files whose content changed, each one in full or not at all. Files of
     /// endpoints that are not in `self` are left alone: see [`delete_endpoint`].
     pub fn save(&self, folder: &Path) -> Result<(), ProjectError> {
@@ -105,6 +125,42 @@ impl Project {
             scenarios: self.scenarios.clone(),
         };
         write(folder, SCENARIOS, &scenarios)
+    }
+
+    /// Writes the files that differ from those of `before`, and no other, so that what was
+    /// written by hand stays as it is. The file of an endpoint that was removed goes too.
+    pub fn save_changes(&self, before: &Self, folder: &Path) -> Result<(), ProjectError> {
+        self.validate()?;
+        if before.settings != self.settings {
+            write(folder, SETTINGS, &self.settings)?;
+        }
+        // Before the endpoints, so that no rule or scenario points to what is gone.
+        if before.rules != self.rules {
+            let rules = Rules {
+                version: VERSION,
+                rules: self.rules.clone(),
+            };
+            write(folder, RULES, &rules)?;
+        }
+        if before.scenarios != self.scenarios {
+            let scenarios = Scenarios {
+                version: VERSION,
+                scenarios: self.scenarios.clone(),
+            };
+            write(folder, SCENARIOS, &scenarios)?;
+        }
+        let directory = folder.join(ENDPOINTS);
+        fs::create_dir_all(&directory).map_err(|error| ProjectError::new(ENDPOINTS, error))?;
+        for (id, endpoint) in &self.endpoints {
+            if before.endpoints.get(id) != Some(endpoint) {
+                write(folder, &endpoint_file(id), endpoint)?;
+            }
+        }
+        let mut removed = before.endpoints.keys();
+        removed.try_for_each(|id| match self.endpoints.contains_key(id) {
+            true => Ok(()),
+            false => delete_endpoint(folder, id),
+        })
     }
 
     /// An id for a new endpoint, from its method and path, that no other has.
@@ -140,8 +196,42 @@ pub fn set_unmatched(folder: &Path, unmatched: Unmatched) -> Result<(), ProjectE
     write(folder, SETTINGS, &settings)
 }
 
-/// Removes the file of an endpoint.
+/// Copies `source` into the `files` folder of the project, and returns its path there. A file
+/// of the same name and content is used again; one that differs keeps its name.
+pub fn add_file(folder: &Path, source: &Path) -> Result<String, ProjectError> {
+    let failed = |error: io::Error| ProjectError::new(FILES, error);
+    let content = fs::read(source).map_err(failed)?;
+    let name = source.file_name().and_then(|name| name.to_str());
+    let name = name.ok_or_else(|| ProjectError::new(FILES, "the file has no name"))?;
+    let (stem, extension) = match name.rsplit_once('.') {
+        Some((stem, extension)) if !stem.is_empty() => (stem, format!(".{extension}")),
+        _ => (name, String::new()),
+    };
+    fs::create_dir_all(folder.join(FILES)).map_err(failed)?;
+
+    let mut taken = name.to_owned();
+    let mut number = 2;
+    loop {
+        let target = folder.join(FILES).join(&taken);
+        match fs::read(&target) {
+            Ok(kept) if kept == content => break,
+            Ok(_) => {
+                taken = format!("{stem}-{number}{extension}");
+                number += 1;
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                fs::write(&target, &content).map_err(failed)?;
+                break;
+            }
+            Err(error) => return Err(failed(error)),
+        }
+    }
+    Ok(format!("{FILES}/{taken}"))
+}
+
+/// Removes the file of an endpoint, and what was recorded of it.
 pub fn delete_endpoint(folder: &Path, id: &str) -> Result<(), ProjectError> {
+    recordings::remove_all(folder, id)?;
     let file = endpoint_file(id);
     match fs::remove_file(folder.join(&file)) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
@@ -250,7 +340,11 @@ fn read<T: DeserializeOwned>(folder: &Path, file: &str) -> Result<Option<T>, Pro
 }
 
 /// Two spaces of indent and a final newline, so that differences in Git are small.
-fn write<T: Serialize>(folder: &Path, file: &str, value: &T) -> Result<(), ProjectError> {
+pub(crate) fn write<T: Serialize>(
+    folder: &Path,
+    file: &str,
+    value: &T,
+) -> Result<(), ProjectError> {
     let mut bytes =
         serde_json::to_vec_pretty(value).map_err(|error| ProjectError::new(file, error))?;
     bytes.push(b'\n');
@@ -270,7 +364,7 @@ fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::rename(&temporary, path)
 }
 
-fn ignore_local(folder: &Path) -> Result<(), ProjectError> {
+pub(crate) fn ignore_local(folder: &Path) -> Result<(), ProjectError> {
     const FILE: &str = ".gitignore";
     let path = folder.join(FILE);
     let mut text = fs::read_to_string(&path).unwrap_or_default();

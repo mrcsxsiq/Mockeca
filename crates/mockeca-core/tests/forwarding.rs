@@ -40,6 +40,7 @@ async fn a_listed_host_is_decrypted_and_its_requests_reported() {
             port: Some(bench.origin.port()),
             target: "/users?page=2".to_owned(),
             via: bench.running.address().port(),
+            from: None,
             at,
         }
     );

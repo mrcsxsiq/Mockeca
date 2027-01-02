@@ -18,11 +18,16 @@ struct TrafficRow: Identifiable, Equatable {
         case stalled(AnsweredBy)
         case failed(String)
         case notRead
+        /// The app did not accept the certificate it was shown for the host (SPEC section 13).
+        /// `trusted` says that the device accepted it for other requests, so the app pins.
+        case refused(trusted: Bool)
         /// The user asked to read the host; it applies to its next connection.
         case readFromNowOn
     }
 
     var id: Int
+    /// What the engine calls this request. A host that is not read has none.
+    var request: UInt64?
     let time: Date
     let method: String
     let host: String
@@ -32,6 +37,8 @@ struct TrafficRow: Identifiable, Equatable {
     var via: UInt16?
     /// The name of the device it came from; none for this Mac.
     var device: String?
+    /// The address of the device of the network that sent it.
+    var from: String?
     /// Milliseconds until the app had the whole answer.
     var duration: UInt64?
     /// Bytes of the body of the answer, as they went.
@@ -49,6 +56,13 @@ struct Breakpoint: Hashable {
     let method: String
     let host: String
     let path: String
+    /// Stops with the answer ready, and not before the server.
+    var atResponse = false
+
+    /// The same place, on one side or the other.
+    func atResponse(_ side: Bool) -> Breakpoint {
+        Breakpoint(method: method, host: host, path: path, atResponse: side)
+    }
 }
 
 /// A request waiting for the user.
@@ -63,6 +77,13 @@ struct HeldRequest: Identifiable, Equatable {
     /// By a breakpoint set in the app, and not one of the project.
     var removable = true
     var gaveUp = false
+    /// Seconds the app waited before it gave up.
+    var waited = 0
+
+    /// Where requests like this one stop before the server.
+    var breakpoint: Breakpoint {
+        Breakpoint(method: method, host: host, path: String(path.prefix { $0 != "?" }))
+    }
 }
 
 /// What the table shows, oldest first.
@@ -86,18 +107,25 @@ final class TrafficModel {
     private var pending: [UInt64: HeldRequest] = [:]
     /// Row of each host that is not read, so that it shows once.
     private var unread: [String: Int] = [:]
+    /// Row of each host whose certificate was refused, so that it shows once.
+    private var refused: [String: Int] = [:]
     /// Row of each request whose answer the app does not have whole yet.
     private var receiving: [UInt64: Int] = [:]
     /// Names of the devices by the port their requests arrive at.
     private var names: [UInt16: String] = [:]
+    /// Names of the devices of the network by their address.
+    private var addresses: [String: String] = [:]
 
     func apply(_ events: [TrafficEvent], now: Date = .now) {
         for event in events {
             switch event {
-            case let .request(id, method, _, host, _, target, via, time):
+            case let .request(id, method, _, host, _, target, via, from, time):
                 var row = TrafficRow(id: 0, time: time, method: method, host: host, path: target, outcome: .waiting)
+                row.request = id
                 row.via = via
-                row.device = names[via]
+                row.from = from
+                // A device of the network that has no name yet is known by its address.
+                row.device = from.map { addresses[$0] ?? $0 } ?? names[via]
                 let place = append(row)
                 waiting[id] = place
                 receiving[id] = place
@@ -107,21 +135,50 @@ final class TrafficModel {
             case let .held(id, atResponse, removable):
                 hold(id, atResponse: atResponse, removable: removable, now: now)
             case let .gaveUp(id):
-                giveUp(id)
+                giveUp(id, now: now)
             case .answered, .dropped, .stalled:
                 simulate(event)
             case let .response(id, status):
                 finish(id, .answered(Int(status)))
             case let .failed(id, reason):
                 finish(id, .failed(reason))
-            case let .passedThrough(host, listed):
-                passed(through: host, listed: listed, now: now)
-            case .blocked, .projectProblem, .projectChanged:
+            case .passedThrough, .refused:
+                unreadHost(event, now: now)
+            // The live messages screen has those of the connections that stay open.
+            case .blocked, .projectProblem, .projectChanged, .deviceAsks, .opened, .message, .released,
+                 .discarded, .closed, .step:
                 // Nothing in the app blocks a host yet, and what happens to the project is not a row.
                 break
             }
         }
         trim()
+    }
+
+    /// The row with this id, while the table has it.
+    func row(_ id: TrafficRow.ID) -> TrafficRow? {
+        guard let index = place(of: id), rows.indices.contains(index) else { return nil }
+        return rows[index]
+    }
+
+    /// The device that sent the request the engine calls `request`.
+    func device(of request: UInt64) -> String? {
+        rows.last { $0.request == request }?.device
+    }
+
+    /// Takes one row out. A host that is not read shows again with its next connection.
+    func remove(_ id: TrafficRow.ID) {
+        guard let index = place(of: id) else { return }
+        let row = rows.remove(at: index)
+        if !row.method.isEmpty {
+            requestCount -= 1
+        }
+        waiting = waiting.filter { $0.value != id }
+        receiving = receiving.filter { $0.value != id }
+        unread = unread.filter { $0.value != id }
+        refused = refused.filter { $0.value != id }
+        if row.deviceText != nil {
+            devices = Set(rows.compactMap(\.deviceText))
+        }
     }
 
     func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {
@@ -130,6 +187,11 @@ final class TrafficModel {
         } else {
             breakpoints.remove(breakpoint)
         }
+    }
+
+    /// The requests that wait for the user, but for `id`. One the app gave up on waits for nothing.
+    func waiting(besides id: UInt64) -> [HeldRequest] {
+        held.filter { $0.id != id && !$0.gaveUp }
     }
 
     /// The user decided about a held request, or closed the one the app gave up on.
@@ -152,6 +214,15 @@ final class TrafficModel {
         devices = Set(rows.compactMap(\.deviceText))
     }
 
+    /// Names the device of the network at `address`, in the rows it already has too.
+    func name(address: String, _ device: String) {
+        addresses[address] = device
+        for index in rows.indices where rows[index].from == address {
+            rows[index].device = device
+        }
+        devices = Set(rows.compactMap(\.deviceText))
+    }
+
     /// What arrives at `port` from now on is of this Mac again.
     func forgetName(port: UInt16) {
         names[port] = nil
@@ -167,6 +238,7 @@ final class TrafficModel {
         devices = []
         waiting = [:]
         unread = [:]
+        refused = [:]
         receiving = [:]
     }
 
@@ -174,6 +246,43 @@ final class TrafficModel {
     private func passed(through host: String, listed: Bool, now: Date) {
         guard !listed, unread[host] == nil else { return }
         unread[host] = append(TrafficRow(id: 0, time: now, method: "", host: host, path: "", outcome: .notRead))
+    }
+
+    /// The user gave up reading `host`: its row is now one of a host that is not read, which can
+    /// be read again.
+    func markPassedThrough(host: String) {
+        guard let id = refused.removeValue(forKey: host) else { return }
+        update(id, to: .notRead)
+        unread[host] = id
+    }
+
+    /// A host shows once while its certificate is refused.
+    private func refuse(_ host: String, trusted: Bool, from: String?, via: UInt16, now: Date) {
+        if let id = refused[host] {
+            // Learnt since: the device does trust the certificate.
+            if trusted {
+                update(id, to: .refused(trusted: true))
+            }
+            return
+        }
+        let outcome = TrafficRow.Outcome.refused(trusted: trusted)
+        var row = TrafficRow(id: 0, time: now, method: "", host: host, path: "", outcome: outcome)
+        row.via = via
+        row.from = from
+        row.device = from.map { addresses[$0] ?? $0 } ?? names[via]
+        refused[host] = append(row)
+    }
+
+    /// What was not read of a host, and why.
+    private func unreadHost(_ event: TrafficEvent, now: Date) {
+        switch event {
+        case let .passedThrough(host, listed):
+            passed(through: host, listed: listed, now: now)
+        case let .refused(host, from, via, trusted):
+            refuse(host, trusted: trusted, from: from, via: via, now: now)
+        default:
+            break
+        }
     }
 
     /// What the project, or the user, did in place of the server.
@@ -206,10 +315,11 @@ final class TrafficModel {
         )
     }
 
-    private func giveUp(_ id: UInt64) {
+    private func giveUp(_ id: UInt64, now: Date) {
         finish(id, .gaveUp)
         guard let index = held.firstIndex(where: { $0.id == id }) else { return }
         held[index].gaveUp = true
+        held[index].waited = max(0, Int(now.timeIntervalSince(held[index].since).rounded()))
     }
 
     private func finish(_ id: UInt64, _ outcome: TrafficRow.Outcome) {
@@ -232,10 +342,20 @@ final class TrafficModel {
         return row.id
     }
 
-    /// Ids grow by one with each row, so the place of a row follows from the first one.
+    /// Ids only grow, so the rows are in their order, with a gap where one was removed.
     private func place(of id: Int?) -> Int? {
-        guard let id, let first = rows.first?.id, id >= first else { return nil }
-        return id - first
+        guard let id else { return nil }
+        var low = 0
+        var high = rows.count
+        while low < high {
+            let middle = (low + high) / 2
+            if rows[middle].id < id {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        return low < rows.count && rows[low].id == id ? low : nil
     }
 
     private func update(_ id: Int?, to outcome: TrafficRow.Outcome) {
@@ -258,6 +378,17 @@ final class TrafficModel {
         let first = rows[0].id
         waiting = waiting.filter { $0.value >= first }
         unread = unread.filter { $0.value >= first }
+        refused = refused.filter { $0.value >= first }
         receiving = receiving.filter { $0.value >= first }
+    }
+}
+
+extension TrafficModel {
+    /// What the rows of a device say it is.
+    func name(of device: Device) -> String {
+        switch device.key {
+        case let .network(address): addresses[address] ?? address
+        case let .local(port): names[port] ?? String(localized: "This Mac")
+        }
     }
 }

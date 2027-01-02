@@ -1,52 +1,23 @@
 import SwiftUI
 
-/// The parts of the app, in the order of the sidebar.
-private enum Page: CaseIterable, Identifiable {
-    case traffic, liveMessages, endpoints, rules, scenarios, devices, log, settings
-
-    var id: Self {
-        self
-    }
-
-    var title: LocalizedStringKey {
-        switch self {
-        case .traffic: "Traffic"
-        case .liveMessages: "Live messages"
-        case .endpoints: "Saved endpoints"
-        case .rules: "Rules"
-        case .scenarios: "Scenarios"
-        case .devices: "Devices"
-        case .log: "Log"
-        case .settings: "Settings"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .traffic: "arrow.left.arrow.right"
-        case .liveMessages: "waveform.path.ecg"
-        case .endpoints: "bookmark"
-        case .rules: "arrow.triangle.branch"
-        case .scenarios: "square.3.layers.3d"
-        case .devices: "iphone"
-        case .log: "terminal"
-        case .settings: "slider.horizontal.3"
-        }
-    }
-}
-
 struct Sidebar: View {
     let capture: Capture
 
     var body: some View {
-        // Only the traffic has a screen so far; the others show what is coming.
-        List(selection: .constant(Page.traffic)) {
+        List(selection: Binding(
+            get: { capture.page },
+            set: { page in
+                if let page, page.ready {
+                    capture.page = page
+                }
+            }
+        )) {
             ForEach(Page.allCases) { page in
                 Label(page.title, systemImage: page.symbol)
                     .badge(badge(of: page))
                     .tag(page)
-                    .selectionDisabled(page != .traffic)
-                    .disabled(page != .traffic)
+                    .selectionDisabled(!page.ready)
+                    .disabled(!page.ready)
             }
         }
         .safeAreaInset(edge: .top) {
@@ -59,13 +30,12 @@ struct Sidebar: View {
                 Divider()
                 UnmatchedPicker(capture: capture)
                 Divider()
-                // Comes with the saved endpoints.
-                Toggle(isOn: .constant(false)) {
+                Toggle(isOn: Binding(get: { capture.savesAll }, set: { capture.savesAll = $0 })) {
                     Text("Save everything that passes")
-                    Text("Only what you save")
+                    Text(capture.savesAll ? "Secrets are hidden" : "Only what you save")
                 }
                 .toggleStyle(.checkbox)
-                .disabled(true)
+                .disabled(capture.project == nil)
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 12)
@@ -79,19 +49,36 @@ struct Sidebar: View {
         case .endpoints: count = Int(capture.summary.endpoints)
         case .rules: count = Int(capture.summary.rules)
         case .scenarios: count = capture.summary.scenarios.count
-        case .devices: count = capture.devices.count
-        case .liveMessages, .log, .settings: return nil
+        case .devices: count = capture.roster.devices.count
+        case .liveMessages: count = capture.live.connections.count
+        case .log: return errors(capture.log.errors)
+        case .settings: return nil
         }
         return Text(count, format: .number)
     }
+
+    private func errors(_ count: Int) -> Text? {
+        count > 0 ? Text("^[\(count) error](inflect: true)").foregroundStyle(.red) : nil
+    }
 }
 
-/// The open project, and how to open another until the project screens exist.
+/// The open project, and how to open another.
 private struct ProjectMenu: View {
     let capture: Capture
 
     var body: some View {
-        Menu {
+        @Bindable var capture = capture
+        return Menu {
+            ForEach(capture.projects.entries.prefix(8)) { entry in
+                Toggle(isOn: Binding(
+                    get: { capture.projectFolder?.path == entry.id },
+                    set: { _ in capture.openProject(at: entry.folder) }
+                )) {
+                    Text(verbatim: entry.name)
+                }
+            }
+            Divider()
+            Button("All Projects…") { capture.showingProjects = true }
             Button("Open Project…") { capture.chooseProject() }
             Button("Close Project") { capture.closeProject() }
                 .disabled(capture.project == nil)
@@ -106,6 +93,17 @@ private struct ProjectMenu: View {
         .fontWeight(.semibold)
         .frame(maxWidth: .infinity, alignment: .leading)
         .disabled(capture.listeningPort == nil)
+        // On the menu, and not on the window, which already shows the popup as a sheet.
+        .sheet(isPresented: $capture.showingProjects) {
+            ProjectsView(
+                projects: capture.projects,
+                open: capture.projectFolder,
+                card: { await capture.card(of: $0) },
+                choose: { capture.openProject(at: $0) },
+                create: { await capture.create($0) },
+                close: { capture.showingProjects = false }
+            )
+        }
     }
 }
 

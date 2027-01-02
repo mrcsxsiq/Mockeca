@@ -1,0 +1,56 @@
+name: Feature request
+description: Something Mockeca should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This repository is public.** Do not include real captured traffic, tokens, certificates, private host names or personal data. Describe the case with invented data.
+        Search the open and closed issues first. Code contributions are not accepted for now.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task, and where Mockeca gets in the way today.
+      placeholder: While testing the checkout of my app, I need to ...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should Mockeca do?
+      description: The behaviour you expect, not how to build it.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How would you tell that it works?
+      description: What you would check. A short list is enough.
+  - type: textarea
+    id: today
+    attributes:
+      label: What do you do today instead?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Traffic and inspector
+        - Mocks, rules and scenarios
+        - Breakpoints
+        - Devices, simulators and emulators
+        - Command line
+        - Project files
+        - Something else
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the open and closed issues
+          required: true
+        - label: This has no secrets, private links, personal data or captured traffic
+          required: true

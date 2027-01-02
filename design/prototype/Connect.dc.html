@@ -26,6 +26,12 @@ body{margin:0}
 <sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
 <li style="display: flex; gap: 12px"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ffeedd; color: #a84600; font-size: 12px; font-weight: 600; display: grid; place-items: center">{{s.n}}</span><div><div style="font-weight: 600">{{s.t}}</div><div style="color: #5f5f65">{{s.d}}</div></div></li>
 </sc-for>
+<sc-if value="{{trust}}" hint-placeholder-val="{{ false }}">
+<li style="padding-left: 34px; font-size: 12px; color: #5f5f65"><button onClick="{{copy}}" style="height: 24px; margin-right: 8px; padding: 0 10px; border: 1px solid #cfcfd5; border-radius: 6px; background: #fff">{{copyLabel}}</button></li>
+</sc-if>
+<sc-if value="{{phone}}" hint-placeholder-val="{{ true }}">
+<li style="color: #5f5f65; font-size: 12px">{{undo}}</li>
+</sc-if>
 </ol>
 <sc-if value="{{phone}}" hint-placeholder-val="{{ true }}">
 <div style="flex: none; width: 196px">
@@ -41,26 +47,36 @@ body{margin:0}
 </sc-if>
 </div>
 <footer style="padding: 14px 28px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #e2e2e6; background: #f5f5f7">
+<sc-if value="{{asking}}" hint-placeholder-val="{{ false }}">
+<span role="status" style="margin-right: auto; font-weight: 600">iPhone, iOS 26 at 192.168.0.52 wants to use Mockeca</span>
+<button onClick="{{answer}}" style="height: 28px; padding: 0 14px; border: 1px solid #cfcfd5; border-radius: 7px; background: #fff">Don't Allow</button>
+<button onClick="{{answer}}" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: #0a64d8; color: #fff; font-weight: 500">Allow</button>
+</sc-if>
+<sc-if value="{{waiting}}" hint-placeholder-val="{{ true }}">
 <i aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; border: 2px solid #e8730c; box-sizing: border-box"></i>
-<span style="margin-right: auto; color: #5f5f65">Waiting for the first request from the device</span>
+<button onClick="{{ask}}" title="Show a new device asking" style="margin-right: auto; padding: 0; border: 0; background: transparent; color: #5f5f65">Waiting for the first request from the device</button>
+</sc-if>
 <a href="Main.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #cfcfd5; border-radius: 7px; background: #fff; color: #1d1d1f; text-decoration: none; display: flex; align-items: center">Close</a>
 </footer>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":560}}'>
 const T = {
-  ios: ['iPhone', [['Join the same Wi-Fi as the Mac', 'The iPhone needs to reach 192.168.0.14.'], ['Set up the proxy', 'Settings, Wi-Fi, tap (i) next to the network, Configure Proxy, Manual. Server 192.168.0.14, port 9090.'], ['Install the certificate', 'Point the camera at the QR code and install the downloaded profile in Settings.'], ['Trust the certificate', 'Settings, General, About, Certificate Trust Settings. Turn on the Mockeca switch.']]],
-  android: ['Android', [['Join the same Wi-Fi as the Mac', 'The phone needs to reach 192.168.0.14.'], ['Set up the proxy', 'Edit the Wi-Fi network and choose manual proxy. Host 192.168.0.14, port 9090.'], ['Install the certificate', 'Scan the QR code and install it as a CA certificate in the security settings.'], ['Allow it in the debug build', 'The app only accepts user certificates if network_security_config allows it.']]],
+  ios: ['iPhone', [['Join the same Wi-Fi as the Mac', 'The iPhone needs to reach 192.168.0.14.'], ['Set up the proxy', 'Settings, Wi-Fi, tap (i) next to the network, Configure Proxy, Manual. Server 192.168.0.14, port 9090. Then allow the iPhone here, when Mockeca asks.'], ['Install the certificate', 'Point the camera at the QR code and install the downloaded profile in Settings.'], ['Trust the certificate', 'Settings, General, About, Certificate Trust Settings. Turn on the Mockeca switch.']]],
+  android: ['Android', [['Join the same Wi-Fi as the Mac', 'The phone needs to reach 192.168.0.14.'], ['Set up the proxy', 'Edit the Wi-Fi network and choose manual proxy. Host 192.168.0.14, port 9090. Then allow the phone here, when Mockeca asks.'], ['Install the certificate', 'Scan the QR code to download it, then search the settings for "CA certificate" and install it.'], ['Allow it in the debug build', 'The app only accepts user certificates if network_security_config allows it.']]],
   sim: ['iOS Simulator', [['Open the simulator', 'It uses the Mac network, with no proxy setup on the device.'], ['Prepare with one click', 'Mockeca installs the certificate in the open simulator and turns on the macOS proxy.'], ['Open the app', 'Requests show up in the main window.']]],
   emu: ['Android Emulator', [['Open the emulator', 'Mockeca finds the device through adb.'], ['Prepare with one click', 'The proxy is set to 10.0.2.2, port 9090, and the certificate is copied.'], ['Allow it in the debug build', 'The app only accepts user certificates if network_security_config allows it.']]]
 };
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { tab: 'ios', done: {} }; }
+  constructor(p) { super(p); this.state = { tab: 'ios', done: {}, asking: false, copied: false }; }
   renderVals() {
     const s = this.state, phone = s.tab === 'ios' || s.tab === 'android', done = s.done[s.tab];
     return {
-      tabs: Object.keys(T).map((id) => ({ name: T[id][0], on: id === s.tab ? 'true' : 'false', bg: id === s.tab ? '#fff' : 'transparent', weight: id === s.tab ? 600 : 400, pick: () => this.setState({ tab: id }) })),
-      steps: T[s.tab][1].map((x, i) => ({ n: i + 1, t: x[0], d: x[1] })), phone, sim: !phone,
+      tabs: Object.keys(T).map((id) => ({ name: T[id][0], on: id === s.tab ? 'true' : 'false', bg: id === s.tab ? '#fff' : 'transparent', weight: id === s.tab ? 600 : 400, pick: () => this.setState({ tab: id, copied: false }) })),
+      steps: T[s.tab][1].map((x, i) => ({ n: i + 1, t: x[0], d: x[1] })), phone, sim: !phone, trust: s.tab === 'android' || s.tab === 'emu',
+      copy: () => this.setState({ copied: true }), copyLabel: s.copied ? 'Copied' : 'Copy network_security_config',
+      undo: s.tab === 'ios' ? 'When you are done, set Configure Proxy back to Off, or the iPhone loses its internet when Mockeca closes.' : 'When you are done, set the proxy of the Wi-Fi network back to None, or the phone loses its internet when Mockeca closes.', asking: s.asking, waiting: !s.asking,
+      ask: () => this.setState({ asking: phone }), answer: () => this.setState({ asking: false }),
       prep: () => this.setState({ done: { ...s.done, [s.tab]: true } }), prepLabel: s.tab === 'sim' ? 'Prepare simulator' : 'Prepare emulator',
       prepMsg: done ? 'Done. Open the app to test.' : s.tab === 'sim' ? 'iPhone open in Simulator' : 'Pixel open in the emulator'
     };

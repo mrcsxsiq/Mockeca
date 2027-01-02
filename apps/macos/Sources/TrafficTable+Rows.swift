@@ -6,6 +6,20 @@ extension TrafficTableController: NSTableViewDataSource, NSTableViewDelegate {
         rows.count
     }
 
+    /// A host that is not read is not a request: it has nothing to open. One that was refused
+    /// has why to show.
+    func tableView(_: NSTableView, shouldSelectRow index: Int) -> Bool {
+        guard rows.indices.contains(index) else { return false }
+        if case .refused = rows[index].outcome {
+            return true
+        }
+        return !rows[index].method.isEmpty
+    }
+
+    func tableViewSelectionDidChange(_: Notification) {
+        selectionChanged()
+    }
+
     func tableView(_: NSTableView, viewFor column: NSTableColumn?, row index: Int) -> NSView? {
         guard let column, rows.indices.contains(index) else { return nil }
         let row = rows[index]
@@ -14,7 +28,7 @@ extension TrafficTableController: NSTableViewDataSource, NSTableViewDelegate {
             return gutterCell(row)
         case .path:
             let cell = reuse(PathCell(frame: .zero))
-            cell.show(row) { [weak self] in self?.onRead(row.host) }
+            cell.show(row) { [weak self] in self?.onHost(row) }
             return cell
         case .answeredBy:
             return authorCell(row)
@@ -36,7 +50,7 @@ extension TrafficTableController: NSTableViewDataSource, NSTableViewDelegate {
     private func gutterCell(_ row: TrafficRow) -> NSView? {
         guard let breakpoint = row.breakpoint else { return nil }
         let cell = reuse(BreakpointCell(frame: .zero))
-        cell.show(path: row.path, isSet: breakpoints.contains(breakpoint)) { [weak self] in
+        cell.show(path: row.path, sides: breakpoints.sides(of: breakpoint)) { [weak self] in
             self?.onToggle(breakpoint)
         }
         return cell
@@ -55,6 +69,7 @@ extension TrafficTableController: NSTableViewDataSource, NSTableViewDelegate {
         case let .rule(name): String(localized: "The rule \(name)")
         case let .scenario(name): String(localized: "The scenario \(name)")
         case .noMock: String(localized: "The project has no mock for it")
+        case let .network(profile): String(localized: "Lost on the \(profile.title) network of the device")
         }
         cell.show(row.answeredByText, help: explanation)
         return cell

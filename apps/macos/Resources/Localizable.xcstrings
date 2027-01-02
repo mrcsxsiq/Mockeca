@@ -11,10 +11,143 @@
         }
       }
     },
+    "%@ (%@) asks to use the proxy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@) asks to use the proxy"
+          }
+        }
+      }
+    },
+    "%@ (copy)" : {
+
+    },
+    "%@ (edited)" : {
+
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ added" : {
+
+    },
+    "%@ after %@ s" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ after %2$@ s"
+          }
+        }
+      }
+    },
+    "%@ ago" : {
+
+    },
+    "%@ and %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ and %2$@"
+          }
+        }
+      }
+    },
+    "%@ and its responses are removed from the project." : {
+
+    },
+    "%@ at %@ wants to use Mockeca" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ at %2$@ wants to use Mockeca"
+          }
+        }
+      }
+    },
+    "%@ at %@ wants to use Mockeca as its proxy. Allow only a device that is yours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ at %2$@ wants to use Mockeca as its proxy. Allow only a device that is yours."
+          }
+        }
+      }
+    },
+    "%@ became %@ by rule %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ became %2$@ by rule %3$@"
+          }
+        }
+      }
+    },
+    "%@ from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ from %2$@"
+          }
+        }
+      }
+    },
+    "%@ in %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ in %2$@"
+          }
+        }
+      }
+    },
+    "%@ is blocked" : {
+
+    },
+    "%@ is not read" : {
+
+    },
+    "%@ is removed from the project." : {
+
+    },
     "%@ KB" : {
 
     },
     "%@ MB" : {
+
+    },
+    "%@ or %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ or %2$@"
+          }
+        }
+      }
+    },
+    "%@ passed through, not read" : {
+
+    },
+    "%@ project, saved automatically" : {
+
+    },
+    "%@ rejected the Mockeca certificate" : {
 
     },
     "%@ s" : {
@@ -23,7 +156,20 @@
     "%@, before it goes to the server" : {
 
     },
-    "%@, before the app gets the answer" : {
+    "%@, before the response reaches the app" : {
+
+    },
+    "%@, recorded %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, recorded %2$@"
+          }
+        }
+      }
+    },
+    "%@, with body" : {
 
     },
     "%lld B" : {
@@ -42,28 +188,241 @@
         }
       }
     },
+    "%lld s" : {
+
+    },
+    "^[%lld cookie](inflect: true) will be hidden." : {
+
+    },
+    "^[%lld endpoint](inflect: true), ^[%lld rule](inflect: true)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%1$lld endpoint](inflect: true), ^[%2$lld rule](inflect: true)"
+          }
+        }
+      }
+    },
+    "^[%lld error](inflect: true)" : {
+
+    },
+    "^[%lld example](inflect: true)" : {
+
+    },
+    "^[%lld header](inflect: true)" : {
+
+    },
+    "^[%lld message](inflect: true)" : {
+
+    },
+    "^[%lld mock](inflect: true)" : {
+
+    },
     "^[%lld mocked endpoint](inflect: true)" : {
 
     },
     "^[%lld more request](inflect: true) waiting" : {
 
     },
+    "^[%lld operation](inflect: true)" : {
+
+    },
+    "^[%lld permission](inflect: true) left" : {
+
+    },
     "^[%lld request](inflect: true)" : {
+
+    },
+    "^[%lld request](inflect: true) stopped" : {
+
+    },
+    "^[%lld request](inflect: true), ^[%lld endpoint](inflect: true)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%1$lld request](inflect: true), ^[%2$lld endpoint](inflect: true)"
+          }
+        }
+      }
+    },
+    "^[%lld response](inflect: true)" : {
+
+    },
+    "^[%lld response](inflect: true) left out: not text, or too many." : {
+
+    },
+    "^[%lld secret](inflect: true) and ^[%lld cookie](inflect: true) will be hidden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%1$lld secret](inflect: true) and ^[%2$lld cookie](inflect: true) will be hidden."
+          }
+        }
+      }
+    },
+    "^[%lld secret](inflect: true) will be hidden." : {
+
+    },
+    "<1 ms" : {
+
+    },
+    "A connection to %@ was blocked" : {
+
+    },
+    "A device asks to use the proxy" : {
+
+    },
+    "A device shows here once it is connected or sends a request." : {
+
+    },
+    "A path to try" : {
+
+    },
+    "A rule changed the response. Nothing reached the server." : {
+
+    },
+    "A rule changes the answers that match it: the status, the body, the wait or the connection." : {
+
+    },
+    "A scenario turns on several mocks at once, with one choice for each endpoint." : {
+
+    },
+    "A status goes from 100 to 599. The rule is saved once it does." : {
+
+    },
+    "Abort" : {
+
+    },
+    "Accept devices on the local network" : {
+
+    },
+    "Active" : {
+
+    },
+    "Active, %@" : {
+
+    },
+    "Add action" : {
+
+    },
+    "Add condition" : {
+
+    },
+    "Add header" : {
+
+    },
+    "Add step" : {
+
+    },
+    "after %lld s" : {
+
+    },
+    "All %lld" : {
 
     },
     "All devices" : {
 
     },
+    "All Projects…" : {
+
+    },
+    "All set on this Mac" : {
+
+    },
+    "Allow" : {
+
+    },
+    "Allow it in the debug build" : {
+
+    },
+    "Allow this device?" : {
+
+    },
+    "Always" : {
+
+    },
+    "Always %@" : {
+
+    },
+    "An Android app also has to allow user certificates in its debug build." : {
+
+    },
+    "An app that pins its certificate still refuses it." : {
+
+    },
+    "and" : {
+
+    },
+    "Android" : {
+
+    },
+    "Android emulator" : {
+
+    },
     "Android Emulator" : {
 
     },
-    "Answer with this JSON" : {
+    "Android, OkHttpClient.Builder" : {
+
+    },
+    "Android, Wi-Fi" : {
+
+    },
+    "Answer on the next attempt" : {
 
     },
     "Answer without calling the server" : {
 
     },
+    "Answered at the popup" : {
+
+    },
     "Answered by" : {
+
+    },
+    "Answered by a mock. Nothing reached the server." : {
+
+    },
+    "Answered by what you set at the breakpoint." : {
+
+    },
+    "Any" : {
+
+    },
+    "Any method %@" : {
+
+    },
+    "App" : {
+
+    },
+    "App name" : {
+
+    },
+    "Applies to everything else" : {
+
+    },
+    "At the end" : {
+
+    },
+    "Back" : {
+
+    },
+    "Back to the server" : {
+
+    },
+    "Binary message" : {
+
+    },
+    "Bodies are the examples of the file, or made from its schemas." : {
+
+    },
+    "Body" : {
+
+    },
+    "body changed" : {
 
     },
     "Breakpoints" : {
@@ -75,19 +434,61 @@
     "Breakpoints, %lld" : {
 
     },
+    "call %@" : {
+
+    },
+    "Call number" : {
+
+    },
+    "Cancel" : {
+
+    },
     "Capture" : {
+
+    },
+    "Capture from this device" : {
+
+    },
+    "Capture paused" : {
 
     },
     "Capture paused, traffic passes through" : {
 
     },
+    "Certificate trusted" : {
+
+    },
+    "Chance" : {
+
+    },
+    "Change JSON field" : {
+
+    },
+    "changes %@" : {
+
+    },
     "Check what to show and drag to reorder" : {
+
+    },
+    "Choose a HAR file to see its endpoints." : {
+
+    },
+    "Choose a Postman collection to see its endpoints." : {
 
     },
     "Choose a project folder, such as Name.mockeca." : {
 
     },
+    "Choose an OpenAPI file to see its endpoints." : {
+
+    },
     "Choose columns" : {
+
+    },
+    "Choose File…" : {
+
+    },
+    "Choose the file this response sends. It is copied into the project." : {
 
     },
     "Clear" : {
@@ -99,13 +500,31 @@
     "Close" : {
 
     },
+    "Close Inspector" : {
+
+    },
     "Close Project" : {
+
+    },
+    "Collection v2.1" : {
+
+    },
+    "Collection variables are filled in." : {
 
     },
     "Columns" : {
 
     },
+    "Common statuses" : {
+
+    },
+    "Compact" : {
+
+    },
     "Conditional breakpoint" : {
+
+    },
+    "Connect" : {
 
     },
     "Connect a simulator or an emulator, then open your app." : {
@@ -114,13 +533,127 @@
     "Connect device" : {
 
     },
-    "Connect Device" : {
+    "Connect Device…" : {
+
+    },
+    "Connected: %@" : {
+
+    },
+    "Connection" : {
+
+    },
+    "Connection closed" : {
+
+    },
+    "connection dropped by %@" : {
+
+    },
+    "Connections" : {
+
+    },
+    "contains" : {
 
     },
     "Continue" : {
 
     },
+    "Continue all (%lld)" : {
+
+    },
+    "Continue with edits" : {
+
+    },
+    "Cookie" : {
+
+    },
+    "Copied" : {
+
+    },
+    "Copy" : {
+
+    },
+    "Copy as cURL" : {
+
+    },
+    "Copy Command" : {
+
+    },
+    "Copy network_security_config" : {
+
+    },
+    "Copy of %@" : {
+
+    },
+    "could not reach the server" : {
+
+    },
+    "Create another" : {
+
+    },
+    "Create endpoint" : {
+
+    },
+    "Create project" : {
+
+    },
+    "Create Project" : {
+
+    },
+    "Create rule" : {
+
+    },
+    "Create rule from this one" : {
+
+    },
+    "cURL command" : {
+
+    },
+    "Current date and time" : {
+
+    },
     "Decrypt %@ from its next connection on" : {
+
+    },
+    "Delay" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete Endpoint…" : {
+
+    },
+    "Delete Recording…" : {
+
+    },
+    "Delete Response…" : {
+
+    },
+    "Delete Rule…" : {
+
+    },
+    "Delete this endpoint?" : {
+
+    },
+    "Delete this recording?" : {
+
+    },
+    "Delete this response?" : {
+
+    },
+    "Delete this rule?" : {
+
+    },
+    "Delete this scenario?" : {
+
+    },
+    "Delete…" : {
+
+    },
+    "Delivered to the app at %@" : {
+
+    },
+    "Destination" : {
 
     },
     "Device" : {
@@ -132,17 +665,90 @@
     "Devices" : {
 
     },
+    "Devices connected to Mockeca send their traffic here." : {
+
+    },
+    "Direction" : {
+
+    },
+    "Discard" : {
+
+    },
     "Disconnect All" : {
+
+    },
+    "DNS" : {
+
+    },
+    "Do It Later" : {
+
+    },
+    "does not exist" : {
+
+    },
+    "Don't Allow" : {
+
+    },
+    "Done" : {
+
+    },
+    "Done. Open the app to test." : {
+
+    },
+    "Download" : {
 
     },
     "Drop connection" : {
 
     },
+    "Drop Connection" : {
+
+    },
     "Dropped" : {
+
+    },
+    "drops the connection" : {
+
+    },
+    "Duplicate" : {
 
     },
     "Duration" : {
 
+    },
+    "Each column turns on several mocks at once" : {
+
+    },
+    "Each device can have its own scenario and network" : {
+
+    },
+    "Each project is a folder of JSON files. You can version it in Git and share it with your team." : {
+
+    },
+    "Edit" : {
+
+    },
+    "Edit %@ before returning it" : {
+
+    },
+    "Edit a Copy" : {
+
+    },
+    "Edit as mock" : {
+
+    },
+    "Edit before returning" : {
+
+    },
+    "Edit the Wi-Fi network and choose manual proxy. Host %@, port %@. Then allow the phone here, when Mockeca asks." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Edit the Wi-Fi network and choose manual proxy. Host %1$@, port %2$@. Then allow the phone here, when Mockeca asks."
+          }
+        }
+      }
     },
     "Empty" : {
 
@@ -150,31 +756,300 @@
     "Enabled" : {
 
     },
+    "Endpoint" : {
+
+    },
+    "Endpoints and response examples, to document the API" : {
+
+    },
+    "Endpoints are added to the project, with secrets hidden." : {
+
+    },
+    "Endpoints are saved in a project." : {
+
+    },
+    "Endpoints that are mocked or were just called show here." : {
+
+    },
+    "Error" : {
+
+    },
     "Error status" : {
+
+    },
+    "Errors %lld" : {
+
+    },
+    "Every 1 s" : {
+
+    },
+    "Every 5 s" : {
+
+    },
+    "exists" : {
+
+    },
+    "Export" : {
+
+    },
+    "Export .log" : {
+
+    },
+    "Export %@" : {
+
+    },
+    "Export…" : {
 
     },
     "Failed" : {
 
     },
+    "Field" : {
+
+    },
+    "File" : {
+
+    },
     "Filter" : {
+
+    },
+    "Fixed" : {
+
+    },
+    "Folder" : {
+
+    },
+    "Follows the project" : {
+
+    },
+    "For %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "For %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "For the endpoint there is" : {
+
+    },
+    "For your team, for other tools or as documentation." : {
+
+    },
+    "Forget" : {
+
+    },
+    "Format" : {
+
+    },
+    "From the app" : {
 
     },
     "Gave up" : {
 
     },
+    "Get notifications" : {
+
+    },
     "Goes to the real server, unchanged." : {
+
+    },
+    "GraphQL operation" : {
+
+    },
+    "greater than" : {
+
+    },
+    "HAR" : {
+
+    },
+    "Headers" : {
 
     },
     "Held" : {
 
     },
+    "held at a breakpoint" : {
+
+    },
+    "Held message" : {
+
+    },
+    "Hide details" : {
+
+    },
+    "Hide tokens and cookies when saving" : {
+
+    },
+    "Hold server messages" : {
+
+    },
     "Host" : {
+
+    },
+    "Host is read from now on" : {
+
+    },
+    "Host passes through, not read" : {
+
+    },
+    "Hosts" : {
+
+    },
+    "Hosts that the project does not list pass through without showing" : {
+
+    },
+    "How long it applies" : {
+
+    },
+    "How many times" : {
+
+    },
+    "How to compare" : {
+
+    },
+    "How to respond" : {
+
+    },
+    "HTTPS" : {
+
+    },
+    "HTTPS rejected at %@" : {
+
+    },
+    "If %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "If %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Import" : {
+
+    },
+    "Import ^[%lld endpoint](inflect: true)" : {
+
+    },
+    "Import into %@" : {
+
+    },
+    "Import…" : {
+
+    },
+    "In sequence" : {
+
+    },
+    "In use" : {
+
+    },
+    "Include" : {
+
+    },
+    "Info" : {
+
+    },
+    "Info %lld" : {
+
+    },
+    "Insert value" : {
+
+    },
+    "Inspect" : {
+
+    },
+    "Install" : {
+
+    },
+    "Install the certificate" : {
+
+    },
+    "Install the certificate where the app runs and trust it there." : {
+
+    },
+    "Invalid JSON on line %lld" : {
 
     },
     "iOS Simulator" : {
 
     },
+    "iOS Simulator and apps of this Mac" : {
+
+    },
+    "iOS, URLSessionConfiguration" : {
+
+    },
+    "iOS, Wi-Fi" : {
+
+    },
+    "iPhone" : {
+
+    },
+    "is" : {
+
+    },
+    "is not" : {
+
+    },
+    "It does not need to exist on the server. When the app calls it, Mockeca answers." : {
+
+    },
+    "It is kept only on this computer, and cannot be brought back." : {
+
+    },
+    "It is then not read, until you ask to read it again or quit Mockeca." : {
+
+    },
+    "It uses the Mac network, with no proxy setup on the device." : {
+
+    },
+    "It uses the proxy only after you allow it." : {
+
+    },
+    "Its bytes cannot be edited here. It goes on as it is." : {
+
+    },
+    "Its traffic goes to the server unseen until you read this host." : {
+
+    },
+    "Join the same Wi-Fi as the Mac" : {
+
+    },
+    "Join with the previous one" : {
+
+    },
+    "JSON" : {
+
+    },
     "JSON of the answer" : {
+
+    },
+    "Keep %@" : {
+
+    },
+    "Kind of device" : {
+
+    },
+    "Last request: %@" : {
+
+    },
+    "less than" : {
+
+    },
+    "Let every request that waits go on" : {
+
+    },
+    "Lets Mockeca read HTTPS on this Mac and in the simulator. The key stays in the Keychain." : {
+
+    },
+    "Lets your phone reach Mockeca over Wi-Fi." : {
+
+    },
+    "Level" : {
 
     },
     "Listening on %@" : {
@@ -196,20 +1071,89 @@
     "Live messages" : {
 
     },
+    "Local network" : {
+
+    },
     "Log" : {
 
     },
+    "Lost on the %@ network of the device" : {
+
+    },
+    "Match by" : {
+
+    },
+    "Matches" : {
+
+    },
+    "matches regex" : {
+
+    },
+    "Merge responses" : {
+
+    },
+    "Message" : {
+
+    },
+    "Messages pass straight through" : {
+
+    },
     "Method" : {
+
+    },
+    "Method and path" : {
+
+    },
+    "Mock" : {
+
+    },
+    "mock %@" : {
+
+    },
+    "Mock %@ answers" : {
+
+    },
+    "Mock body" : {
+
+    },
+    "Mock this response" : {
 
     },
     "Mockeca" : {
       "comment" : "Product name.",
       "shouldTranslate" : false
     },
+    "Mockeca finds the device through adb." : {
+
+    },
+    "Mockeca folder" : {
+
+    },
+    "Mockeca installs the certificate in the open simulator and turns on the macOS proxy." : {
+
+    },
+    "Mockeca, capturing" : {
+
+    },
+    "Mockeca, paused" : {
+
+    },
+    "Mocking: %@" : {
+
+    },
+    "Mocks" : {
+
+    },
     "Mocks active" : {
 
     },
     "Mocks Active" : {
+
+    },
+    "Mocks are off" : {
+
+    },
+    "Mocks are saved in a project folder. Choose one, or make a new one." : {
 
     },
     "Mocks off" : {
@@ -221,22 +1165,238 @@
     "Move %@ up" : {
 
     },
+    "Move Down" : {
+
+    },
+    "Move Up" : {
+
+    },
+    "Name" : {
+
+    },
+    "Name the header, parameter or cookie. The rule is saved once it has a name." : {
+
+    },
+    "Network" : {
+
+    },
+    "Network error, no status or body." : {
+
+    },
     "Never answered, on purpose" : {
+
+    },
+    "New body" : {
+
+    },
+    "New endpoint" : {
+
+    },
+    "New Endpoint…" : {
+
+    },
+    "New message" : {
+
+    },
+    "New Message" : {
+
+    },
+    "New project" : {
+
+    },
+    "New response" : {
+
+    },
+    "New response…" : {
+
+    },
+    "New rule" : {
+
+    },
+    "New Rule" : {
+
+    },
+    "New scenario" : {
+
+    },
+    "New Scenario" : {
+
+    },
+    "New server messages are held" : {
+
+    },
+    "New value" : {
+
+    },
+    "Next time" : {
+
+    },
+    "No answer yet." : {
+
+    },
+    "no answer, on purpose, by %@" : {
+
+    },
+    "No body" : {
+
+    },
+    "No breakpoint on the request" : {
+
+    },
+    "No breakpoint on the response" : {
+
+    },
+    "No connection" : {
+
+    },
+    "No cURL command with an address was found here." : {
+
+    },
+    "No delay" : {
+
+    },
+    "No device yet" : {
+
+    },
+    "No example" : {
+
+    },
+    "No file" : {
+
+    },
+    "No file chosen" : {
+
+    },
+    "No headers." : {
+
+    },
+    "No HTTPS request read yet" : {
+
+    },
+    "No internet" : {
+
+    },
+    "No line selected" : {
+
+    },
+    "No live connection" : {
+
+    },
+    "No match" : {
+
+    },
+    "No match: the body does not match" : {
+
+    },
+    "No match: the cookie %@ does not match" : {
+
+    },
+    "No match: the header %@ does not match" : {
+
+    },
+    "No match: the method is %@" : {
+
+    },
+    "No match: the parameter %@ does not match" : {
+
+    },
+    "No match: the path is %@" : {
+
+    },
+    "No match: the status is %@" : {
+
+    },
+    "No match: this is call %@" : {
+
+    },
+    "No message yet" : {
 
     },
     "No mock" : {
 
     },
+    "No mock (drop the connection)" : {
+
+    },
+    "No mock (pass through)" : {
+
+    },
+    "No mock (return error %lld)" : {
+
+    },
+    "No mock (stop and ask)" : {
+
+    },
+    "No mock: error" : {
+
+    },
     "No project" : {
+
+    },
+    "No project open" : {
 
     },
     "No request matches" : {
 
     },
+    "No request through the proxy yet" : {
+
+    },
+    "No request yet" : {
+
+    },
     "No requests" : {
 
     },
+    "No response" : {
+
+    },
+    "No response yet." : {
+
+    },
+    "No response yet. Add one with New response." : {
+
+    },
+    "No response yet. It is stopped at a breakpoint." : {
+
+    },
+    "No response: the request is kept waiting, on purpose." : {
+
+    },
+    "No response." : {
+
+    },
+    "No rule" : {
+
+    },
+    "No rule matched" : {
+
+    },
+    "No saved endpoint" : {
+
+    },
     "No scenario" : {
+
+    },
+    "No URL parameters." : {
+
+    },
+    "None" : {
+
+    },
+    "None yet." : {
+
+    },
+    "Normal" : {
+
+    },
+    "Not allowed" : {
+
+    },
+    "Not allowed to use the proxy" : {
+
+    },
+    "Not delivered" : {
 
     },
     "Not listening" : {
@@ -245,28 +1405,133 @@
     "Not read" : {
 
     },
-    "Not valid JSON" : {
+    "Not trusted" : {
+
+    },
+    "Nothing logged yet" : {
 
     },
     "Nothing reaches the server. The app gets the error." : {
 
     },
+    "Number from 1 to 100" : {
+
+    },
+    "Number of this call" : {
+
+    },
     "OK" : {
+
+    },
+    "On Android, an app accepts user certificates only when its debug build allows it. Put this in network_security_config:" : {
+
+    },
+    "On the device, turn on full trust in Settings, General, About, Certificate Trust Settings." : {
+
+    },
+    "Only once" : {
+
+    },
+    "Only project hosts" : {
+
+    },
+    "Only recorded requests and responses, to open in other tools" : {
+
+    },
+    "Only the method and address are saved: the secrets are left out." : {
+
+    },
+    "Only the method and address are saved." : {
 
     },
     "Only what you save" : {
 
     },
+    "Open now" : {
+
+    },
     "Open Project…" : {
+
+    },
+    "Open the app" : {
+
+    },
+    "Open the emulator" : {
+
+    },
+    "Open the simulator" : {
+
+    },
+    "Open window" : {
+
+    },
+    "OpenAPI" : {
+
+    },
+    "Opens the breakpoint popup.\nThe app waits until you continue." : {
 
     },
     "Opens the popup and waits for you to continue." : {
 
     },
+    "Operation name" : {
+
+    },
+    "or" : {
+
+    },
+    "Original response" : {
+
+    },
+    "Other status" : {
+
+    },
+    "Part of the message" : {
+
+    },
+    "Part of the mock" : {
+
+    },
+    "Part of the recording" : {
+
+    },
+    "Part of the request" : {
+
+    },
+    "Part of the response" : {
+
+    },
+    "Pass This Host Through" : {
+
+    },
     "Pass through" : {
 
     },
+    "Pass Through" : {
+
+    },
+    "Passed straight through to the server." : {
+
+    },
+    "Paste a cURL command to see the endpoint." : {
+
+    },
+    "Paste the command" : {
+
+    },
     "Path" : {
+
+    },
+    "Path and body field" : {
+
+    },
+    "Path and URL parameters" : {
+
+    },
+    "Path parameter" : {
+
+    },
+    "Path, asterisks allowed" : {
 
     },
     "Pause Capture" : {
@@ -275,7 +1540,67 @@
     "paused" : {
 
     },
-    "Raise its timeout: timeoutIntervalForRequest on iOS, readTimeout on OkHttp." : {
+    "Person name" : {
+
+    },
+    "Point the camera at the QR code and install the downloaded profile in Settings." : {
+
+    },
+    "Prepare emulator" : {
+
+    },
+    "Prepare simulator" : {
+
+    },
+    "Prepare with one click" : {
+
+    },
+    "Preview" : {
+
+    },
+    "Preview with sample values" : {
+
+    },
+    "Problem" : {
+
+    },
+    "Project rules" : {
+
+    },
+    "Projects" : {
+
+    },
+    "Protocol" : {
+
+    },
+    "Proxy listening on port %@" : {
+
+    },
+    "Proxy started" : {
+
+    },
+    "QR code of the certificate page" : {
+
+    },
+    "Query" : {
+
+    },
+    "Query parameter" : {
+
+    },
+    "Quit Mockeca" : {
+
+    },
+    "Raise the limit in the debug build to get more time at the breakpoint." : {
+
+    },
+    "Random" : {
+
+    },
+    "Random ID" : {
+
+    },
+    "Reaches the Mac over the network" : {
 
     },
     "Read" : {
@@ -284,55 +1609,363 @@
     "Read from now on" : {
 
     },
+    "Read only" : {
+
+    },
+    "Read This Host" : {
+
+    },
+    "Reading" : {
+
+    },
+    "Real server" : {
+
+    },
+    "Received" : {
+
+    },
+    "Received request" : {
+
+    },
+    "Recorded %@" : {
+
+    },
+    "Recorded body" : {
+
+    },
+    "Recorded from the server" : {
+
+    },
+    "Recorded HTTP sessions" : {
+
+    },
+    "Recorded responses" : {
+
+    },
+    "Refused" : {
+
+    },
+    "Release to the App" : {
+
+    },
+    "Remove %@" : {
+
+    },
+    "Remove action" : {
+
+    },
     "Remove breakpoint from %@" : {
+
+    },
+    "Remove condition" : {
+
+    },
+    "Remove from list" : {
+
+    },
+    "Remove step" : {
 
     },
     "Remove this breakpoint" : {
 
     },
-    "Replace the answer" : {
+    "Rename" : {
+
+    },
+    "Rename Device" : {
+
+    },
+    "Rename…" : {
+
+    },
+    "Repeat" : {
+
+    },
+    "Repeat request" : {
+
+    },
+    "Replace body with" : {
+
+    },
+    "Replace File…" : {
+
+    },
+    "Replace responses" : {
+
+    },
+    "Replace the response with" : {
+
+    },
+    "Replace…" : {
+
+    },
+    "replaces the body" : {
+
+    },
+    "Request" : {
+
+    },
+    "Request body" : {
+
+    },
+    "request body %@" : {
+
+    },
+    "Request field" : {
+
+    },
+    "Request header" : {
+
+    },
+    "Request received from %@ for %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Request received from %1$@ for %2$@"
+          }
+        }
+      }
+    },
+    "Request stopped" : {
 
     },
     "Requests" : {
 
     },
+    "Requests are arriving from %@" : {
+
+    },
+    "Requests show up in the main window." : {
+
+    },
+    "Resend" : {
+
+    },
+    "Response" : {
+
+    },
+    "Response body" : {
+
+    },
+    "response body %@" : {
+
+    },
+    "Response for step %lld" : {
+
+    },
+    "Response name" : {
+
+    },
+    "Response status" : {
+
+    },
+    "Response stopped" : {
+
+    },
+    "Restart sequence" : {
+
+    },
     "Restore default" : {
+
+    },
+    "Resume" : {
 
     },
     "Resume Capture" : {
 
     },
+    "Return %@" : {
+
+    },
     "Return error" : {
+
+    },
+    "returns %@" : {
+
+    },
+    "rule %@" : {
+
+    },
+    "Rule %@ matched" : {
+
+    },
+    "Rule matches" : {
+
+    },
+    "Rule matches, but it is off" : {
+
+    },
+    "Rule name" : {
 
     },
     "Rules" : {
 
     },
+    "Rules are saved in a project." : {
+
+    },
+    "Rules in %@" : {
+
+    },
+    "Runs on this Mac" : {
+
+    },
+    "Save" : {
+
+    },
+    "Save a request of the traffic, or add an endpoint the server does not have." : {
+
+    },
+    "Save and edit" : {
+
+    },
+    "Save and use" : {
+
+    },
+    "Save as mock" : {
+
+    },
     "Save everything that passes" : {
+
+    },
+    "Save request and response" : {
+
+    },
+    "Save to project" : {
+
+    },
+    "Saved" : {
+
+    },
+    "Saved endpoint %@" : {
 
     },
     "Saved endpoints" : {
 
     },
+    "Saved request" : {
+
+    },
+    "Scan the QR code to download it, then search the settings for \"CA certificate\" and install it." : {
+
+    },
     "Scenario" : {
+
+    },
+    "scenario %@" : {
+
+    },
+    "Scenario %@ chooses" : {
+
+    },
+    "Scenario %@ of the device chooses" : {
+
+    },
+    "Scenario name" : {
 
     },
     "Scenarios" : {
 
     },
+    "Scenarios are saved in a project." : {
+
+    },
+    "Search the log" : {
+
+    },
+    "Seconds" : {
+
+    },
+    "Secrets are always hidden before anything is saved" : {
+
+    },
+    "Secrets are hidden" : {
+
+    },
+    "Select a line to see why it happened." : {
+
+    },
+    "Select the row to see why %@ was refused" : {
+
+    },
+    "Send" : {
+
+    },
+    "Send a request from the app to try the rule on it." : {
+
+    },
+    "Send everything back to the real server" : {
+
+    },
+    "Sending again and again" : {
+
+    },
+    "Sent" : {
+
+    },
+    "Sent to %@" : {
+
+    },
+    "Sent to the server at %@" : {
+
+    },
+    "Sequence" : {
+
+    },
     "Server" : {
+
+    },
+    "Server error" : {
+
+    },
+    "Server error, 500" : {
+
+    },
+    "Server IP" : {
 
     },
     "Set by the scenario %@." : {
 
     },
-    "Sets the proxy of this Mac while connected" : {
+    "Set status to" : {
+
+    },
+    "Set up the proxy" : {
+
+    },
+    "Set up this Mac" : {
+
+    },
+    "Set Up This Mac…" : {
 
     },
     "Settings" : {
 
     },
+    "Settings, General, About, Certificate Trust Settings. Turn on the Mockeca switch." : {
+
+    },
+    "Settings, Wi-Fi, tap (i) next to the network, Configure Proxy, Manual. Server %@, port %@. Then allow the iPhone here, when Mockeca asks." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings, Wi-Fi, tap (i) next to the network, Configure Proxy, Manual. Server %1$@, port %2$@. Then allow the iPhone here, when Mockeca asks."
+          }
+        }
+      }
+    },
+    "Show Mockeca" : {
+
+    },
     "Show the requests of one device" : {
+
+    },
+    "Simulated" : {
+
+    },
+    "Simulated message" : {
 
     },
     "Size" : {
@@ -344,7 +1977,43 @@
     "Something went wrong" : {
 
     },
+    "SSE, closed, ^[%lld message](inflect: true)" : {
+
+    },
+    "SSE, open, ^[%lld message](inflect: true)" : {
+
+    },
+    "Start over" : {
+
+    },
     "Status" : {
+
+    },
+    "status %@" : {
+
+    },
+    "status set to %@" : {
+
+    },
+    "Stay on the last step" : {
+
+    },
+    "Step %lld" : {
+
+    },
+    "Step by step" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stop again when the response comes back" : {
+
+    },
+    "Stop and ask" : {
+
+    },
+    "Stop at" : {
 
     },
     "Stop at %@" : {
@@ -353,16 +2022,170 @@
     "Stop at breakpoint" : {
 
     },
+    "Stop at request" : {
+
+    },
+    "Stop at request of %@" : {
+
+    },
+    "Stop at response" : {
+
+    },
+    "Stop at response of %@" : {
+
+    },
+    "Stopped" : {
+
+    },
+    "Stopped at a breakpoint" : {
+
+    },
+    "Stopped at request" : {
+
+    },
+    "Stopped at response" : {
+
+    },
+    "Stopped at the request breakpoint" : {
+
+    },
+    "Stopped at the response breakpoint" : {
+
+    },
+    "Stopped here" : {
+
+    },
+    "Stops at a breakpoint" : {
+
+    },
+    "stops at the breakpoint" : {
+
+    },
+    "Syntax colors" : {
+
+    },
+    "Tells you when a request stops at a breakpoint while you are in another app." : {
+
+    },
+    "Test Again" : {
+
+    },
+    "Test with" : {
+
+    },
+    "The app cannot tell it apart from a real message." : {
+
+    },
+    "The app closed the connection before there was an answer." : {
+
+    },
     "The app closed the connection without an answer" : {
 
     },
-    "The app gave up" : {
+    "The app decides how long to wait" : {
+
+    },
+    "The app did not accept the Mockeca certificate. Either the device does not trust it yet, or the app only accepts the original certificate from this server (certificate pinning)." : {
+
+    },
+    "The app does not accept the certificate" : {
+
+    },
+    "The app does not trust the certificate" : {
+
+    },
+    "the app gave up before your response" : {
+
+    },
+    "The app gave up waiting" : {
+
+    },
+    "The app gets a network error" : {
 
     },
     "The app gets a network error." : {
 
     },
+    "The app has not received it yet. Edit it if you like, then release it." : {
+
+    },
+    "The app is never answered. There is no status or body to edit." : {
+
+    },
+    "The app only accepts the original certificate from this server (certificate pinning). Mockeca cannot read it and does not try to." : {
+
+    },
+    "The app only accepts the original certificate of this server (certificate pinning). You can let this host pass through without being read." : {
+
+    },
+    "The app only accepts user certificates if network_security_config allows it." : {
+
+    },
+    "The app received %@" : {
+
+    },
+    "The app received %@ after a delay of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The app received %1$@ after a delay of %2$@"
+          }
+        }
+      }
+    },
+    "The app receives" : {
+
+    },
+    "The app stopped waiting. Raise its timeout in the debug build to get more time." : {
+
+    },
+    "The body is not text or is too large to show. It goes as it is." : {
+
+    },
+    "The body is still arriving." : {
+
+    },
+    "The connection closed before it was released." : {
+
+    },
+    "The connection is dropped. There is no status or body to edit." : {
+
+    },
+    "The connection was closed with no answer" : {
+
+    },
     "The connection was closed with no answer, on purpose" : {
+
+    },
+    "The connection was closed with no answer, on purpose." : {
+
+    },
+    "The details of this request are no longer kept." : {
+
+    },
+    "The device does not trust the Mockeca certificate, or the app only accepts the original one. Install the certificate, or let this host pass through without being read." : {
+
+    },
+    "The device is asked about again the next time it tries" : {
+
+    },
+    "The endpoint's own mode chooses" : {
+
+    },
+    "The file could not be read as text." : {
+
+    },
+    "The file is copied into the project folder. Its type goes in the Content-Type header." : {
+
+    },
+    "The file is larger than 100 MB." : {
+
+    },
+    "The first matching rule wins. It acts on the response chosen for the endpoint, real or mock." : {
+
+    },
+    "The iPhone needs to reach %@." : {
 
     },
     "The JSON you typed" : {
@@ -371,49 +2194,355 @@
     "The mock %@" : {
 
     },
+    "the network of the device" : {
+
+    },
+    "The next call is the first step again" : {
+
+    },
+    "The next request says whether the certificate is accepted" : {
+
+    },
+    "The phone needs to reach %@." : {
+
+    },
+    "The project cannot be made now." : {
+
+    },
+    "The project could not be read" : {
+
+    },
+    "The project could not be read: %@" : {
+
+    },
     "The project has no mock for it" : {
 
     },
     "The project was not read again, so what was read before stays.\n%@" : {
 
     },
+    "The proxy is not running." : {
+
+    },
+    "The proxy is set to 10.0.2.2, port %@, and the certificate is copied." : {
+
+    },
+    "The request already passed" : {
+
+    },
+    "The request is kept and never answered, on purpose." : {
+
+    },
+    "The response came back with no body." : {
+
+    },
+    "The response has no body." : {
+
+    },
     "The rule %@" : {
+
+    },
+    "The rule drops the connection" : {
+
+    },
+    "The rule: %@" : {
 
     },
     "The scenario %@" : {
 
     },
+    "the server" : {
+
+    },
+    "The server answered %@" : {
+
+    },
+    "The server answered, and a rule changed the response." : {
+
+    },
+    "The server could not be reached: %@" : {
+
+    },
+    "The server was not called" : {
+
+    },
+    "the unmatched policy" : {
+
+    },
+    "The unmatched policy chooses" : {
+
+    },
+    "The whole project, for your team to open or version in Git" : {
+
+    },
+    "Their traffic now goes through Mockeca." : {
+
+    },
+    "Then" : {
+
+    },
+    "There is a project with this name already." : {
+
+    },
+    "There is no mock for this request, so the unmatched policy answered." : {
+
+    },
+    "This body is no longer kept, or is too large to keep." : {
+
+    },
+    "This body is not text: %@." : {
+
+    },
+    "This endpoint has no mock in use. Turn the response you are viewing into an editable mock." : {
+
+    },
+    "This folder is gone or cannot be read" : {
+
+    },
+    "This host is set to be blocked." : {
+
+    },
+    "This is not a HAR file with HTTP requests." : {
+
+    },
+    "This is not a Postman collection of version 2." : {
+
+    },
+    "This is not an OpenAPI 3 file." : {
+
+    },
+    "this Mac" : {
+
+    },
     "This Mac" : {
+
+    },
+    "This Mac is not on a local network. Join the same Wi-Fi as the phone." : {
+
+    },
+    "This mock cannot be read." : {
+
+    },
+    "This mock sends the file %@." : {
+
+    },
+    "This request has no body." : {
+
+    },
+    "This response still has (hidden) values." : {
+
+    },
+    "Three permissions, just once. macOS will ask for your password for the first one." : {
+
+    },
+    "time" : {
 
     },
     "Time" : {
 
     },
+    "Timeout" : {
+
+    },
+    "times" : {
+
+    },
+    "Timing" : {
+
+    },
+    "TLS" : {
+
+    },
+    "to" : {
+
+    },
     "To read HTTPS, install the certificate once: search for \"CA certificate\" in the Settings of the emulator and pick mockeca-ca.crt in Downloads." : {
+
+    },
+    "To the app" : {
+
+    },
+    "To the server" : {
+
+    },
+    "Today’s date" : {
+
+    },
+    "Tokens and hidden fields are exported as “(hidden)”." : {
+
+    },
+    "Total" : {
+
+    },
+    "Totals %lld%%. It must be 100%% or less." : {
+
+    },
+    "Totals %lld%%. The rest goes to the real server." : {
+
+    },
+    "Totals 100%" : {
 
     },
     "Traffic" : {
 
     },
+    "Trust the certificate" : {
+
+    },
+    "Turn Off Scenario" : {
+
+    },
     "Type" : {
+
+    },
+    "Type a JSON" : {
+
+    },
+    "Type a path, such as /v1/*. The rule is saved once it has one." : {
+
+    },
+    "Type of response" : {
+
+    },
+    "Typed at %@" : {
 
     },
     "Unmatched requests" : {
 
     },
+    "Unmatched requests in %@" : {
+
+    },
+    "Unstable" : {
+
+    },
+    "URL parameter" : {
+
+    },
+    "URL parameters" : {
+
+    },
+    "Use :name for a segment that changes and * for anything." : {
+
+    },
+    "Use %@" : {
+
+    },
+    "Use Folder" : {
+
+    },
+    "Use this response" : {
+
+    },
+    "Using the proxy on port %@" : {
+
+    },
     "Valid JSON" : {
+
+    },
+    "Value" : {
+
+    },
+    "Value of %@" : {
+
+    },
+    "View in Traffic" : {
+
+    },
+    "Wait" : {
+
+    },
+    "Wait seconds" : {
 
     },
     "Waiting" : {
 
     },
+    "waiting for the answer" : {
+
+    },
     "Waiting for the first request" : {
       "comment" : "Title of the empty traffic list."
+    },
+    "Waiting for the first request from the device" : {
+
+    },
+    "Waiting for you at the breakpoint." : {
+
+    },
+    "waits %@ s" : {
+
+    },
+    "Warn" : {
+
+    },
+    "Warnings %lld" : {
+
+    },
+    "WebSocket and SSE connections of the hosts you read appear here." : {
+
+    },
+    "WebSocket and SSE messages, one by one" : {
+
+    },
+    "WebSocket, closed, ^[%lld message](inflect: true)" : {
+
+    },
+    "WebSocket, open, ^[%lld message](inflect: true)" : {
+
+    },
+    "What the app received" : {
+
+    },
+    "What the proxy did with each request, and why" : {
+
+    },
+    "What the proxy does with each request appears here, step by step." : {
+
+    },
+    "What the server sent" : {
+
+    },
+    "What to do" : {
+
+    },
+    "What to look at" : {
+
+    },
+    "What was read before stays in use." : {
+
+    },
+    "When" : {
+
+    },
+    "When you are done, set Configure Proxy back to Off, or the iPhone loses its internet when Mockeca closes." : {
+
+    },
+    "When you are done, set the proxy of the Wi-Fi network back to None, or the phone loses its internet when Mockeca closes." : {
+
+    },
+    "Which ones stay on" : {
+
+    },
+    "Which response to view" : {
+
+    },
+    "Will stop at response" : {
+
     },
     "With the mocks off, everything goes to the server" : {
 
     },
+    "YAML or JSON" : {
+
+    },
+    "your answer at the breakpoint" : {
+
+    },
     "Your JSON" : {
+
+    },
+    "Your response" : {
 
     }
   },
