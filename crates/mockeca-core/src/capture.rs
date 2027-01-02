@@ -53,6 +53,10 @@ pub struct LiveMessage {
     /// Empty when the message is not kept.
     pub data: Bytes,
     pub size: u64,
+    /// The app has not received it yet.
+    pub held: bool,
+    /// The user made it up: neither side sent it.
+    pub simulated: bool,
 }
 
 /// The messages of one connection.
@@ -63,23 +67,14 @@ pub struct Messages {
 }
 
 impl Messages {
-    /// Keeps a message and returns its number.
-    pub fn push(&mut self, direction: Direction, at: SystemTime, data: Bytes, text: bool) -> u64 {
+    /// Keeps a message, giving it the next number, which it returns.
+    pub fn push(&mut self, mut message: LiveMessage) -> u64 {
         self.said += 1;
-        let size = data.len() as u64;
-        let data = if data.len() > BODY_LIMIT {
-            Bytes::new()
-        } else {
-            data
-        };
-        self.kept.push_back(LiveMessage {
-            seq: self.said,
-            direction,
-            at,
-            text,
-            data,
-            size,
-        });
+        message.seq = self.said;
+        if message.data.len() > BODY_LIMIT {
+            message.data = Bytes::new();
+        }
+        self.kept.push_back(message);
         if self.kept.len() > MESSAGE_LIMIT {
             self.kept.pop_front();
         }
@@ -87,9 +82,25 @@ impl Messages {
     }
 
     pub fn get(&self, seq: u64) -> Option<&LiveMessage> {
+        self.kept.get(self.place(seq)?)
+    }
+
+    /// Notes that a held message went on, with `data` in its place when given, and returns
+    /// what went and whether it is text.
+    pub fn release(&mut self, seq: u64, data: Option<Bytes>) -> Option<(Bytes, bool)> {
+        let place = self.place(seq)?;
+        let message = self.kept.get_mut(place)?;
+        message.held = false;
+        if let Some(data) = data {
+            message.size = data.len() as u64;
+            message.data = data;
+        }
+        Some((message.data.clone(), message.text))
+    }
+
+    fn place(&self, seq: u64) -> Option<usize> {
         let first = self.kept.front()?.seq;
-        self.kept
-            .get(usize::try_from(seq.checked_sub(first)?).ok()?)
+        usize::try_from(seq.checked_sub(first)?).ok()
     }
 
     fn weight(&self) -> usize {

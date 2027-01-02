@@ -2,7 +2,7 @@
 
 mod common;
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use common::Bench;
 use futures_util::{SinkExt, StreamExt};
@@ -10,10 +10,11 @@ use hudsucker::tokio_tungstenite::{
     Connector, MaybeTlsStream, WebSocketStream, client_async, client_async_tls_with_config,
     tungstenite::{self, Message, client::IntoClientRequest, handshake::client::Response},
 };
+use hyper::body::Bytes;
 use mockeca_core::{
     capture::{Direction, LiveKind},
     hosts::HostAction,
-    proxy::Event,
+    proxy::{DeviceId, DeviceSettings, Event, NetworkProfile},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -299,4 +300,233 @@ async fn a_stream_of_events_is_listed_event_by_event_and_reaches_the_app_as_it_c
             (2, Direction::ToApp, "event: done\ndata: 2"),
         ]
     );
+}
+
+/// The id of the connection that the events say is open.
+async fn opened(bench: &mut Bench) -> u64 {
+    loop {
+        if let Event::Opened { id, .. } = bench.next().await {
+            return id;
+        }
+    }
+}
+
+/// The number of the next held message.
+async fn held(bench: &mut Bench) -> u64 {
+    loop {
+        if let Event::Message {
+            seq, held: true, ..
+        } = bench.next().await
+        {
+            return seq;
+        }
+    }
+}
+
+/// Nothing arrives for a moment.
+async fn silent(socket: &mut Socket) -> bool {
+    timeout(Duration::from_millis(200), socket.next())
+        .await
+        .is_err()
+}
+
+#[tokio::test]
+async fn a_held_message_reaches_the_app_only_when_released() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    let (mut socket, _) = open(&bench, "/socket", &[]).await.unwrap();
+    assert_eq!(next(&mut socket).await, Message::text("hello"));
+    let id = opened(&mut bench).await;
+    bench.running.set_hold_messages(true);
+
+    socket.send(Message::text("one")).await.unwrap();
+    let first = held(&mut bench).await;
+    assert!(silent(&mut socket).await);
+
+    assert!(bench.running.release_message(id, first, None));
+    assert_eq!(next(&mut socket).await, Message::text("one"));
+    let released = until(&mut bench, |event| matches!(event, Event::Released { .. })).await;
+    assert!(matches!(
+        released.last(),
+        Some(Event::Released { seq, size: 3, .. }) if *seq == first
+    ));
+    assert!(!bench.running.message(id, first).unwrap().held);
+}
+
+#[tokio::test]
+async fn a_held_message_can_be_edited_or_discarded() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    let (mut socket, _) = open(&bench, "/socket", &[]).await.unwrap();
+    assert_eq!(next(&mut socket).await, Message::text("hello"));
+    let id = opened(&mut bench).await;
+    bench.running.set_hold_messages(true);
+    socket.send(Message::text("one")).await.unwrap();
+    let first = held(&mut bench).await;
+    socket.send(Message::text("two")).await.unwrap();
+    let second = held(&mut bench).await;
+
+    assert!(bench.running.discard_message(id, first));
+    assert!(
+        bench
+            .running
+            .release_message(id, second, Some("edited".to_owned()))
+    );
+
+    assert_eq!(next(&mut socket).await, Message::text("edited"));
+    let kept = bench.running.message(id, second).unwrap();
+    assert_eq!((&kept.data[..], kept.size), (&b"edited"[..], 6));
+}
+
+#[tokio::test]
+async fn turning_the_hold_off_lets_the_messages_that_wait_go_in_order() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    let (mut socket, _) = open(&bench, "/socket", &[]).await.unwrap();
+    assert_eq!(next(&mut socket).await, Message::text("hello"));
+    bench.running.set_hold_messages(true);
+    for text in ["one", "two"] {
+        socket.send(Message::text(text)).await.unwrap();
+        held(&mut bench).await;
+    }
+
+    bench.running.set_hold_messages(false);
+
+    assert_eq!(next(&mut socket).await, Message::text("one"));
+    assert_eq!(next(&mut socket).await, Message::text("two"));
+}
+
+#[tokio::test]
+async fn a_message_of_ones_own_goes_to_either_side_and_says_so() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    let (mut socket, _) = open(&bench, "/socket", &[]).await.unwrap();
+    assert_eq!(next(&mut socket).await, Message::text("hello"));
+    let id = opened(&mut bench).await;
+
+    assert!(
+        bench
+            .running
+            .send_message(id, Direction::ToApp, "made up".to_owned())
+    );
+    assert_eq!(next(&mut socket).await, Message::text("made up"));
+    // The server echoes what it gets, which shows that it got it.
+    assert!(
+        bench
+            .running
+            .send_message(id, Direction::ToServer, "for the server".to_owned())
+    );
+    assert_eq!(next(&mut socket).await, Message::text("for the server"));
+
+    let simulated: Vec<u64> = until(&mut bench, |event| {
+        matches!(event, Event::Message { seq: 4, .. })
+    })
+    .await
+    .iter()
+    .filter_map(|event| match event {
+        Event::Message {
+            seq,
+            simulated: true,
+            ..
+        } => Some(*seq),
+        _ => None,
+    })
+    .collect();
+    assert_eq!(simulated, [2, 3]);
+}
+
+#[tokio::test]
+async fn a_dropped_connection_ends_with_no_goodbye() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    let (mut socket, _) = open(&bench, "/socket", &[]).await.unwrap();
+    assert_eq!(next(&mut socket).await, Message::text("hello"));
+    let id = opened(&mut bench).await;
+
+    assert!(bench.running.drop_connection(id));
+
+    let ended = timeout(common::SOON, socket.next()).await.unwrap();
+    assert!(matches!(ended, None | Some(Err(_))), "{ended:?}");
+    until(&mut bench, |event| matches!(event, Event::Closed { .. })).await;
+    assert!(!bench.running.drop_connection(id));
+}
+
+#[tokio::test]
+async fn a_device_that_loses_its_internet_loses_its_connections() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    let (mut socket, _) = open(&bench, "/socket", &[]).await.unwrap();
+    assert_eq!(next(&mut socket).await, Message::text("hello"));
+    opened(&mut bench).await;
+    let device = DeviceId::Local(bench.running.address().port());
+
+    let offline = DeviceSettings {
+        network: NetworkProfile::Offline,
+        ..DeviceSettings::default()
+    };
+    assert!(bench.running.set_device(device, offline));
+
+    until(&mut bench, |event| matches!(event, Event::Closed { .. })).await;
+}
+
+/// The next text of a stream of events, up to the empty line that ends it.
+async fn event_of(
+    body: &mut (impl futures_util::Stream<Item = reqwest::Result<Bytes>> + Unpin),
+) -> String {
+    let mut text = String::new();
+    while !text.ends_with("\n\n") {
+        let piece = timeout(common::SOON, body.next()).await.unwrap().unwrap();
+        text.push_str(std::str::from_utf8(&piece.unwrap()).unwrap());
+    }
+    text
+}
+
+#[tokio::test]
+async fn the_events_of_a_stream_are_held_edited_and_made_up() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    bench.running.set_hold_messages(true);
+    let client = bench.client(bench.proxy_ca.clone());
+    let answer = client
+        .get(bench.https("localhost", "/events"))
+        .send()
+        .await
+        .unwrap();
+    let mut body = answer.bytes_stream();
+    let id = opened(&mut bench).await;
+    let first = held(&mut bench).await;
+    let second = held(&mut bench).await;
+
+    assert!(
+        bench
+            .running
+            .release_message(id, first, Some(r#"{"edited":true}"#.to_owned()))
+    );
+    assert_eq!(event_of(&mut body).await, "data: {\"edited\":true}\n\n");
+    // What came between the two events follows the first, in its place.
+    assert_eq!(event_of(&mut body).await, ": still here\n\n");
+    assert!(
+        bench
+            .running
+            .send_message(id, Direction::ToApp, "event: made\ndata: up".to_owned())
+    );
+    assert_eq!(event_of(&mut body).await, "event: made\ndata: up\n\n");
+    // The server is done, but what it sent waits until it is decided.
+    assert!(bench.running.discard_message(id, second));
+
+    // The stream ends with nothing more in it.
+    while let Some(piece) = timeout(common::SOON, body.next()).await.unwrap() {
+        assert_eq!(piece.unwrap(), "");
+    }
+    until(&mut bench, |event| matches!(event, Event::Closed { .. })).await;
+}
+
+#[tokio::test]
+async fn a_stream_of_events_can_be_cut() {
+    let mut bench = Bench::start("localhost", HostAction::Read).await;
+    bench.running.set_hold_messages(true);
+    let client = bench.client(bench.proxy_ca.clone());
+    let answer = client
+        .get(bench.https("localhost", "/events"))
+        .send()
+        .await
+        .unwrap();
+    let id = opened(&mut bench).await;
+
+    assert!(bench.running.drop_connection(id));
+
+    assert!(answer.bytes().await.is_err());
 }

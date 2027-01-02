@@ -105,7 +105,10 @@ impl Lines {
             | Event::GaveUp { .. }
             | Event::Log { .. }
             | Event::Done { .. }
-            | Event::DeviceAsks { .. } => None,
+            | Event::DeviceAsks { .. }
+            // The command line holds no message.
+            | Event::Released { .. }
+            | Event::Discarded { .. } => None,
         }
     }
 }
@@ -156,6 +159,8 @@ mod tests {
             size: 33,
             text: true,
             preview: "secret".to_owned(),
+            held: false,
+            simulated: false,
         };
 
         assert_eq!(lines.line(opened), None);
