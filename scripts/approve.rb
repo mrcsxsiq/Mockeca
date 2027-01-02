@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Run by the Approvals workflow. For each open pull request into main or develop: drops the approvals of older
-# commits, lets the review bot approve what passed and publishes the check "Approvals" on the last commit.
+# commits, lets the review bot approve what passed, publishes the check "Approvals" on the last commit and
+# keeps the comments that show the approvals.
 # With DRY_RUN set it changes nothing and only says what it would do.
 
 require 'json'
@@ -72,6 +73,29 @@ def approve(number, reviews, head)
   reviews << { 'user' => Approvals::BOT, 'state' => 'APPROVED', 'commit_id' => head }
 end
 
+def comments_of(number)
+  pages = JSON.parse(gh("repos/#{REPO}/issues/#{number}/comments?per_page=100", '--paginate', '--slurp'))
+  pages.flatten(1).map do |comment|
+    { 'id' => comment['id'], 'user' => comment.dig('user', 'login'), 'body' => comment['body'] }
+  end
+end
+
+# Each approval of the review bot has a comment with the picture. The one of an approval that is
+# gone gets the picture crossed out; it is never removed.
+def show_approval(number, reviews, head)
+  lost, missing = Approvals.pictures(comments: comments_of(number), reviews: reviews, head: head)
+  lost.each do |comment, commit, why|
+    change("cross out the picture of the approval of #{commit[0, 7]}", '-X', 'PATCH',
+           "repos/#{REPO}/issues/comments/#{comment['id']}",
+           '-f', "body=#{Approvals.lost_comment(repo: REPO, commit: commit, why: why)}",
+           token: ENV.fetch('REVIEW_TOKEN', nil))
+  end
+  return unless missing
+
+  change('comment with the picture of the approval', '-X', 'POST', "repos/#{REPO}/issues/#{number}/comments",
+         '-f', "body=#{Approvals.picture_comment(repo: REPO, head: head)}", token: ENV.fetch('REVIEW_TOKEN', nil))
+end
+
 def publish(head, state, description)
   current = get("repos/#{REPO}/commits/#{head}/statuses?per_page=100").find { |s| s['context'] == CONTEXT }
   return if current && current['state'] == state && current['description'] == description
@@ -95,6 +119,8 @@ def evaluate(pull)
   state, description = Approvals.status(Approvals.missing(reviews: reviews, author: author, owner: OWNER,
                                                           head: head))
   publish(head, state, description)
+  # Last, so that the check is set even if a comment cannot be written.
+  show_approval(number, reviews, head)
   puts "##{number} #{head[0, 7]}: #{description}"
 end
 
