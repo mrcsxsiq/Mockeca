@@ -36,7 +36,13 @@ use mockeca_core::{
     secrets::InMemory,
 };
 use rustls_pki_types::CertificateDer;
-use tokio::{net::TcpListener, sync::mpsc, task::JoinHandle, time::timeout};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    sync::mpsc,
+    task::JoinHandle,
+    time::timeout,
+};
 use tokio_rustls::{
     TlsAcceptor,
     rustls::{ServerConfig, crypto::aws_lc_rs},
@@ -58,10 +64,15 @@ pub struct Bench {
 impl Bench {
     /// An HTTPS origin, and a proxy that has `pattern` listed with `action`.
     pub async fn start(pattern: &str, action: HostAction) -> Self {
+        Self::start_for("localhost", pattern, action).await
+    }
+
+    /// As [`Bench::start`], with an origin whose certificate is for `name`.
+    pub async fn start_for(name: &'static str, pattern: &str, action: HostAction) -> Self {
         let origin_authority = authority();
         let origin_ca = origin_authority.certificate_der().clone();
         let calls = Arc::new(AtomicUsize::new(0));
-        let origin = tls_origin(&origin_authority, calls.clone()).await;
+        let origin = tls_origin(&origin_authority, name, calls.clone()).await;
 
         let authority = authority();
         let proxy_ca = authority.certificate_der().clone();
@@ -163,6 +174,18 @@ impl Bench {
     async fn receive(&mut self) -> Event {
         timeout(SOON, self.events.recv()).await.unwrap().unwrap()
     }
+}
+
+/// A tunnel through the proxy of the bench, as an app opens one.
+pub async fn tunnel(bench: &Bench, authority: &str) -> Result<TcpStream, std::io::Error> {
+    let mut stream = TcpStream::connect(bench.running.address()).await?;
+    let connect = format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n");
+    stream.write_all(connect.as_bytes()).await?;
+    let mut answer = Vec::new();
+    while !answer.ends_with(b"\r\n\r\n") {
+        answer.push(stream.read_u8().await?);
+    }
+    Ok(stream)
 }
 
 pub fn breakpoint(method: &str, path: &str) -> Breakpoint {
@@ -270,8 +293,12 @@ async fn echo(req: Request<Incoming>) -> Result<Response<BoxBody<Bytes, Infallib
     Ok(response.body(body).unwrap())
 }
 
-async fn tls_origin(authority: &CertificateAuthority, calls: Arc<AtomicUsize>) -> SocketAddr {
-    let leaf = authority.issue("localhost").unwrap();
+async fn tls_origin(
+    authority: &CertificateAuthority,
+    name: &str,
+    calls: Arc<AtomicUsize>,
+) -> SocketAddr {
+    let leaf = authority.issue(name).unwrap();
     let mut tls = ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
         .with_safe_default_protocol_versions()
         .unwrap()

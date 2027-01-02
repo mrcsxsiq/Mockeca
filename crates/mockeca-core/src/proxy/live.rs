@@ -24,7 +24,7 @@ use hudsucker::{
     hyper_util::rt::TokioIo,
     rustls::ClientConfig,
     tokio_tungstenite::{
-        Connector, WebSocketStream, connect_async_tls_with_config,
+        Connector, WebSocketStream, client_async_tls_with_config, connect_async_tls_with_config,
         tungstenite::{
             self, Message,
             error::{ProtocolError, SubProtocolError},
@@ -39,7 +39,7 @@ use tokio::{
     time::timeout,
 };
 
-use super::{DeviceId, Event, NetworkProfile, RunningProxy, Shared, lock};
+use super::{DeviceId, Event, NetworkProfile, RunningProxy, Shared, company::Route, lock};
 use crate::capture::{Direction, LiveKind, LiveMessage};
 
 /// How long one side has to take what is left after the connection is over.
@@ -221,18 +221,19 @@ pub struct Relay {
 pub async fn open(
     mut request: Request<Body>,
     upstream: Arc<ClientConfig>,
+    company: Route,
 ) -> Result<Opening, String> {
     let uri = socket_uri(request.uri()).ok_or("that is not an address for a WebSocket")?;
     let headers = for_server(request.headers(), &uri);
     let key = headers.get(SEC_WEBSOCKET_KEY).cloned();
-    let connected = match connect(&uri, headers.clone(), upstream.clone()).await {
+    let connected = match connect(&uri, headers.clone(), upstream.clone(), &company).await {
         // A server that takes no notice of the subprotocols is still a server the app talks to.
         Err(tungstenite::Error::Protocol(ProtocolError::SecWebSocketSubProtocolError(
             SubProtocolError::NoSubProtocol,
         ))) => {
             let mut headers = headers;
             headers.remove(SEC_WEBSOCKET_PROTOCOL);
-            connect(&uri, headers, upstream).await
+            connect(&uri, headers, upstream, &company).await
         }
         connected => connected,
     };
@@ -283,12 +284,20 @@ async fn connect(
     uri: &Uri,
     headers: HeaderMap,
     upstream: Arc<ClientConfig>,
+    company: &Route,
 ) -> Result<(Server, Response<Option<Vec<u8>>>), tungstenite::Error> {
     let mut request = Request::new(());
     *request.uri_mut() = uri.clone();
     *request.headers_mut() = headers;
     let connector = Some(Connector::Rustls(upstream));
-    connect_async_tls_with_config(request, None, false, connector).await
+    let host = uri.host().unwrap_or_default();
+    let Some(company) = company.to(host) else {
+        return connect_async_tls_with_config(request, None, false, connector).await;
+    };
+    let secure = uri.scheme_str() == Some("wss");
+    let port = uri.port_u16().unwrap_or(if secure { 443 } else { 80 });
+    let stream = company.tunnel(host, port).await?;
+    client_async_tls_with_config(request, stream, None, connector).await
 }
 
 fn socket_uri(uri: &Uri) -> Option<Uri> {

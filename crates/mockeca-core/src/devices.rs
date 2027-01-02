@@ -67,6 +67,8 @@ pub struct Devices {
     certificate_pem: String,
     changes: Option<Changes>,
     system_proxy: Option<String>,
+    /// Whether the proxy goes through a company proxy, which the one of macOS may then replace.
+    company_proxy: bool,
     failures: Vec<String>,
 }
 
@@ -85,6 +87,7 @@ impl Devices {
             certificate_pem,
             changes: None,
             system_proxy: None,
+            company_proxy: false,
             failures: Vec::new(),
         }
     }
@@ -92,6 +95,10 @@ impl Devices {
     /// Where the proxy listens.
     pub fn port(&self) -> u16 {
         self.port
+    }
+
+    pub fn set_company_proxy(&mut self, set: bool) {
+        self.company_proxy = set;
     }
 
     /// Takes back what an earlier run left behind. Call it when starting.
@@ -160,7 +167,7 @@ impl Devices {
         if let Some(service) = &self.system_proxy {
             return Ok(service.clone());
         }
-        let plan = Plan::for_port(&MacNetwork, self.port)?;
+        let plan = Plan::for_port(&MacNetwork, self.port, self.company_proxy)?;
         self.changes()?.will_change(plan.undo.clone())?;
         plan.apply(&MacNetwork)?;
         self.system_proxy = Some(plan.service.clone());

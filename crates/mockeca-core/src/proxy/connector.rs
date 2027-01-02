@@ -24,6 +24,7 @@ use hyper_rustls::{HttpsConnector, HttpsConnectorBuilder, MaybeHttpsStream};
 use tokio::net::TcpStream;
 use tower_service::Service;
 
+use super::company::Route;
 use crate::capture::Opened;
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -71,7 +72,10 @@ impl Service<Name> for Resolver {
 }
 
 #[derive(Debug, Clone)]
-struct Tcp(HttpConnector<Resolver>);
+struct Tcp {
+    direct: HttpConnector<Resolver>,
+    company: Route,
+}
 
 impl Service<Uri> for Tcp {
     type Response = TokioIo<TcpStream>;
@@ -79,11 +83,26 @@ impl Service<Uri> for Tcp {
     type Future = Boxed<Self::Response, BoxError>;
 
     fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), BoxError>> {
-        self.0.poll_ready(cx).map_err(Into::into)
+        self.direct.poll_ready(cx).map_err(Into::into)
     }
 
     fn call(&mut self, uri: Uri) -> Self::Future {
-        let connecting = self.0.call(uri);
+        let host = uri.host().unwrap_or_default().to_owned();
+        if let Some(company) = self.company.to(&host) {
+            let secure = uri.scheme_str() == Some("https");
+            let port = uri.port_u16().unwrap_or(443);
+            return Box::pin(async move {
+                let started = Instant::now();
+                // A request without TLS is sent to the proxy whole; the rest goes in a tunnel.
+                let stream = match secure {
+                    true => company.tunnel(&host, port).await?,
+                    false => company.reach().await?,
+                };
+                note(|parts| parts.reached = started.elapsed());
+                Ok(TokioIo::new(stream))
+            });
+        }
+        let connecting = self.direct.call(uri);
         Box::pin(async move {
             let started = Instant::now();
             let stream = connecting.await?;
@@ -102,10 +121,13 @@ pub struct Link {
 }
 
 #[derive(Debug, Clone)]
-pub struct Connector(HttpsConnector<Tcp>);
+pub struct Connector {
+    https: HttpsConnector<Tcp>,
+    company: Route,
+}
 
 impl Connector {
-    pub fn new(tls: ClientConfig) -> Self {
+    pub(super) fn new(tls: ClientConfig, company: Route) -> Self {
         let mut http = HttpConnector::new_with_resolver(Resolver(GaiResolver::new()));
         http.enforce_http(false);
         let https = HttpsConnectorBuilder::new()
@@ -113,8 +135,11 @@ impl Connector {
             .https_or_http()
             .enable_http1()
             .enable_http2()
-            .wrap_connector(Tcp(http));
-        Self(https)
+            .wrap_connector(Tcp {
+                direct: http,
+                company: company.clone(),
+            });
+        Self { https, company }
     }
 }
 
@@ -124,11 +149,14 @@ impl Service<Uri> for Connector {
     type Future = Boxed<Stream, BoxError>;
 
     fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), BoxError>> {
-        self.0.poll_ready(cx)
+        self.https.poll_ready(cx)
     }
 
     fn call(&mut self, uri: Uri) -> Self::Future {
-        let connecting = self.0.call(uri);
+        // Such a request names the server in its first line, for the proxy to read.
+        let whole = uri.scheme_str() != Some("https")
+            && self.company.to(uri.host().unwrap_or_default()).is_some();
+        let connecting = self.https.call(uri);
         Box::pin(async move {
             let started = Instant::now();
             let parts = Arc::new(Mutex::new(Parts::default()));
@@ -156,6 +184,7 @@ impl Service<Uri> for Connector {
             };
             Ok(Stream {
                 io,
+                whole,
                 link: Link {
                     opened,
                     tls_version,
@@ -169,11 +198,13 @@ impl Service<Uri> for Connector {
 pub struct Stream {
     io: MaybeHttpsStream<TokioIo<TcpStream>>,
     link: Link,
+    /// Whether requests go to the company proxy with the whole address.
+    whole: bool,
 }
 
 impl Connection for Stream {
     fn connected(&self) -> Connected {
-        self.io.connected().extra(self.link)
+        self.io.connected().proxy(self.whole).extra(self.link)
     }
 }
 

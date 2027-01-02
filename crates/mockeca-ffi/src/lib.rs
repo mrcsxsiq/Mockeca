@@ -18,7 +18,9 @@ use mockeca_core::{
     hosts::{HostAction, HostPolicy},
     next::{Answer, Unusable},
     project::{Project, Snapshot, Unmatched},
-    proxy::{self, Breakpoint, By, Config, Decision, Event, Origin, RunningProxy, Side},
+    proxy::{
+        self, Breakpoint, By, CompanyProxy, Config, Decision, Event, Origin, RunningProxy, Side,
+    },
     undo,
 };
 use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
@@ -660,6 +662,21 @@ impl Engine {
         if let Some(proxy) = lock(&self.proxy).as_ref() {
             proxy.set_breakpoints_active(active);
         }
+    }
+
+    /// Reaches the servers through the proxy of a company, written `host:port`, or directly
+    /// with none.
+    pub fn set_company_proxy(&self, address: Option<String>) -> Result<(), EngineError> {
+        let address = address.filter(|address| !address.trim().is_empty());
+        let company: Option<CompanyProxy> =
+            address.map(|it| it.parse()).transpose().map_err(failed)?;
+        if let Some(devices) = lock(&self.devices).as_mut() {
+            devices.set_company_proxy(company.is_some());
+        }
+        if let Some(proxy) = lock(&self.proxy).as_ref() {
+            proxy.set_company_proxy(company);
+        }
+        Ok(())
     }
 
     /// While paused, traffic goes straight to the server, unseen.

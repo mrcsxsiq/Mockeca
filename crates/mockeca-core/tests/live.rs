@@ -4,7 +4,7 @@ mod common;
 
 use std::{sync::Arc, time::Duration};
 
-use common::Bench;
+use common::{Bench, tunnel};
 use futures_util::{SinkExt, StreamExt};
 use hudsucker::tokio_tungstenite::{
     Connector, MaybeTlsStream, WebSocketStream, client_async, client_async_tls_with_config,
@@ -17,25 +17,12 @@ use mockeca_core::{
     proxy::{DeviceId, DeviceSettings, Event, NetworkProfile},
 };
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
     time::timeout,
 };
 use tokio_rustls::rustls::{ClientConfig, RootCertStore, crypto::aws_lc_rs};
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
-
-/// A tunnel through the proxy of the bench, as an app opens one.
-async fn tunnel(bench: &Bench, authority: &str) -> Result<TcpStream, tungstenite::Error> {
-    let mut stream = TcpStream::connect(bench.running.address()).await?;
-    let connect = format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n");
-    stream.write_all(connect.as_bytes()).await?;
-    let mut answer = Vec::new();
-    while !answer.ends_with(b"\r\n\r\n") {
-        answer.push(stream.read_u8().await?);
-    }
-    Ok(stream)
-}
 
 /// A WebSocket to the origin of the bench.
 async fn open(
