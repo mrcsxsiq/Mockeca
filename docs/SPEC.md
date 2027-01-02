@@ -165,6 +165,9 @@ The table must stay smooth with 10,000 rows while traffic arrives.
 - **Settings:** Proxy, Hosts, Security, Command line, Updates.
 - **Menu bar:** switch mocks on or off, choose the scenario and the answer of recent endpoints without opening the window. "Send everything to the real server" turns off the scenario and the mocks, which skips mocks, scenarios, rules and the unmatched policy; nothing in the project changes. **(proposal)** Choosing an answer in the panel turns off the scenario that is on. A right click opens a menu to pause the capture and to quit.
 - **First run:** install the certificate, allow local network devices, allow notifications. Each step can be skipped.
+  - The certificate goes to the login keychain, trusted for this user only, and macOS asks for the password. It is removed in Keychain Access, as "Mockeca CA" and an identifier. **(proposal)**
+  - macOS needs no local network permission for a proxy that only takes connections in. That step asks for what reaches servers of the network, and opens the proxy for a moment so that the firewall can ask. macOS does not say what was answered. **(proposal)**
+  - The screen shows once. "Set Up This Mac…" in the app menu opens it again. **(proposal)**
 
 ## 9. Security and privacy
 

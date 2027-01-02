@@ -11,6 +11,7 @@ final class Capture {
     let projects = ProjectList()
     let pairing = PairingModel()
     let roster = DevicesModel()
+    let setup = SetupModel()
     private var networkWatch: NetworkWatch?
     /// The folder of the open project.
     private(set) var projectFolder: URL?
@@ -86,6 +87,8 @@ final class Capture {
             pairing.named = { [traffic] in traffic.name(address: $0, $1) }
             await pairing.load()
             await roster.load()
+            setup.actions = setupActions
+            await setup.start()
             networkWatch = NetworkWatch { [pairing] in await pairing.networkChanged() }
         }
     }

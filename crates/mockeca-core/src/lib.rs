@@ -25,6 +25,7 @@ pub mod secrets;
 pub mod session;
 pub mod simulator;
 pub mod system_proxy;
+pub mod trust;
 pub mod undo;
 
 /// Version of the engine, as declared by the workspace.

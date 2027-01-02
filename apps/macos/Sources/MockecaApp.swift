@@ -10,6 +10,13 @@ struct MockecaApp: App {
         }
         .defaultSize(width: 1440, height: 800)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Set Up This Mac…") {
+                    MenuBarItem.showWindow()
+                    Task { await delegate.capture.setup.open() }
+                }
+                .disabled(delegate.capture.listeningPort == nil)
+            }
             CommandGroup(after: .newItem) {
                 Button("All Projects…") { delegate.capture.showingProjects = true }
                     .keyboardShortcut("o", modifiers: [.command, .shift])

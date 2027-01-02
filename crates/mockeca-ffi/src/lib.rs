@@ -32,6 +32,7 @@ mod profiles;
 mod recordings;
 mod rules;
 mod scenarios;
+mod setup;
 
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,

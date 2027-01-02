@@ -37,9 +37,11 @@ struct MainView: View {
                 // What was typed in it stays for when it is opened again.
                 endpoints.form = nil
                 capture.pairing.showing = false
+                capture.setup.showing = false
             }
         }
         .modifier(PairingPresentation(capture: capture))
+        .modifier(SetupPresentation(capture: capture))
         .alert("Something went wrong", isPresented: alerts(\.problem), presenting: capture.problem) { _ in
             Button("OK") {}
         } message: { problem in
