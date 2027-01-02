@@ -9,6 +9,7 @@ mod connector;
 mod gate;
 mod handler;
 mod measured;
+mod refusals;
 mod repeat;
 mod setup;
 #[cfg(test)]
@@ -57,6 +58,7 @@ use crate::{
 use certificates::Certificates;
 use connector::Connector;
 use handler::Handler;
+use refusals::Ending;
 
 /// How long [`RunningProxy::stop`] waits for open connections.
 const STOP_WAIT: Duration = Duration::from_secs(2);
@@ -281,6 +283,18 @@ pub enum Event {
     DeviceAsks {
         address: IpAddr,
         name: String,
+    },
+    /// An app did not accept the certificate it was shown for a host: it pins the server's, or
+    /// its device does not trust ours.
+    Refused {
+        host: String,
+        /// The address of the device, when it is not this Mac.
+        from: Option<IpAddr>,
+        /// The port of this Mac it arrived at.
+        via: u16,
+        /// Whether the same device accepted the certificate for another request, which says
+        /// that it is the app that pins.
+        trusted: bool,
     },
 }
 
@@ -726,12 +740,15 @@ pub async fn start(
         .with_no_client_auth();
     let connector = Connector::new(upstream.clone());
 
+    refusals::listen();
     let listener = TcpListener::bind(config.listen).await?;
     let shared = Arc::new(Shared {
         certificate_pem: config.authority.certificate_pem().to_owned(),
         approvals: Mutex::default(),
         network: Mutex::default(),
         ports: Mutex::default(),
+        came_through: Mutex::default(),
+        left: Mutex::default(),
         hosts: Mutex::new(Hosts::new(config.hosts)),
         session: Mutex::default(),
         folder: Mutex::default(),
@@ -788,6 +805,13 @@ fn serve(
     })
 }
 
+/// A device, by its address and the port of this Mac it arrived at, and a host.
+type Visit = (IpAddr, u16, String);
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The listed hosts: those the proxy started with, then those of the project, then those
 /// chosen while it runs, each level over the one before.
 struct Hosts {
@@ -825,6 +849,10 @@ struct Shared {
     network: Mutex<Option<IpAddr>>,
     /// The ports the proxy listens on.
     ports: Mutex<HashSet<u16>>,
+    /// The hosts each device, by address and port of arrival, sent a request to through TLS.
+    came_through: Mutex<HashSet<Visit>>,
+    /// The hosts a device left with no request, once.
+    left: Mutex<HashSet<Visit>>,
     /// The user can change it while the proxy runs, as well as what follows.
     hosts: Mutex<Hosts>,
     session: Mutex<Session>,
@@ -869,6 +897,40 @@ impl Shared {
             let mut scenarios = session.project().scenarios.iter();
             scenarios.any(|scenario| scenario.name == name)
         })
+    }
+
+    /// A request of a device came through TLS: it accepted the certificate.
+    fn came_through(&self, device: IpAddr, via: u16, host: &str) {
+        let visit = (device.to_canonical(), via, host.to_owned());
+        lock(&self.came_through).insert(visit);
+    }
+
+    /// A tunnel to `host` ended with no request, in a way that may say the certificate was
+    /// not accepted.
+    fn refused(&self, client: SocketAddr, host: &str, ending: Ending, via: u16) {
+        let device = client.ip().to_canonical();
+        let visit = (device, via, host.to_owned());
+        let came_through = lock(&self.came_through);
+        let trusted = came_through
+            .iter()
+            .any(|(of, at, _)| *of == device && *at == via);
+        let read_before = came_through.contains(&visit);
+        drop(came_through);
+        // Clients open connections they end up not using: to a host they get through to,
+        // leaving in silence says nothing.
+        if ending == Ending::Silent && read_before {
+            return;
+        }
+        // Once may be a client that gave up; the second time it is the certificate.
+        if ending != Ending::Refused && lock(&self.left).insert(visit) {
+            return;
+        }
+        self.send(Event::Refused {
+            host: host.to_owned(),
+            from: self.is_device(device).then_some(device),
+            via,
+            trusted,
+        });
     }
 
     fn approvals(&self) -> MutexGuard<'_, Approvals> {

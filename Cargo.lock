@@ -1289,6 +1289,8 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower-service",
+ "tracing",
+ "tracing-subscriber",
  "x509-parser",
 ]
 

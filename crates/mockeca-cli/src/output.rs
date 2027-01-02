@@ -41,6 +41,17 @@ impl Lines {
                 .map(|request| format!("{request} failed: {reason}")),
             Event::PassedThrough { host, .. } => Some(format!("{host} passed through")),
             Event::Blocked { host } => Some(format!("{host} blocked")),
+            Event::Refused {
+                host,
+                trusted: true,
+                ..
+            } => Some(format!(
+                "{host} refused the certificate: the app accepts only the server's own"
+            )),
+            Event::Refused { host, .. } => Some(format!(
+                "{host} refused the certificate: the client does not trust it, or accepts only \
+                 the server's own"
+            )),
             Event::Answered { id, status, .. } => self
                 .0
                 .remove(&id)
@@ -92,5 +103,25 @@ mod tests {
             Some("GET https://api.example.com:8443/users 200".to_owned())
         );
         assert!(lines.0.is_empty());
+    }
+
+    #[test]
+    fn a_refused_certificate_is_said_with_what_may_explain_it() {
+        let mut lines = Lines(HashMap::new());
+        let refused = |trusted| Event::Refused {
+            host: "api.example.com".to_owned(),
+            from: None,
+            via: 9090,
+            trusted,
+        };
+
+        let pinned = lines.line(refused(true)).unwrap();
+        let either = lines.line(refused(false)).unwrap();
+
+        assert!(
+            pinned.ends_with("the app accepts only the server's own"),
+            "{pinned}"
+        );
+        assert!(either.contains("does not trust it"), "{either}");
     }
 }

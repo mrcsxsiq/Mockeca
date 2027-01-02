@@ -6,9 +6,14 @@ extension TrafficTableController: NSTableViewDataSource, NSTableViewDelegate {
         rows.count
     }
 
-    /// A host that is not read is not a request: it has nothing to open.
+    /// A host that is not read is not a request: it has nothing to open. One that was refused
+    /// has why to show.
     func tableView(_: NSTableView, shouldSelectRow index: Int) -> Bool {
-        rows.indices.contains(index) && !rows[index].method.isEmpty
+        guard rows.indices.contains(index) else { return false }
+        if case .refused = rows[index].outcome {
+            return true
+        }
+        return !rows[index].method.isEmpty
     }
 
     func tableViewSelectionDidChange(_: Notification) {
@@ -23,7 +28,7 @@ extension TrafficTableController: NSTableViewDataSource, NSTableViewDelegate {
             return gutterCell(row)
         case .path:
             let cell = reuse(PathCell(frame: .zero))
-            cell.show(row) { [weak self] in self?.onRead(row.host) }
+            cell.show(row) { [weak self] in self?.onHost(row) }
             return cell
         case .answeredBy:
             return authorCell(row)
