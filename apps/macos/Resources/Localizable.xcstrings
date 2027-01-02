@@ -293,9 +293,6 @@
     "Capture paused, traffic passes through" : {
 
     },
-    "Certificate refused" : {
-
-    },
     "Chance" : {
 
     },
@@ -1124,6 +1121,9 @@
 
     },
     "Recorded from the server" : {
+
+    },
+    "Refused" : {
 
     },
     "Remove %@" : {

@@ -98,7 +98,7 @@ final class PathCell: NSTableCellView {
             offer(String(localized: "Read"))
         case .refused:
             first.stringValue = row.host
-            second.stringValue = String(localized: "Certificate refused")
+            second.stringValue = String(localized: "Refused")
             toolTip = String(localized: "Select the row to see why \(row.host) was refused")
             warns = true
             offer(String(localized: "Pass Through"))
@@ -120,14 +120,16 @@ final class PathCell: NSTableCellView {
         read.isHidden = false
     }
 
-    /// The host gives way to the path, and both to the button.
+    /// The host gives way to the path, and both to the button. What is wrong with a host is
+    /// said whole, and it is its name that gives way.
     override func layout() {
         super.layout()
         let gap: CGFloat = 6
         let button = read.isHidden ? 0 : read.intrinsicContentSize.width
         let room = max(0, bounds.width - (button > 0 ? button + gap : 0))
-        let path = min(first.intrinsicContentSize.width.rounded(.up), room)
-        let host = min(second.intrinsicContentSize.width.rounded(.up), max(0, room - path - gap))
+        let note = second.intrinsicContentSize.width.rounded(.up)
+        let path = min(first.intrinsicContentSize.width.rounded(.up), max(0, warns ? room - note - gap : room))
+        let host = min(note, max(0, room - path - gap))
         place(first, left: 0, width: path)
         place(second, left: path + gap, width: host)
         if button > 0 {
