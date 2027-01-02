@@ -55,7 +55,7 @@ struct LiveView: View {
     private var messages: some View {
         Table(model.current?.messages ?? [], selection: $model.selectedMessage) {
             TableColumn("Time") { message in
-                Text(message.at, format: .dateTime.hour().minute().second()).foregroundStyle(.secondary)
+                Text(message.time, format: .dateTime.hour().minute().second()).foregroundStyle(.secondary)
             }
             .width(70)
             TableColumn("Direction") { message in

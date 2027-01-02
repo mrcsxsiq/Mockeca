@@ -84,7 +84,7 @@ struct LivePanel: View {
                 ? Text("The app has not received it yet. Edit it if you like, then release it.")
                 : Text("The connection closed before it was released.")
         }
-        let time = message.at.formatted(.dateTime.hour().minute().second())
+        let time = message.time.formatted(.dateTime.hour().minute().second())
         return message.toApp ? Text("Delivered to the app at \(time)") : Text("Sent to the server at \(time)")
     }
 

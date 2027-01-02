@@ -26,7 +26,7 @@ struct LiveActions {
 struct LiveItem: Identifiable, Equatable {
     /// Its number in the connection.
     let id: UInt64
-    let at: Date
+    let time: Date
     let toApp: Bool
     var size: UInt64
     let isText: Bool
@@ -136,9 +136,9 @@ final class LiveModel {
                 if selected == nil {
                     selected = id
                 }
-            case let .message(id, seq, toApp, at, size, isText, preview, held, simulated):
+            case let .message(id, seq, toApp, time, size, isText, preview, held, simulated):
                 let item = LiveItem(
-                    id: seq, at: at, toApp: toApp, size: size, isText: isText,
+                    id: seq, time: time, toApp: toApp, size: size, isText: isText,
                     preview: preview, held: held, simulated: simulated
                 )
                 add(item, to: id)
