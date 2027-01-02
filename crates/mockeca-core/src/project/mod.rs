@@ -5,7 +5,7 @@ mod validate;
 
 use crate::{
     hosts::{self, HostAction},
-    recordings,
+    mask, recordings,
 };
 use std::{
     collections::BTreeMap,
@@ -73,6 +73,18 @@ impl Project {
                 action,
             }),
             (None, None) => {}
+        }
+    }
+
+    /// Hides a name besides the default ones, or stops hiding it. A default one is always
+    /// hidden.
+    pub fn set_hidden(&mut self, name: &str, hidden: bool) {
+        let name = name.trim().to_lowercase();
+        let default = mask::DEFAULT_NAMES.contains(&name.as_str());
+        let mask = &mut self.settings.mask;
+        mask.retain(|kept| kept.to_lowercase() != name);
+        if hidden && !default && !name.is_empty() {
+            mask.push(name);
         }
     }
 

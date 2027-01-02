@@ -50,6 +50,17 @@ struct PairingTests {
         #expect(model.address == fake.address)
     }
 
+    @Test func aDeviceThatJoinsByItselfIsReadWithTheOthers() async {
+        let model = model()
+        fake.devices = [DeviceInfo(address: "192.0.2.52", name: "iPhone, iOS 26", allowed: true)]
+
+        await model.joined()
+
+        #expect(model.allowed.map(\.address) == ["192.0.2.52"])
+        #expect(model.asking.isEmpty)
+        #expect(model.decisions == 1)
+    }
+
     @Test func aDeviceWaitsForAnAnswer() async throws {
         let model = model()
         var named: [String: String] = [:]

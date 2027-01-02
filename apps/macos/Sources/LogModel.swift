@@ -37,6 +37,7 @@ struct LogEntry: Identifiable, Equatable {
         case listening(port: UInt16)
         case connected(names: [String])
         case asks(name: String, address: String)
+        case joined(name: String, address: String)
         case refused(host: String, trusted: Bool)
         case notRead(host: String)
         case blocked(host: String)
@@ -148,7 +149,7 @@ final class LogModel {
                 change(id) { $0.lines.append(LogEntry.Line(id: lineID, after: after, step: step)) }
             case .response, .answered, .dropped, .stalled, .held, .gaveUp, .failed, .done:
                 settle(event)
-            case .passedThrough, .refused, .blocked, .deviceAsks, .projectProblem:
+            case .passedThrough, .refused, .blocked, .deviceAsks, .deviceJoined, .projectProblem:
                 note(event, now: now)
             // The live messages have their own screen.
             case .projectChanged, .opened, .message, .released, .discarded, .closed:
@@ -243,14 +244,23 @@ final class LogModel {
             said["refused \(host)"] = append(.refused(host: host, trusted: trusted), at: now)
         case let .blocked(host):
             _ = append(.blocked(host: host), at: now)
+        case let .projectProblem(reason):
+            _ = append(.project(reason: reason), at: now)
+        default:
+            noteDevice(event, now: now)
+        }
+    }
+
+    private func noteDevice(_ event: TrafficEvent, now: Date) {
+        switch event {
         case let .deviceAsks(address, name):
             if let id = said["asks \(address)"], let index = place(of: id) {
                 entries[index].kind = .asks(name: name, address: address)
                 return
             }
             said["asks \(address)"] = append(.asks(name: name, address: address), at: now)
-        case let .projectProblem(reason):
-            _ = append(.project(reason: reason), at: now)
+        case let .deviceJoined(address, name):
+            _ = append(.joined(name: name, address: address), at: now)
         default:
             break
         }

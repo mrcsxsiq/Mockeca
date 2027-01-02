@@ -1,3 +1,5 @@
+import AppKit
+
 /// The devices of the local network, over the engine.
 extension Capture {
     var pairingActions: PairingActions {
@@ -23,5 +25,20 @@ extension Capture {
                 return await Task.detached { engine.knownDevices() }.value
             }
         )
+    }
+
+    /// A device of the network that waits has to be seen, with the app behind others too.
+    func ask(about batch: [TrafficEvent]) {
+        for event in batch {
+            switch event {
+            case let .deviceAsks(address, name):
+                pairing.asks(address, name: name)
+                NSApp.requestUserAttention(.informationalRequest)
+            case .deviceJoined:
+                Task { await pairing.joined() }
+            default:
+                break
+            }
+        }
     }
 }

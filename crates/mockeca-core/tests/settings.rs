@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::Bench;
+use common::{Bench, authority};
 use hyper::Version;
 use mockeca_core::{
     hosts::HostAction,
@@ -158,4 +158,22 @@ async fn a_host_of_the_project_is_changed_in_its_file() {
             .all(|rule| rule.source != HostSource::Project)
     );
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[tokio::test]
+async fn another_authority_signs_the_connections_made_from_then_on() {
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    let url = bench.https("localhost", "/");
+    let old = bench.client(bench.proxy_ca.clone());
+    assert!(old.get(&url).send().await.is_ok());
+    let before = bench.running.certificate_pem();
+
+    let another = authority();
+    let root = another.certificate_der().clone();
+    bench.running.set_authority(another);
+
+    assert_ne!(bench.running.certificate_pem(), before);
+    assert!(bench.client(root).get(&url).send().await.is_ok());
+    let refused = bench.client(bench.proxy_ca.clone()).get(&url).send().await;
+    assert!(refused.is_err());
 }

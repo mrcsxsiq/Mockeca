@@ -101,7 +101,7 @@ final class TrafficModel {
             case .passedThrough, .refused:
                 unreadHost(event, now: now)
             // The live messages screen has those of the connections that stay open.
-            case .blocked, .projectProblem, .projectChanged, .deviceAsks, .opened, .message, .released,
+            case .blocked, .projectProblem, .projectChanged, .deviceAsks, .deviceJoined, .opened, .message, .released,
                  .discarded, .closed, .step:
                 // Nothing in the app blocks a host yet, and what happens to the project is not a row.
                 break

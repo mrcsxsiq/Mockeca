@@ -105,6 +105,18 @@ async fn a_loaded_authority_signs_as_the_one_that_was_created() {
 }
 
 #[test]
+fn a_replaced_authority_is_the_one_kept() {
+    let store = InMemory::default();
+    let first = CertificateAuthority::load_or_create(&store).unwrap();
+
+    let second = CertificateAuthority::replace(&store).unwrap();
+    let loaded = CertificateAuthority::load_or_create(&store).unwrap();
+
+    assert_ne!(second.certificate_der(), first.certificate_der());
+    assert_eq!(loaded.certificate_der(), second.certificate_der());
+}
+
+#[test]
 fn what_is_exported_has_no_private_key() {
     assert!(!new_authority().certificate_pem().contains("PRIVATE"));
 }

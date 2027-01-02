@@ -35,6 +35,8 @@ pub enum Verdict {
     Refused,
     /// Refused, and the user must be asked about it, or told a better name for it.
     Ask(String),
+    /// Allowed because every device is, and written down under this name.
+    Joined(String),
 }
 
 /// What is known of the devices. Only what was decided is written.
@@ -45,6 +47,8 @@ pub struct Approvals {
     network: String,
     decided: Vec<KnownDevice>,
     waiting: Vec<(IpAddr, String)>,
+    /// Whether a device that was not decided about is allowed without asking.
+    open: bool,
 }
 
 impl Approvals {
@@ -69,6 +73,12 @@ impl Approvals {
         }
     }
 
+    /// Allows every device that was not decided about, or asks the user about each. One the
+    /// user refused stays refused.
+    pub fn set_open(&mut self, open: bool) {
+        self.open = open;
+    }
+
     /// Says whether a request of the device at `address` may go on. `agent` is its
     /// `User-Agent`.
     pub fn admit(&mut self, address: IpAddr, agent: Option<&str>) -> Verdict {
@@ -81,6 +91,19 @@ impl Approvals {
         }
 
         let name = name_of(agent);
+        if self.open {
+            self.waiting.retain(|(other, _)| *other != address);
+            let network = self.network.clone();
+            self.decided.push(KnownDevice {
+                address,
+                name: name.clone(),
+                network,
+                allowed: true,
+            });
+            // One that cannot be written is allowed for this run only.
+            let _ = self.write();
+            return Verdict::Joined(name);
+        }
         if let Some((_, known)) = self.waiting.iter_mut().find(|(other, _)| *other == address) {
             // The first requests of a phone are often of the system, which says little.
             if specific(&name) > specific(known) {
@@ -353,5 +376,30 @@ mod tests {
         assert!(!approvals.rename(address, "  ").unwrap());
 
         assert_eq!(approvals.devices()[0].name, "Test phone");
+    }
+
+    #[test]
+    fn with_every_device_allowed_a_new_one_joins_without_asking() {
+        let mut approvals = Approvals::default();
+        approvals.on_network("router");
+        approvals.admit(address(7), None);
+        approvals.decide(address(7), false).unwrap();
+        approvals.admit(address(52), None);
+
+        approvals.set_open(true);
+
+        assert_eq!(
+            approvals.admit(address(52), Some(PHONE)),
+            Verdict::Joined("iPhone, iOS 26".to_owned())
+        );
+        assert_eq!(approvals.admit(address(52), None), Verdict::Allowed);
+        // One the user refused stays so.
+        assert_eq!(approvals.admit(address(7), None), Verdict::Refused);
+
+        approvals.set_open(false);
+        assert!(matches!(
+            approvals.admit(address(60), None),
+            Verdict::Ask(_)
+        ));
     }
 }

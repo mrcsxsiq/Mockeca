@@ -17,6 +17,7 @@ final class Capture {
     let setup = SetupModel()
     let settings = SettingsModel()
     let hosts = HostsModel()
+    let security = SecurityModel()
     private var networkWatch: NetworkWatch?
     /// The folder of the open project.
     private(set) var projectFolder: URL?
@@ -129,14 +130,6 @@ final class Capture {
         }
     }
 
-    /// A device of the network that waits has to be seen, with the app behind others too.
-    private func ask(about batch: [TrafficEvent]) {
-        for case let .deviceAsks(address, name) in batch {
-            pairing.asks(address, name: name)
-            NSApp.requestUserAttention(.informationalRequest)
-        }
-    }
-
     func disconnect() {
         guard !connecting else { return }
         Task { await disconnectDevices() }
@@ -235,6 +228,7 @@ final class Capture {
         }
         summary = engine.summary()
         hosts.reload()
+        security.reload()
     }
 
     /// What was said in a request, read away from the main thread: a large body takes a moment.

@@ -44,6 +44,7 @@ impl Lines {
                 .map(|request| format!("{request} failed: {reason}")),
             Event::PassedThrough { host, .. } => Some(format!("{host} passed through")),
             Event::Blocked { host } => Some(format!("{host} blocked")),
+            Event::DeviceJoined { name, .. } => Some(format!("{name} uses the proxy")),
             Event::Refused {
                 host,
                 trusted: true,
