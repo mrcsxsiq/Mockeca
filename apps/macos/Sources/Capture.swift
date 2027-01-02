@@ -16,6 +16,7 @@ final class Capture {
     var transfer = Transfer.importing
     let setup = SetupModel()
     let settings = SettingsModel()
+    let hosts = HostsModel()
     private var networkWatch: NetworkWatch?
     /// The folder of the open project.
     private(set) var projectFolder: URL?
@@ -233,6 +234,7 @@ final class Capture {
             self.scenario = nil
         }
         summary = engine.summary()
+        hosts.reload()
     }
 
     /// What was said in a request, read away from the main thread: a large body takes a moment.

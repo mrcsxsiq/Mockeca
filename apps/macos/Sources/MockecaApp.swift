@@ -45,7 +45,7 @@ struct MockecaApp: App {
         }
 
         Settings {
-            SettingsView(model: delegate.capture.settings)
+            SettingsView(capture: delegate.capture)
         }
     }
 }

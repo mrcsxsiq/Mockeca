@@ -3,7 +3,10 @@
 mod model;
 mod validate;
 
-use crate::recordings;
+use crate::{
+    hosts::{self, HostAction},
+    recordings,
+};
 use std::{
     collections::BTreeMap,
     fs,
@@ -53,6 +56,26 @@ impl ProjectError {
 }
 
 impl Project {
+    /// Lists a host of the project with an action, or stops listing it with none.
+    pub fn set_host(&mut self, pattern: &str, action: Option<HostAction>) {
+        let wanted = hosts::normalized(pattern);
+        let hosts = &mut self.settings.hosts;
+        let place = hosts
+            .iter()
+            .position(|host| hosts::normalized(&host.pattern) == wanted);
+        match (place, action) {
+            (Some(place), Some(action)) => hosts[place].action = action,
+            (Some(place), None) => {
+                hosts.remove(place);
+            }
+            (None, Some(action)) => hosts.push(Host {
+                pattern: wanted,
+                action,
+            }),
+            (None, None) => {}
+        }
+    }
+
     /// Reads the folder. `project.json` must be there; the other files may be missing.
     pub fn load(folder: &Path) -> Result<Self, ProjectError> {
         let settings: Settings = read(folder, SETTINGS)?

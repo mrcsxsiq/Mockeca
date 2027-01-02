@@ -1,13 +1,13 @@
 /// What the user does about a host that is not read.
 extension Capture {
     func read(host: String) {
-        engine?.readHost(host: host)
+        hosts.record(host, .read)
         traffic.markRead(host: host)
     }
 
     /// Stops reading a host whose certificate was refused.
     func passThrough(host: String) {
-        engine?.passThroughHost(host: host)
+        hosts.record(host, .passThrough)
         traffic.markPassedThrough(host: host)
     }
 

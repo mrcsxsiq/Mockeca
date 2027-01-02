@@ -25,10 +25,28 @@ extension Capture {
         )
     }
 
+    var hostActions: HostActions {
+        HostActions(
+            list: { self.engine?.listedHosts() ?? [] },
+            set: { self.engine?.setUserHosts(chosen: $0, without: $1) },
+            setInProject: { pattern, choice in
+                do {
+                    try self.engine?.setProjectHost(pattern: pattern, choice: choice)
+                    self.projectWasWritten()
+                    return nil
+                } catch {
+                    return self.message(of: error)
+                }
+            }
+        )
+    }
+
     /// Puts what was chosen in Settings in force, once the proxy runs.
     func applySettings() async {
         guard let engine else { return }
         engine.setHttp2(on: settings.http2)
+        hosts.actions = hostActions
+        hosts.apply()
         live.enabled = settings.liveMessages
         keep(settings.kept)
         // Before the proxy of macOS, which it may then replace.

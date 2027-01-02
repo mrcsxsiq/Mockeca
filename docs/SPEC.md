@@ -36,6 +36,7 @@ Mockeca runs on macOS 15 or later, on Apple Silicon. Its interface is in English
 Follow this order exactly. Each step writes one line to the Log.
 
 1. **Host policy** (Settings, Hosts): `read`, `pass through` (tunnel, never decrypted) or `block`. The rest applies only to `read`. A host that is not listed passes through: it appears in the traffic list with a button to start reading it.
+   - A host comes from the open project, from Mockeca's default list or from the user. Changing or removing a host of the project writes `project.json`; the others are kept by the app, outside the project. **(proposal)**
 2. **Find the endpoint** with host, method, path pattern and the endpoint's match mode (section 4).
 3. **Request breakpoint**, if there is one and breakpoints are active. Wait for the user (section 6). A request that has a one-shot answer (4.1) is not stopped: it is already decided.
 4. **Choose who answers.** The first level that has a choice for this endpoint wins:

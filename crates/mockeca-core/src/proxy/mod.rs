@@ -53,7 +53,7 @@ use crate::{
     approvals::{Approvals, KnownDevice},
     ca::CertificateAuthority,
     capture::{Captures, Direction, LiveKind, LiveMessage, Record},
-    hosts::{HostAction, HostPolicy},
+    hosts::{HostAction, HostPolicy, normalized},
     lan::LocalNetwork,
     next::{Next, Unusable},
     project::{self, Endpoint, Mock, Project, ProjectError, Rule, Scenario, Unmatched},
@@ -562,6 +562,43 @@ impl RunningProxy {
             .change(|hosts| hosts.chosen.push((pattern.to_owned(), action)));
     }
 
+    /// Every listed host, with what happens to it and why it is listed.
+    pub fn host_rules(&self) -> Vec<HostRule> {
+        self.shared.hosts().rules()
+    }
+
+    /// What the user listed in this app, in place of what was chosen before, and the hosts
+    /// they took off the list Mockeca starts with.
+    pub fn set_user_hosts(&self, chosen: Vec<(String, HostAction)>, without: Vec<String>) {
+        self.shared.hosts().change(|hosts| {
+            hosts.chosen = chosen;
+            hosts.without = without;
+        });
+    }
+
+    /// Lists a host in the open project, or stops listing it with no action, and writes it.
+    pub fn set_project_host(
+        &self,
+        pattern: &str,
+        action: Option<HostAction>,
+    ) -> Result<(), ChangeError> {
+        self.change_project(|project| {
+            project.set_host(pattern, action);
+            Ok(())
+        })?;
+        let listed = self.shared.session().project().settings.hosts.clone();
+        let listed = listed.into_iter().map(|host| (host.pattern, host.action));
+        let wanted = normalized(pattern);
+        self.shared.hosts().change(|hosts| {
+            hosts.of_project = listed.collect();
+            // What was chosen for it in this run would win over the project.
+            hosts
+                .chosen
+                .retain(|(chosen, _)| normalized(chosen) != wanted);
+        });
+        Ok(())
+    }
+
     /// Uses this project from now on. Its files, for file mocks, are in `folder`.
     pub fn set_project(&self, project: Project, folder: PathBuf) {
         let listed = project.settings.hosts.clone();
@@ -953,6 +990,25 @@ fn serve(
     })
 }
 
+/// A listed host, as Settings shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostRule {
+    pub pattern: String,
+    pub action: HostAction,
+    pub source: HostSource,
+}
+
+/// Why a host is listed: where it was listed first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostSource {
+    /// In the open project.
+    Project,
+    /// By Mockeca, before the user said anything.
+    Default,
+    /// By the user, in this app.
+    User,
+}
+
 /// A device, by its address and the port of this Mac it arrived at, and a host.
 type Visit = (IpAddr, u16, String);
 
@@ -966,6 +1022,8 @@ struct Hosts {
     first: HostPolicy,
     of_project: Vec<(String, HostAction)>,
     chosen: Vec<(String, HostAction)>,
+    /// The hosts of the start that the user took off the list.
+    without: Vec<String>,
     policy: HostPolicy,
 }
 
@@ -976,16 +1034,52 @@ impl Hosts {
             first,
             of_project: Vec::new(),
             chosen: Vec::new(),
+            without: Vec::new(),
         }
     }
 
     fn change(&mut self, change: impl FnOnce(&mut Self)) {
         change(self);
         let mut policy = self.first.clone();
+        for pattern in &self.without {
+            policy.remove(pattern);
+        }
         for (pattern, action) in self.of_project.iter().chain(&self.chosen) {
             policy.set(pattern, *action);
         }
         self.policy = policy;
+    }
+
+    /// Those of the project, those of the start, then the ones the user added.
+    fn rules(&self) -> Vec<HostRule> {
+        let of_project = self.of_project.iter().map(|(pattern, _)| pattern.as_str());
+        let of_start = self.first.listed().map(|(pattern, _)| pattern);
+        let of_start = of_start.filter(|&pattern| {
+            let mut without = self.without.iter();
+            !without.any(|gone| normalized(gone) == pattern)
+        });
+        let chosen = self.chosen.iter().map(|(pattern, _)| pattern.as_str());
+        let listed = of_project
+            .map(|pattern| (pattern, HostSource::Project))
+            .chain(of_start.map(|pattern| (pattern, HostSource::Default)))
+            .chain(chosen.map(|pattern| (pattern, HostSource::User)));
+
+        let mut rules: Vec<HostRule> = Vec::new();
+        for (pattern, source) in listed {
+            let pattern = normalized(pattern);
+            if rules.iter().any(|rule| rule.pattern == pattern) {
+                continue;
+            }
+            let action = self.policy.listed().find(|(listed, _)| *listed == pattern);
+            if let Some((_, action)) = action {
+                rules.push(HostRule {
+                    pattern,
+                    action,
+                    source,
+                });
+            }
+        }
+        rules
     }
 }
 

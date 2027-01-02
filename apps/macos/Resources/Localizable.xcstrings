@@ -147,6 +147,16 @@
     "%@ project, saved automatically" : {
 
     },
+    "%@ rejected the certificate at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ rejected the certificate at %2$@"
+          }
+        }
+      }
+    },
     "%@ rejected the Mockeca certificate" : {
 
     },
@@ -317,7 +327,13 @@
     "Add header" : {
 
     },
+    "Add host" : {
+
+    },
     "Add step" : {
+
+    },
+    "Added by you" : {
 
     },
     "after %lld s" : {
@@ -419,6 +435,9 @@
     "Binary message" : {
 
     },
+    "Block" : {
+
+    },
     "Bodies are the examples of the file, or made from its schemas." : {
 
     },
@@ -492,6 +511,9 @@
 
     },
     "Choose the file this response sends. It is copied into the project." : {
+
+    },
+    "Choose what to do with each server. Those that reject the Mockeca certificate need to pass through, or the app loses the connection." : {
 
     },
     "Clear" : {
@@ -1144,6 +1166,9 @@
       "comment" : "Product name.",
       "shouldTranslate" : false
     },
+    "Mockeca default" : {
+
+    },
     "Mockeca finds the device through adb." : {
 
     },
@@ -1591,6 +1616,9 @@
     "Problem" : {
 
     },
+    "Project host" : {
+
+    },
     "Project rules" : {
 
     },
@@ -1652,6 +1680,9 @@
 
     },
     "Real server" : {
+
+    },
+    "Reason" : {
 
     },
     "Received" : {
@@ -2582,6 +2613,9 @@
 
     },
     "With the mocks off, everything goes to the server" : {
+
+    },
+    "Write a host, such as api.example.com or *.example.com" : {
 
     },
     "YAML or JSON" : {

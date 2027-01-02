@@ -28,6 +28,7 @@ use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 mod details;
 mod endpoints;
 mod export;
+mod hosts;
 mod import;
 mod live;
 mod network;
@@ -44,6 +45,7 @@ pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
 };
 pub use export::{ExportFormat, ExportInclude};
+pub use hosts::{ChosenHost, HostChoice, HostOrigin, ListedHost};
 pub use import::{ImportChoice, ImportItem, ImportPreview, ImportSource, ImportWay};
 pub use network::{DeviceInfo, NetworkAddress};
 pub use next::{FailureKind, MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
@@ -720,21 +722,6 @@ impl Engine {
     pub fn set_paused(&self, paused: bool) {
         if let Some(proxy) = lock(&self.proxy).as_ref() {
             proxy.set_paused(paused);
-        }
-    }
-
-    /// Decrypts `host` on the connections made from now on.
-    pub fn read_host(&self, host: String) {
-        if let Some(proxy) = lock(&self.proxy).as_ref() {
-            proxy.set_host(&host, HostAction::Read);
-        }
-    }
-
-    /// Leaves `host` alone, not decrypted, on the connections made from now on: what is left to
-    /// do for an app that accepts only the server's own certificate.
-    pub fn pass_through_host(&self, host: String) {
-        if let Some(proxy) = lock(&self.proxy).as_ref() {
-            proxy.set_host(&host, HostAction::PassThrough);
         }
     }
 
