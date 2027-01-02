@@ -33,11 +33,11 @@ extension Capture {
     }
 }
 
-/// macOS has no call that asks to use the local network. Opening a connection to an address of it
-/// makes it ask, and this one sends nothing.
+/// macOS has no call that asks to use the local network. Looking up a name of it makes it ask;
+/// nothing on the network answers to this one.
 enum LocalNetwork {
     static func ask() {
-        let connection = NWConnection(host: "224.0.0.251", port: 9, using: .udp)
+        let connection = NWConnection(host: "mockeca-permission.local", port: 9, using: .udp)
         connection.start(queue: .global())
         DispatchQueue.global().asyncAfter(deadline: .now() + 1) { connection.cancel() }
     }
