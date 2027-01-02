@@ -8,6 +8,7 @@ mod certificates;
 mod connector;
 mod gate;
 mod handler;
+mod live;
 mod measured;
 mod paced;
 mod profiles;
@@ -49,7 +50,7 @@ use tokio::{
 use crate::{
     approvals::{Approvals, KnownDevice},
     ca::CertificateAuthority,
-    capture::{Captures, Record},
+    capture::{Captures, Direction, LiveKind, LiveMessage, Record},
     hosts::{HostAction, HostPolicy},
     lan::LocalNetwork,
     next::{Next, Unusable},
@@ -290,6 +291,31 @@ pub enum Event {
         address: IpAddr,
         name: String,
     },
+    /// A WebSocket or a stream of events is open, under the id of the request that asked for
+    /// it. Its messages follow.
+    Opened {
+        id: u64,
+        kind: LiveKind,
+        host: String,
+        /// Path and query.
+        target: String,
+    },
+    /// A message went through a connection that stays open.
+    Message {
+        id: u64,
+        /// From 1; [`RunningProxy::message`] has the whole message.
+        seq: u64,
+        direction: Direction,
+        at: SystemTime,
+        size: u64,
+        /// False for a binary message.
+        text: bool,
+        /// The start of a text message.
+        preview: String,
+    },
+    Closed {
+        id: u64,
+    },
     /// An app did not accept the certificate it was shown for a host: it pins the server's, or
     /// its device does not trust ours.
     Refused {
@@ -361,6 +387,11 @@ impl RunningProxy {
     /// Forgets what was said in the exchange `id`.
     pub fn forget(&self, id: u64) {
         self.shared.captures().remove(id);
+    }
+
+    /// One message of a connection that stays open, while it is kept.
+    pub fn message(&self, id: u64, seq: u64) -> Option<LiveMessage> {
+        self.shared.captures().get(id)?.messages.get(seq).cloned()
     }
 
     /// Sends the request of the exchange `id` again. The returned future does it, and ends when
@@ -760,6 +791,7 @@ pub async fn start(
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth();
     let connector = Connector::new(upstream.clone());
+    let upstream = Arc::new(upstream);
 
     refusals::listen();
     let listener = TcpListener::bind(config.listen).await?;
@@ -784,12 +816,13 @@ pub async fn start(
         captures: Mutex::default(),
         events,
         next_id: AtomicU64::new(1),
+        upstream: upstream.clone(),
     });
     let address = listener.local_addr()?;
     let server = Server {
         certificates: Certificates::new(config.authority, provider),
         connector,
-        upstream: Arc::new(upstream),
+        upstream,
     };
     let listening = serve(&server, listener, shared.clone())?;
 
@@ -897,6 +930,8 @@ struct Shared {
     captures: Mutex<Captures>,
     events: UnboundedSender<Event>,
     next_id: AtomicU64,
+    /// How servers are checked, for the connections the handler opens itself.
+    upstream: Arc<ClientConfig>,
 }
 
 impl Shared {

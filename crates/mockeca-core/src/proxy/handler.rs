@@ -15,8 +15,8 @@ use hudsucker::{
         Method, Request, Response, StatusCode, Uri, Version,
         body::{Body as _, Bytes, Frame},
         header::{
-            CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue,
-            TRANSFER_ENCODING, USER_AGENT,
+            ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderName,
+            HeaderValue, TRANSFER_ENCODING, USER_AGENT,
         },
     },
     hyper_util::client::legacy::{self, connect::HttpInfo},
@@ -26,6 +26,7 @@ use super::{
     By, Changes, Decision, DeviceSettings, Event, NetworkProfile, Origin, Shared, Side, Step,
     connector::Link,
     gate::{Asked, gate},
+    live::{self, Opening},
     measured::Measured,
     paced::Paced,
     refusals,
@@ -525,8 +526,36 @@ impl Handler {
         std::future::pending().await
     }
 
+    /// Opens the WebSocket here, so that the app gets the answer of the server and each
+    /// message can be seen.
+    async fn open_socket(&mut self, request: Request<Body>) -> RequestOrResponse {
+        let Some(exchange) = self.current.take() else {
+            return request.into();
+        };
+        let id = exchange.id;
+        let (response, relay) = match live::open(request, self.shared.upstream.clone()).await {
+            Ok(Opening::Open(response, relay)) => (response, Some(relay)),
+            Ok(Opening::Refused(response)) => (response, None),
+            Err(reason) => {
+                self.shared.send(Event::Failed { id, reason });
+                let text = "Mockeca could not reach the server.\n";
+                return plain(StatusCode::BAD_GATEWAY, text).into();
+            }
+        };
+        self.noted(id, &response);
+        let response = self.deliver(exchange, response, None).await;
+        if let Some(relay) = relay {
+            tokio::spawn(relay.run(self.shared.clone(), id));
+        }
+        response.into()
+    }
+
     /// Lets the request go to the server; its answer comes to `handle_response`.
-    fn forward(&mut self, exchange: Exchange, req: Request<Body>) -> RequestOrResponse {
+    fn forward(&mut self, exchange: Exchange, mut req: Request<Body>) -> RequestOrResponse {
+        // A compressed stream of events could not be read as it passes.
+        if live::asks_for_events(req.headers()) {
+            req.headers_mut().remove(ACCEPT_ENCODING);
+        }
         let now = Instant::now();
         self.shared
             .captures()
@@ -741,7 +770,28 @@ impl Handler {
             Some(by) => Event::Answered { id, status, by },
         });
         self.shared.log(id, Step::Delivered { delay_ms });
+        let response = self.listened(id, response);
         self.measured(id, started, paced(response, network))
+    }
+
+    /// A stream of events is told event by event.
+    fn listened(&self, id: u64, response: Response<Body>) -> Response<Body> {
+        if !is_stream(&response) {
+            return response;
+        }
+        let Some(url) = self
+            .shared
+            .captures()
+            .get(id)
+            .and_then(|record| record.url.parse::<Uri>().ok())
+        else {
+            return response;
+        };
+        let host = url.host().unwrap_or_default().to_owned();
+        let target = url
+            .path_and_query()
+            .map_or_else(String::new, ToString::to_string);
+        live::listened(response, self.shared.clone(), id, host, target)
     }
 
     /// The app is about to get what there is, after the delay.
@@ -925,7 +975,12 @@ impl HttpHandler for Handler {
                 refusals::watch(ctx.client_addr, &self.shared, self.via);
                 req.into()
             }
-            HostAction::Read => self.read(req, host, ctx.client_addr.ip()).await,
+            HostAction::Read => match self.read(req, host, ctx.client_addr.ip()).await {
+                RequestOrResponse::Request(request) if live::asks_for_socket(&request) => {
+                    self.open_socket(request).await
+                }
+                decided => decided,
+            },
         }
     }
 

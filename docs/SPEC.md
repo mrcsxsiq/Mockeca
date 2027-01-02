@@ -155,6 +155,7 @@ The table must stay smooth with 10,000 rows while traffic arrives.
 ## 8. Other screens
 
 - **Live messages:** WebSocket and SSE, one message at a time, with direction. Hold messages from the server, edit, release or discard them. Send a new message to the app or to the server, once or every 1 s or 5 s. Drop and reopen the connection. SSE only goes to the app.
+  - Only on the hosts that are read. Messages are kept in memory only, the last 1,000 of each connection. Servers are asked for no compression, so that each message can be read. `mockeca run` prints the direction and size of each message, never what it says. **(proposal)**
 - **Scenarios:** a table with endpoints as rows and scenarios as columns. Rename, duplicate, delete, copy the CLI command.
 - **Devices:** each one can have its own scenario and network profile (Normal, 4G, 3G, Unstable, No internet). Shows whether HTTPS can be read and, if not, why and how to fix it. New devices need approval.
   - Network profiles, on the hosts Mockeca reads: 4G adds 60 ms and brings the answer at 9 Mbps; 3G adds 300 ms at 1.5 Mbps; Unstable adds 500 ms and loses 1 request in 5; No internet drops every connection, including those to hosts that pass through. A lost request never reaches the server. Uploads are not slowed. **(proposal)**

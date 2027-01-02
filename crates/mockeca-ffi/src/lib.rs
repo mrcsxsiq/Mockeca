@@ -13,7 +13,7 @@ use std::{
 use mockeca_core::{
     approvals::Approvals,
     ca::CertificateAuthority,
-    capture::Record,
+    capture::{Direction, LiveKind, Record},
     devices::{self, Devices},
     hosts::{HostAction, HostPolicy},
     next::{Answer, Unusable},
@@ -147,6 +147,30 @@ pub enum TrafficEvent {
     ProjectProblem {
         reason: String,
     },
+    /// A WebSocket or a stream of events is open, under the id of its request.
+    Opened {
+        id: u64,
+        kind: ConnectionKind,
+        host: String,
+        /// Path and query.
+        target: String,
+    },
+    /// A message went through a connection that stays open.
+    Message {
+        id: u64,
+        /// From 1.
+        seq: u64,
+        to_app: bool,
+        at: SystemTime,
+        size: u64,
+        /// False for a binary message.
+        text: bool,
+        /// The start of a text message.
+        preview: String,
+    },
+    Closed {
+        id: u64,
+    },
     Failed {
         id: u64,
         reason: String,
@@ -254,6 +278,22 @@ pub fn project_card(folder: &str) -> Option<ProjectCard> {
     })
 }
 
+/// [`mockeca_core::capture::LiveKind`] as the app sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ConnectionKind {
+    WebSocket,
+    ServerEvents,
+}
+
+impl From<LiveKind> for ConnectionKind {
+    fn from(kind: LiveKind) -> Self {
+        match kind {
+            LiveKind::WebSocket => Self::WebSocket,
+            LiveKind::Events => Self::ServerEvents,
+        }
+    }
+}
+
 /// [`mockeca_core::proxy::By`] as the app sees it.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum AnsweredBy {
@@ -341,6 +381,35 @@ impl TrafficEvent {
             },
             Event::Dropped { id, by } => Self::Dropped { id, by: by.into() },
             Event::Stalled { id, by } => Self::Stalled { id, by: by.into() },
+            Event::Opened {
+                id,
+                kind,
+                host,
+                target,
+            } => Self::Opened {
+                id,
+                kind: kind.into(),
+                host,
+                target,
+            },
+            Event::Message {
+                id,
+                seq,
+                direction,
+                at,
+                size,
+                text,
+                preview,
+            } => Self::Message {
+                id,
+                seq,
+                to_app: direction == Direction::ToApp,
+                at,
+                size,
+                text,
+                preview,
+            },
+            Event::Closed { id } => Self::Closed { id },
             // The log screen comes later.
             Event::Log { .. } => return None,
             Event::Failed { id, reason } => Self::Failed { id, reason },

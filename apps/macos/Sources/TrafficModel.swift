@@ -144,7 +144,8 @@ final class TrafficModel {
                 finish(id, .failed(reason))
             case .passedThrough, .refused:
                 unreadHost(event, now: now)
-            case .blocked, .projectProblem, .projectChanged, .deviceAsks:
+            // Live messages have their screen next.
+            case .blocked, .projectProblem, .projectChanged, .deviceAsks, .opened, .message, .closed:
                 // Nothing in the app blocks a host yet, and what happens to the project is not a row.
                 break
             }
