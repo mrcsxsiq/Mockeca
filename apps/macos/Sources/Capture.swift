@@ -14,7 +14,9 @@ final class Capture {
     let live = LiveModel()
     let log = LogModel()
     let importer = ImportModel()
-    var showingImport = false
+    let exporter = ExportModel()
+    var showingTransfer = false
+    var transfer = Transfer.importing
     let setup = SetupModel()
     private var networkWatch: NetworkWatch?
     /// The folder of the open project.
@@ -91,6 +93,7 @@ final class Capture {
             live.actions = liveActions
             log.actions = logActions
             importer.actions = importActions
+            exporter.actions = exportActions
             log.device = { [traffic] in traffic.device(of: $0) }
             pairing.actions = pairingActions
             pairing.named = { [traffic] in traffic.name(address: $0, $1) }
@@ -307,10 +310,7 @@ final class Capture {
     }
 
     func message(of error: any Error) -> String {
-        if case let EngineError.Failed(message) = error {
-            return message
-        }
-        return error.localizedDescription
+        error.said
     }
 }
 

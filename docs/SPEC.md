@@ -169,6 +169,10 @@ The table must stay smooth with 10,000 rows while traffic arrives.
   - Besides requests, it says when the proxy starts, a device connects or asks to use it, a certificate is refused, a host is not read or is blocked, and the project cannot be read. A failure is an error; an app that gave up, a request with no mock answered by the policy and a broken project are warnings. **(proposal)**
   - A host that is not read also has a button to read it. **(proposal)**
 - **Import:** HAR, Postman 2.1, OpenAPI, cURL. Preview the items; for endpoints that exist, choose merge, replace or create another. **Export:** Mockeca folder, HAR, OpenAPI, always masked.
+  - The folder is a copy of the project, never written over a folder with something in it. No export is written inside the project. With mocks left out, endpoints keep only `real` or `none` and scenarios lose their mock choices. **(proposal)**
+  - HAR is the recorded responses. An endpoint with no host takes the first one the project writes in full, or `localhost`. **(proposal)**
+  - OpenAPI is 3.0.3 in JSON: an endpoint is an operation, and each mock or recording an example of its status. **(proposal)**
+  - Secrets are hidden again on the way out: headers, JSON and form bodies and queries, and what an endpoint matches or a rule compares or writes under a hidden name. A file of a file mock is hidden when it is text, and goes as it is otherwise. **(proposal)**
   - Secrets are hidden as a file is read, before it is previewed or saved. Of a request, only method, host and path are kept. **(proposal)**
   - HAR: the requests of a method, host and path are one endpoint. A response of the same status and body is taken once, up to 20; one that is not text is left out. **(proposal)**
   - cURL: the command is an endpoint that answers 200 with nothing. **(proposal)**

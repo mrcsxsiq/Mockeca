@@ -6,6 +6,7 @@ struct ImportView: View {
     @Bindable var model: ImportModel
     let project: String
     let close: () -> Void
+    var accessory = AnyView(EmptyView())
     @State private var choosing = false
 
     var body: some View {
@@ -24,6 +25,7 @@ struct ImportView: View {
                 }
             },
             size: CGSize(width: 720, height: 600),
+            accessory: accessory,
             fields: { fields },
             content: { content }
         )
@@ -254,19 +256,6 @@ extension ImportView {
             return Text("^[\(cookies) cookie](inflect: true) will be hidden.")
         case (false, false):
             return nil
-        }
-    }
-}
-
-/// Puts the sheet over the window.
-struct ImportPresentation: ViewModifier {
-    @Bindable var capture: Capture
-
-    func body(content: Content) -> some View {
-        content.sheet(isPresented: $capture.showingImport) {
-            ImportView(model: capture.importer, project: capture.project ?? "") {
-                capture.showingImport = false
-            }
         }
     }
 }

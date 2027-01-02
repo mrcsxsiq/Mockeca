@@ -40,12 +40,12 @@ struct MainView: View {
                 endpoints.form = nil
                 capture.pairing.showing = false
                 capture.setup.showing = false
-                capture.showingImport = false
+                capture.showingTransfer = false
             }
         }
         .modifier(PairingPresentation(capture: capture))
         .modifier(SetupPresentation(capture: capture))
-        .modifier(ImportPresentation(capture: capture))
+        .modifier(TransferPresentation(capture: capture))
         .alert("Something went wrong", isPresented: alerts(\.problem), presenting: capture.problem) { _ in
             Button("OK") {}
         } message: { problem in

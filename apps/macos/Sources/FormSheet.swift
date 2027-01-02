@@ -12,15 +12,23 @@ struct FormSheet<Fields: View, Content: View>: View {
     let cancel: () -> Void
     let done: () -> Void
     var size = CGSize(width: 660, height: 640)
+    /// What goes beside the title.
+    var accessory = AnyView(EmptyView())
+    /// Said beside the buttons while there is no problem.
+    var footnote: LocalizedStringKey?
     @ViewBuilder let fields: Fields
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.title2.weight(.bold))
-                    detail.foregroundStyle(.secondary)
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.title2.weight(.bold))
+                        detail.foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    accessory
                 }
                 fields.textFieldStyle(.roundedBorder)
             }
@@ -34,6 +42,8 @@ struct FormSheet<Fields: View, Content: View>: View {
                     Text(verbatim: problem)
                         .foregroundStyle(.red)
                         .textSelection(.enabled)
+                } else if let footnote {
+                    Text(footnote).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Cancel", role: .cancel, action: cancel)

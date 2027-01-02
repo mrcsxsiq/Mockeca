@@ -1,6 +1,13 @@
 import Foundation
 import Observation
 
+extension Error {
+    /// What went wrong, in the words of the engine when it is the engine's.
+    var said: String {
+        if case let EngineError.Failed(message) = self as any Error { message } else { localizedDescription }
+    }
+}
+
 /// What the import sheet asks of the engine.
 @MainActor
 struct ImportActions {
@@ -111,7 +118,7 @@ final class ImportModel {
             try await actions.add(source, text, chosen)
             return true
         } catch {
-            problem = error.localizedDescription
+            problem = error.said
             return false
         }
     }

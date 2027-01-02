@@ -22,14 +22,14 @@ pub(super) fn read(text: &str, mask: &Mask) -> Result<Found, ImportError> {
         return Err(ImportError::NotOpenApi);
     }
     let paths = document["paths"].as_hash().ok_or(ImportError::NotOpenApi)?;
-    let (host, base) = server(&document["servers"][0]);
+    let everywhere = &document["servers"][0];
 
     let mut found = Found::default();
     for (path, item) in paths {
         let Some(path) = path.as_str().filter(|path| path.starts_with('/')) else {
             continue;
         };
-        let path = format!("{base}{}", pattern(path));
+        let path = pattern(path);
         let item = resolved(document, item);
         for method in METHODS {
             let operation = &item[method];
@@ -37,6 +37,11 @@ pub(super) fn read(text: &str, mask: &Mask) -> Result<Found, ImportError> {
                 continue;
             }
             found.requests += 1;
+            // An operation or its path may name a server of its own.
+            let own = [&operation["servers"][0], &item["servers"][0]];
+            let own = own.into_iter().find(|server| !server.is_badvalue());
+            let (host, base) = server(own.unwrap_or(everywhere));
+            let path = format!("{base}{path}");
             let responses = responses(document, operation, &mut found, mask);
             let method = method.to_ascii_uppercase();
             found

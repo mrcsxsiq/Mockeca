@@ -526,6 +526,13 @@ impl RunningProxy {
         Ok(read(self.shared.session().project()))
     }
 
+    /// A copy of the open project and its folder, so that a long reading holds nothing up.
+    pub fn open_project(&self) -> Result<(Project, PathBuf), ChangeError> {
+        let folder = self.shared.folder().clone();
+        let folder = folder.ok_or(ChangeError::NoProject)?;
+        Ok((self.shared.session().project().clone(), folder))
+    }
+
     pub fn change_project<T>(
         &self,
         change: impl FnOnce(&mut Project) -> Result<T, Unusable>,
