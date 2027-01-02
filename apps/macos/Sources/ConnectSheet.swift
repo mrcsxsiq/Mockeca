@@ -67,7 +67,7 @@ struct ConnectSheet: View {
     private var steps: some View {
         let model = capture.pairing
         let host = model.address?.host ?? ""
-        let port = String(model.address?.port ?? capture.listeningPort ?? Capture.port)
+        let port = String(model.address?.port ?? capture.listeningPort ?? capture.settings.port)
         return ForEach(Array(model.tab.steps(host: host, port: port).enumerated()), id: \.offset) { place, step in
             HStack(alignment: .top, spacing: 12) {
                 Text(verbatim: "\(place + 1)")

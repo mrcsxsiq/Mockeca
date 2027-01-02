@@ -4,9 +4,6 @@ import Observation
 /// The engine and what the window shows of it.
 @MainActor @Observable
 final class Capture {
-    /// The default port of SPEC section 12.
-    nonisolated static let port: UInt16 = 9090
-
     let traffic = TrafficModel()
     let projects = ProjectList()
     let pairing = PairingModel()
@@ -18,6 +15,7 @@ final class Capture {
     var showingTransfer = false
     var transfer = Transfer.importing
     let setup = SetupModel()
+    let settings = SettingsModel()
     private var networkWatch: NetworkWatch?
     /// The folder of the open project.
     private(set) var projectFolder: URL?
@@ -54,6 +52,7 @@ final class Capture {
 
     private(set) var engine: Engine?
     private var events: Task<Void, Never>?
+    private var listener: Listener?
 
     func start() {
         guard engine == nil else { return }
@@ -63,7 +62,7 @@ final class Capture {
             problem = message(of: error)
             return
         }
-        guard let engine else { return }
+        guard engine != nil else { return }
 
         let (stream, continuation) = AsyncStream.makeStream(of: [TrafficEvent].self)
         events = Task {
@@ -82,12 +81,11 @@ final class Capture {
                 }
             }
         }
-        let listener = Listener(continuation)
+        listener = Listener(continuation)
         Task {
-            listeningPort = await perform { try engine.start(port: Self.port, listener: listener) }
-            if let listeningPort {
-                roster.listening(on: listeningPort)
-                log.listening(on: listeningPort)
+            settings.actions = settingsActions
+            if let reason = await listen(on: settings.port) {
+                settings.portFailed(reason)
             }
             roster.actions = deviceActions
             live.actions = liveActions
@@ -105,6 +103,31 @@ final class Capture {
         }
     }
 
+    /// Starts the proxy; the reason when it could not.
+    func listen(on port: UInt16) async -> String? {
+        guard let engine, let listener else { return nil }
+        guard let opened = await perform({ try engine.start(port: port, listener: listener) }) else {
+            return problem
+        }
+        listening(at: opened)
+        await applySettings()
+        return nil
+    }
+
+    func listening(at port: UInt16) {
+        listeningPort = port
+        roster.listening(on: port)
+        log.listening(on: port)
+    }
+
+    /// Points the proxy of macOS at Mockeca, as connecting a simulator does.
+    func useMacProxy() async {
+        guard let engine else { return }
+        if await perform({ try engine.useMacProxy() }) != nil {
+            devices.append(String(localized: "macOS proxy"))
+        }
+    }
+
     /// A device of the network that waits has to be seen, with the app behind others too.
     private func ask(about batch: [TrafficEvent]) {
         for case let .deviceAsks(address, name) in batch {
@@ -113,47 +136,22 @@ final class Capture {
         }
     }
 
-    func connectEmulators() {
-        let installation = String(
-            localized: """
-            To read HTTPS, install the certificate once: search for "CA certificate" in the Settings of the \
-            emulator and pick mockeca-ca.crt in Downloads.
-            """
-        )
-        connect(then: installation, ownPorts: true) { try $0.connectEmulators() }
-    }
-
-    func connectSimulators() {
-        connect(then: nil, ownPorts: false) { try $0.connectSimulators() }
-    }
-
     func disconnect() {
-        guard let engine, !connecting else { return }
+        guard !connecting else { return }
+        Task { await disconnectDevices() }
+    }
+
+    func disconnectDevices() async {
+        guard let engine else { return }
         connecting = true
-        Task {
-            let failures = await perform { engine.disconnect() } ?? []
-            report(failures)
-            if let listeningPort {
-                traffic.forgetName(port: listeningPort)
-            }
-            devices = []
-            roster.disconnected()
-            connecting = false
+        let failures = await perform { engine.disconnect() } ?? []
+        report(failures)
+        if let listeningPort {
+            traffic.forgetName(port: listeningPort)
         }
-    }
-
-    /// Asks for a project folder, whose mocks, rules and scenarios then answer.
-    func chooseProject() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.message = String(localized: "Choose a project folder, such as Name.mockeca.")
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
-        openProject(at: folder)
-    }
-
-    func openProject(at folder: URL) {
-        Task { await open(folder) }
+        devices = []
+        roster.disconnected()
+        connecting = false
     }
 
     func open(_ folder: URL) async {
@@ -263,7 +261,7 @@ final class Capture {
     }
 
     /// `ownPorts` says whether each device connected sends to a port of its own.
-    private func connect(
+    func connect(
         then instructions: String?,
         ownPorts: Bool,
         _ work: @escaping @Sendable (Engine) throws -> [ConnectedDevice]

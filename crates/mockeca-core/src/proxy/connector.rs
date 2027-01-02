@@ -4,7 +4,10 @@ use std::{
     future::Future,
     io::{self, IoSlice},
     pin::Pin,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     task::{Context, Poll},
     time::{Duration, Instant},
 };
@@ -123,6 +126,9 @@ pub struct Link {
 #[derive(Debug, Clone)]
 pub struct Connector {
     https: HttpsConnector<Tcp>,
+    /// The same, offering no HTTP/2 to the server.
+    older: HttpsConnector<Tcp>,
+    http2: Arc<AtomicBool>,
     company: Route,
 }
 
@@ -130,16 +136,26 @@ impl Connector {
     pub(super) fn new(tls: ClientConfig, company: Route) -> Self {
         let mut http = HttpConnector::new_with_resolver(Resolver(GaiResolver::new()));
         http.enforce_http(false);
-        let https = HttpsConnectorBuilder::new()
-            .with_tls_config(tls)
-            .https_or_http()
-            .enable_http1()
-            .enable_http2()
-            .wrap_connector(Tcp {
-                direct: http,
-                company: company.clone(),
-            });
-        Self { https, company }
+        let tcp = Tcp {
+            direct: http,
+            company: company.clone(),
+        };
+        let builder = || {
+            HttpsConnectorBuilder::new()
+                .with_tls_config(tls.clone())
+                .https_or_http()
+                .enable_http1()
+        };
+        Self {
+            https: builder().enable_http2().wrap_connector(tcp.clone()),
+            older: builder().wrap_connector(tcp),
+            http2: Arc::new(AtomicBool::new(true)),
+            company,
+        }
+    }
+
+    pub(super) fn set_http2(&self, on: bool) {
+        self.http2.store(on, Ordering::Relaxed);
     }
 }
 
@@ -149,14 +165,20 @@ impl Service<Uri> for Connector {
     type Future = Boxed<Stream, BoxError>;
 
     fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), BoxError>> {
-        self.https.poll_ready(cx)
+        match self.http2.load(Ordering::Relaxed) {
+            true => self.https.poll_ready(cx),
+            false => self.older.poll_ready(cx),
+        }
     }
 
     fn call(&mut self, uri: Uri) -> Self::Future {
         // Such a request names the server in its first line, for the proxy to read.
         let whole = uri.scheme_str() != Some("https")
             && self.company.to(uri.host().unwrap_or_default()).is_some();
-        let connecting = self.https.call(uri);
+        let connecting = match self.http2.load(Ordering::Relaxed) {
+            true => self.https.call(uri),
+            false => self.older.call(uri),
+        };
         Box::pin(async move {
             let started = Instant::now();
             let parts = Arc::new(Mutex::new(Parts::default()));

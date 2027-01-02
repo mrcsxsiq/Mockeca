@@ -740,6 +740,37 @@ impl RunningProxy {
         Ok(port)
     }
 
+    /// Moves the proxy to another port of this Mac. What is open goes on by itself. The port of
+    /// the network closes, until [`RunningProxy::follow_network`] opens it again.
+    pub async fn move_to(&mut self, port: u16) -> Result<u16, ProxyError> {
+        if port == self.address.port() {
+            return Ok(port);
+        }
+        // The new port first: one that is taken leaves the proxy where it is.
+        let listener = TcpListener::bind((self.address.ip(), port)).await?;
+        let address = listener.local_addr()?;
+        let listening = serve(&self.server, listener, self.shared.clone())?;
+        let old = std::mem::replace(&mut self.listening[0], listening);
+        let network = self.network.take().map(|(_, listening)| listening);
+        self.shared.set_network_address(None);
+        end(network.into_iter().chain([old]), CLOSE_WAIT).await;
+        self.shared.ports().remove(&self.address.port());
+        self.address = address;
+        Ok(address.port())
+    }
+
+    /// Speaks HTTP/2 with the apps and the servers that do, or HTTP/1.1 only. It applies to
+    /// the connections made from now on.
+    pub fn set_http2(&self, on: bool) {
+        self.server.certificates.set_http2(on);
+        self.server.connector.set_http2(on);
+    }
+
+    /// How many exchanges are remembered. The oldest go first.
+    pub fn set_kept(&self, count: usize) {
+        self.shared.captures().set_limit(count);
+    }
+
     /// Stops taking connections. Those still open after a moment are dropped.
     pub async fn stop(self) {
         let network = self.network.map(|(_, listening)| listening);
