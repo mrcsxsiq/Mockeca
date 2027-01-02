@@ -18,6 +18,7 @@ struct MainView: View {
             case .scenarios: scenariosPage
             case .devices: devicesPage
             case .liveMessages: livePage
+            case .log: logPage
             default: traffic
             }
         }
@@ -291,6 +292,19 @@ extension MainView {
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     LiveToolbar(model: capture.live)
+                }
+            }
+    }
+
+    private var logPage: some View {
+        @Bindable var log = capture.log
+        return LogView(model: capture.log, export: capture.exportLog)
+            .navigationTitle("Log")
+            .navigationSubtitle("What the proxy did with each request, and why")
+            .searchable(text: $log.search, prompt: "Search the log")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    MocksToggle(capture: capture)
                 }
             }
     }
