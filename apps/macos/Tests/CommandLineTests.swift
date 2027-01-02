@@ -84,10 +84,33 @@ struct CommandInstallerTests {
         #expect(installer.state == .mustMove)
     }
 
-    @Test func aPathGoesIntoTheScriptOfAnAdministratorAsItIs() {
+    @Test func aWordForTheShellKeepsWhatIsInIt() {
         #expect(CommandInstaller.quoted("it's \"here\"") == #"'it'\''s "here"'"#)
-        #expect(CommandInstaller.script(running: #"/bin/rm 'a"b\c'"#)
-            == #"do shell script "/bin/rm 'a\"b\\c'" with administrator privileges"#)
+    }
+
+    /// Compiled, never run: running it asks for the password.
+    @Test func theScriptOfAnAdministratorIsValid() throws {
+        let script = try #require(NSAppleScript(source: CommandInstaller.privileged))
+        var failure: NSDictionary?
+
+        let compiled = script.compileAndReturnError(&failure)
+
+        #expect(compiled, "\(failure ?? [:])")
+    }
+
+    /// The way the privileged script is called, on one that asks for nothing.
+    @Test func pathsReachTheScriptAsTheyAre() throws {
+        let script = try #require(NSAppleScript(source: """
+        on joined(theFirst, theSecond)
+            return theFirst & "|" & quoted form of theSecond
+        end joined
+        """))
+        let path = #"/tmp/a "b" \c $(touch nothing)"#
+
+        let result = CommandInstaller.call("joined", of: script, with: [path, "it's"])
+
+        #expect(result.failure == nil)
+        #expect(result.answer == path + #"|'it'\''s'"#)
     }
 }
 
