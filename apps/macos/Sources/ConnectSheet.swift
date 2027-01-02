@@ -5,6 +5,8 @@ import SwiftUI
 struct ConnectSheet: View {
     let capture: Capture
 
+    @State private var copied = false
+
     var body: some View {
         @Bindable var model = capture.pairing
         VStack(spacing: 0) {
@@ -31,6 +33,7 @@ struct ConnectSheet: View {
         }
         .frame(width: 680, height: 560)
         .task { await model.opened() }
+        .onChange(of: model.tab) { copied = false }
         .onDisappear {
             capture.problem = nil
             capture.notice = nil
@@ -41,13 +44,16 @@ struct ConnectSheet: View {
     @ViewBuilder private var content: some View {
         let model = capture.pairing
         if model.tab.wireless, model.address == nil {
-            Text("This Mac is not on a local network. Join the same Wi-Fi as the iPhone.")
+            Text("This Mac is not on a local network. Join the same Wi-Fi as the phone.")
                 .foregroundStyle(.secondary)
         } else {
             HStack(alignment: .top, spacing: 28) {
                 VStack(alignment: .leading, spacing: 16) {
                     steps
-                    if model.tab == .iPhone {
+                    if model.tab.needsTrustConfiguration {
+                        trust
+                    }
+                    if model.tab.wireless {
                         undo
                     }
                 }
@@ -87,13 +93,29 @@ struct ConnectSheet: View {
 
     /// A phone is set up by hand, and so it has to be undone by hand.
     private var undo: some View {
-        Text("""
-        When you are done, set Configure Proxy back to Off, or the iPhone loses its internet when \
-        Mockeca closes.
-        """)
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
+        Text(capture.pairing.tab == .iPhone
+            ? """
+            When you are done, set Configure Proxy back to Off, or the iPhone loses its internet when \
+            Mockeca closes.
+            """
+            : """
+            When you are done, set the proxy of the Wi-Fi network back to None, or the phone loses its \
+            internet when Mockeca closes.
+            """)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var trust: some View {
+        Button("Copy network_security_config", systemImage: copied ? "checkmark" : "doc.on.doc") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(TrustConfiguration.xml, forType: .string)
+            copied = true
+        }
+        .fixedSize()
+        .padding(.leading, 34)
+        .help(TrustConfiguration.xml)
     }
 
     /// What the Mac does by itself for a device that runs on it.
