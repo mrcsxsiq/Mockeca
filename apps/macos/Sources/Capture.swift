@@ -11,6 +11,7 @@ final class Capture {
     let projects = ProjectList()
     let pairing = PairingModel()
     let roster = DevicesModel()
+    let live = LiveModel()
     let setup = SetupModel()
     private var networkWatch: NetworkWatch?
     /// The folder of the open project.
@@ -64,6 +65,7 @@ final class Capture {
             for await batch in stream {
                 traffic.apply(batch)
                 roster.apply(batch)
+                live.apply(batch)
                 ask(about: batch)
                 if savesAll, project != nil {
                     saveAll(in: batch)
@@ -83,6 +85,7 @@ final class Capture {
                 roster.listening(on: listeningPort)
             }
             roster.actions = deviceActions
+            live.actions = liveActions
             pairing.actions = pairingActions
             pairing.named = { [traffic] in traffic.name(address: $0, $1) }
             await pairing.load()
@@ -228,6 +231,7 @@ final class Capture {
     func clear() {
         traffic.clear()
         roster.cleared()
+        live.cleared()
         engine?.clearDetails()
     }
 

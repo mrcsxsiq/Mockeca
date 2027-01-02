@@ -17,6 +17,7 @@ struct MainView: View {
             case .rules: rulesPage
             case .scenarios: scenariosPage
             case .devices: devicesPage
+            case .liveMessages: livePage
             default: traffic
             }
         }
@@ -281,6 +282,17 @@ extension MainView {
                 ConnectButton(capture: capture)
             }
         }
+    }
+
+    private var livePage: some View {
+        LiveView(model: capture.live)
+            .navigationTitle("Live messages")
+            .navigationSubtitle("WebSocket and SSE messages, one by one")
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    LiveToolbar(model: capture.live)
+                }
+            }
     }
 
     /// The traffic of one device: its name is what the rows of the table carry.

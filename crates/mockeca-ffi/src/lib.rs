@@ -25,6 +25,7 @@ use tokio::{runtime::Runtime, sync::mpsc, task::AbortHandle};
 
 mod details;
 mod endpoints;
+mod live;
 mod network;
 mod next;
 mod popup;
@@ -167,6 +168,21 @@ pub enum TrafficEvent {
         text: bool,
         /// The start of a text message.
         preview: String,
+        /// The app gets it only when it is released.
+        held: bool,
+        /// The user made it up.
+        simulated: bool,
+    },
+    /// A held message went on to the app, perhaps edited.
+    Released {
+        id: u64,
+        seq: u64,
+        size: u64,
+        preview: String,
+    },
+    Discarded {
+        id: u64,
+        seq: u64,
     },
     Closed {
         id: u64,
@@ -400,6 +416,8 @@ impl TrafficEvent {
                 size,
                 text,
                 preview,
+                held,
+                simulated,
             } => Self::Message {
                 id,
                 seq,
@@ -408,7 +426,21 @@ impl TrafficEvent {
                 size,
                 text,
                 preview,
+                held,
+                simulated,
             },
+            Event::Released {
+                id,
+                seq,
+                size,
+                preview,
+            } => Self::Released {
+                id,
+                seq,
+                size,
+                preview,
+            },
+            Event::Discarded { id, seq } => Self::Discarded { id, seq },
             Event::Closed { id } => Self::Closed { id },
             // The log screen comes later.
             Event::Log { .. } => return None,

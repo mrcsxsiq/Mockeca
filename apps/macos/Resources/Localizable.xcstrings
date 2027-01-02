@@ -143,6 +143,9 @@
         }
       }
     },
+    "^[%lld message](inflect: true)" : {
+
+    },
     "^[%lld mock](inflect: true)" : {
 
     },
@@ -287,6 +290,9 @@
     "Back to the server" : {
 
     },
+    "Binary message" : {
+
+    },
     "Body" : {
 
     },
@@ -389,6 +395,12 @@
     "Connection" : {
 
     },
+    "Connection closed" : {
+
+    },
+    "Connections" : {
+
+    },
     "contains" : {
 
     },
@@ -482,6 +494,12 @@
     "Delete…" : {
 
     },
+    "Delivered to the app at %@" : {
+
+    },
+    "Destination" : {
+
+    },
     "Device" : {
 
     },
@@ -489,6 +507,12 @@
 
     },
     "Devices" : {
+
+    },
+    "Direction" : {
+
+    },
+    "Discard" : {
 
     },
     "Disconnect All" : {
@@ -518,6 +542,9 @@
     "Drop connection" : {
 
     },
+    "Drop Connection" : {
+
+    },
     "Dropped" : {
 
     },
@@ -543,6 +570,9 @@
 
     },
     "Edit %@ before returning it" : {
+
+    },
+    "Edit a Copy" : {
 
     },
     "Edit as mock" : {
@@ -577,6 +607,12 @@
 
     },
     "Error status" : {
+
+    },
+    "Every 1 s" : {
+
+    },
+    "Every 5 s" : {
 
     },
     "exists" : {
@@ -619,6 +655,9 @@
     "Format" : {
 
     },
+    "From the app" : {
+
+    },
     "Gave up" : {
 
     },
@@ -640,10 +679,16 @@
     "Held" : {
 
     },
+    "Held message" : {
+
+    },
     "Hide details" : {
 
     },
     "Hide tokens and cookies when saving" : {
+
+    },
+    "Hold server messages" : {
 
     },
     "Host" : {
@@ -740,6 +785,9 @@
     "It uses the Mac network, with no proxy setup on the device." : {
 
     },
+    "Its bytes cannot be edited here. It goes on as it is." : {
+
+    },
     "Join the same Wi-Fi as the Mac" : {
 
     },
@@ -808,6 +856,12 @@
 
     },
     "matches regex" : {
+
+    },
+    "Message" : {
+
+    },
+    "Messages pass straight through" : {
 
     },
     "Method" : {
@@ -895,6 +949,12 @@
     "New Endpoint…" : {
 
     },
+    "New message" : {
+
+    },
+    "New Message" : {
+
+    },
     "New project" : {
 
     },
@@ -914,6 +974,9 @@
 
     },
     "New Scenario" : {
+
+    },
+    "New server messages are held" : {
 
     },
     "New value" : {
@@ -946,6 +1009,9 @@
     "No internet" : {
 
     },
+    "No live connection" : {
+
+    },
     "No match" : {
 
     },
@@ -971,6 +1037,9 @@
 
     },
     "No match: this is call %@" : {
+
+    },
+    "No message yet" : {
 
     },
     "No mock" : {
@@ -1049,6 +1118,9 @@
 
     },
     "Not allowed to use the proxy" : {
+
+    },
+    "Not delivered" : {
 
     },
     "Not listening" : {
@@ -1258,6 +1330,9 @@
     "Refused" : {
 
     },
+    "Release to the App" : {
+
+    },
     "Remove %@" : {
 
     },
@@ -1331,6 +1406,9 @@
 
     },
     "Requests show up in the main window." : {
+
+    },
+    "Resend" : {
 
     },
     "Response" : {
@@ -1465,7 +1543,13 @@
     "Send everything back to the real server" : {
 
     },
+    "Sending again and again" : {
+
+    },
     "Sent" : {
+
+    },
+    "Sent to the server at %@" : {
 
     },
     "Sequence" : {
@@ -1520,6 +1604,12 @@
     "Show the requests of one device" : {
 
     },
+    "Simulated" : {
+
+    },
+    "Simulated message" : {
+
+    },
     "Size" : {
 
     },
@@ -1527,6 +1617,12 @@
 
     },
     "Something went wrong" : {
+
+    },
+    "SSE, closed, ^[%lld message](inflect: true)" : {
+
+    },
+    "SSE, open, ^[%lld message](inflect: true)" : {
 
     },
     "Start over" : {
@@ -1542,6 +1638,9 @@
 
     },
     "Step %lld" : {
+
+    },
+    "Stop" : {
 
     },
     "Stop again when the response comes back" : {
@@ -1604,6 +1703,9 @@
     "Test with" : {
 
     },
+    "The app cannot tell it apart from a real message." : {
+
+    },
     "The app closed the connection before there was an answer." : {
 
     },
@@ -1631,6 +1733,9 @@
     "The app gets a network error." : {
 
     },
+    "The app has not received it yet. Edit it if you like, then release it." : {
+
+    },
     "The app is never answered. There is no status or body to edit." : {
 
     },
@@ -1647,6 +1752,9 @@
 
     },
     "The body is still arriving." : {
+
+    },
+    "The connection closed before it was released." : {
 
     },
     "The connection is dropped. There is no status or body to edit." : {
@@ -1784,6 +1892,12 @@
     "To read HTTPS, install the certificate once: search for \"CA certificate\" in the Settings of the emulator and pick mockeca-ca.crt in Downloads." : {
 
     },
+    "To the app" : {
+
+    },
+    "To the server" : {
+
+    },
     "Today’s date" : {
 
     },
@@ -1881,6 +1995,18 @@
 
     },
     "waits %@ s" : {
+
+    },
+    "WebSocket and SSE connections of the hosts you read appear here." : {
+
+    },
+    "WebSocket and SSE messages, one by one" : {
+
+    },
+    "WebSocket, closed, ^[%lld message](inflect: true)" : {
+
+    },
+    "WebSocket, open, ^[%lld message](inflect: true)" : {
 
     },
     "What the app received" : {

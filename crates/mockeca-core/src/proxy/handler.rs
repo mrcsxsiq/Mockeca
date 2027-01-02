@@ -23,7 +23,8 @@ use hudsucker::{
 };
 
 use super::{
-    By, Changes, Decision, DeviceSettings, Event, NetworkProfile, Origin, Shared, Side, Step,
+    By, Changes, Decision, DeviceId, DeviceSettings, Event, NetworkProfile, Origin, Shared, Side,
+    Step,
     connector::Link,
     gate::{Asked, gate},
     live::{self, Opening},
@@ -63,6 +64,7 @@ struct Exchange {
     drop_by: Option<By>,
     /// The network of the device that asked.
     network: NetworkProfile,
+    device: DeviceId,
 }
 
 impl Exchange {
@@ -219,6 +221,7 @@ impl Handler {
             asked_stop: None,
             drop_by: None,
             network,
+            device: sender,
             rules: Ruling {
                 set,
                 changes: mocks,
@@ -533,6 +536,7 @@ impl Handler {
             return request.into();
         };
         let id = exchange.id;
+        let device = exchange.device;
         let (response, relay) = match live::open(request, self.shared.upstream.clone()).await {
             Ok(Opening::Open(response, relay)) => (response, Some(relay)),
             Ok(Opening::Refused(response)) => (response, None),
@@ -545,7 +549,7 @@ impl Handler {
         self.noted(id, &response);
         let response = self.deliver(exchange, response, None).await;
         if let Some(relay) = relay {
-            tokio::spawn(relay.run(self.shared.clone(), id));
+            tokio::spawn(relay.run(self.shared.clone(), id, device));
         }
         response.into()
     }
@@ -748,6 +752,7 @@ impl Handler {
             id,
             started,
             network,
+            device,
             ..
         } = exchange;
         wait(delay_ms).await;
@@ -770,12 +775,12 @@ impl Handler {
             Some(by) => Event::Answered { id, status, by },
         });
         self.shared.log(id, Step::Delivered { delay_ms });
-        let response = self.listened(id, response);
+        let response = self.listened(id, device, response);
         self.measured(id, started, paced(response, network))
     }
 
     /// A stream of events is told event by event.
-    fn listened(&self, id: u64, response: Response<Body>) -> Response<Body> {
+    fn listened(&self, id: u64, device: DeviceId, response: Response<Body>) -> Response<Body> {
         if !is_stream(&response) {
             return response;
         }
@@ -791,7 +796,7 @@ impl Handler {
         let target = url
             .path_and_query()
             .map_or_else(String::new, ToString::to_string);
-        live::listened(response, self.shared.clone(), id, host, target)
+        live::listened(response, &self.shared, id, device, host, target)
     }
 
     /// The app is about to get what there is, after the delay.

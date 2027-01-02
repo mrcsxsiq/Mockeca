@@ -312,6 +312,22 @@ pub enum Event {
         text: bool,
         /// The start of a text message.
         preview: String,
+        /// The app gets it only when it is released.
+        held: bool,
+        /// The user made it up.
+        simulated: bool,
+    },
+    /// A held message went on to the app, perhaps edited.
+    Released {
+        id: u64,
+        seq: u64,
+        size: u64,
+        preview: String,
+    },
+    /// The app will never get this held message.
+    Discarded {
+        id: u64,
+        seq: u64,
     },
     Closed {
         id: u64,
@@ -568,7 +584,9 @@ impl RunningProxy {
     pub fn set_device(&self, device: DeviceId, settings: DeviceSettings) -> bool {
         let known = self.shared.knows(settings.scenario.as_deref());
         if known {
+            let network = settings.network;
             self.shared.profiles().set(device, settings);
+            self.shared.cut_if_offline(device, network);
         }
         known
     }
@@ -817,6 +835,8 @@ pub async fn start(
         events,
         next_id: AtomicU64::new(1),
         upstream: upstream.clone(),
+        live: Mutex::default(),
+        holding: AtomicBool::new(false),
     });
     let address = listener.local_addr()?;
     let server = Server {
@@ -932,6 +952,10 @@ struct Shared {
     next_id: AtomicU64,
     /// How servers are checked, for the connections the handler opens itself.
     upstream: Arc<ClientConfig>,
+    /// The connections that stay open, by the id of their request.
+    live: Mutex<live::Connections>,
+    /// Whether the messages of the servers wait to be released.
+    holding: AtomicBool,
 }
 
 impl Shared {

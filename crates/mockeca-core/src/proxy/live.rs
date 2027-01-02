@@ -2,19 +2,18 @@
 //! (SPEC section 8).
 
 use std::{
-    pin::Pin,
-    sync::Arc,
-    task::{Context, Poll},
+    collections::{HashMap, VecDeque},
+    sync::{Arc, MutexGuard, atomic::Ordering},
     time::{Duration, SystemTime},
 };
 
-use http_body_util::combinators::BoxBody;
+use http_body_util::{BodyExt, StreamBody};
 use hudsucker::{
     Body, Error,
-    futures::{Sink, SinkExt, Stream, StreamExt},
+    futures::{Sink, SinkExt, StreamExt, stream},
     hyper::{
         Request, Response, StatusCode, Uri,
-        body::{Body as HttpBody, Bytes, Frame, SizeHint},
+        body::{Bytes, Frame},
         header::{
             ACCEPT, CONNECTION, CONTENT_ENCODING, CONTENT_LENGTH, HOST, HeaderMap, HeaderName,
             HeaderValue, SEC_WEBSOCKET_ACCEPT, SEC_WEBSOCKET_EXTENSIONS, SEC_WEBSOCKET_KEY,
@@ -34,19 +33,155 @@ use hudsucker::{
         },
     },
 };
-use tokio::{net::TcpStream, time::timeout};
+use tokio::{
+    net::TcpStream,
+    sync::mpsc::{self, UnboundedReceiver, UnboundedSender},
+    time::timeout,
+};
 
-use super::{Event, Shared};
-use crate::capture::{Direction, LiveKind};
+use super::{DeviceId, Event, NetworkProfile, RunningProxy, Shared, lock};
+use crate::capture::{Direction, LiveKind, LiveMessage};
 
-/// How long one side has to close after the other did.
+/// How long one side has to take what is left after the connection is over.
 const LINGER: Duration = Duration::from_secs(5);
+/// The messages that may wait for a side that is slow to read.
+const QUEUE: usize = 1024;
 /// The most characters of a message that an event carries; the rest is asked for.
 const PREVIEW: usize = 200;
 /// The most of one event of a stream that is gathered before giving up on reading it.
 const PENDING_LIMIT: usize = 1024 * 1024;
 
 type Server = WebSocketStream<hudsucker::tokio_tungstenite::MaybeTlsStream<TcpStream>>;
+
+/// What the user asks of a connection that is open.
+pub enum Command {
+    /// A message of the user's own, to the app or to the server.
+    Send {
+        direction: Direction,
+        text: String,
+    },
+    /// A held message goes on to the app, as it is or with `text` in its place.
+    Release {
+        seq: u64,
+        text: Option<String>,
+    },
+    ReleaseAll,
+    Discard {
+        seq: u64,
+    },
+    /// The connection is cut, with no goodbye.
+    Drop,
+}
+
+/// A connection that takes commands.
+pub struct Open {
+    commands: UnboundedSender<Command>,
+    device: DeviceId,
+}
+
+pub type Connections = HashMap<u64, Open>;
+
+/// Takes a connection out of those that are open, however it ends.
+struct Joined {
+    shared: Arc<Shared>,
+    id: u64,
+    commands: UnboundedReceiver<Command>,
+}
+
+impl Drop for Joined {
+    fn drop(&mut self) {
+        self.shared.open().remove(&self.id);
+        self.shared.send(Event::Closed { id: self.id });
+    }
+}
+
+impl Shared {
+    fn open(&self) -> MutexGuard<'_, Connections> {
+        lock(&self.live)
+    }
+
+    fn holding(&self) -> bool {
+        self.holding.load(Ordering::Relaxed)
+    }
+
+    /// Lists a connection as open and tells of it.
+    fn join(
+        self: &Arc<Self>,
+        id: u64,
+        device: DeviceId,
+        kind: LiveKind,
+        host: String,
+        target: String,
+    ) -> Joined {
+        let (sender, commands) = mpsc::unbounded_channel();
+        let open = Open {
+            commands: sender,
+            device,
+        };
+        self.open().insert(id, open);
+        self.send(Event::Opened {
+            id,
+            kind,
+            host,
+            target,
+        });
+        Joined {
+            shared: self.clone(),
+            id,
+            commands,
+        }
+    }
+
+    fn command(&self, id: u64, command: Command) -> bool {
+        self.open()
+            .get(&id)
+            .is_some_and(|open| open.commands.send(command).is_ok())
+    }
+
+    /// Cuts the connections of a device that lost its internet.
+    pub(super) fn cut_if_offline(&self, device: DeviceId, network: NetworkProfile) {
+        if network != NetworkProfile::Offline {
+            return;
+        }
+        for open in self.open().values().filter(|open| open.device == device) {
+            let _ = open.commands.send(Command::Drop);
+        }
+    }
+}
+
+impl RunningProxy {
+    /// Holds the messages of the servers until they are released. Turned off, those that wait
+    /// go on in the order they came.
+    pub fn set_hold_messages(&self, hold: bool) {
+        self.shared.holding.store(hold, Ordering::Relaxed);
+        if !hold {
+            for open in self.shared.open().values() {
+                let _ = open.commands.send(Command::ReleaseAll);
+            }
+        }
+    }
+
+    /// Sends a message of the user's own. A stream of events only goes to the app. False when
+    /// the connection is over.
+    pub fn send_message(&self, id: u64, direction: Direction, text: String) -> bool {
+        self.shared.command(id, Command::Send { direction, text })
+    }
+
+    /// Lets a held message go on to the app, with `text` in its place when given.
+    pub fn release_message(&self, id: u64, seq: u64, text: Option<String>) -> bool {
+        self.shared.command(id, Command::Release { seq, text })
+    }
+
+    /// The app never gets this held message.
+    pub fn discard_message(&self, id: u64, seq: u64) -> bool {
+        self.shared.command(id, Command::Discard { seq })
+    }
+
+    /// Cuts a connection. The app may open another.
+    pub fn drop_connection(&self, id: u64) -> bool {
+        self.shared.command(id, Command::Drop)
+    }
+}
 
 /// Whether the request asks to turn the connection into a WebSocket.
 pub fn asks_for_socket(request: &Request<Body>) -> bool {
@@ -179,80 +314,231 @@ fn for_server(headers: &HeaderMap, uri: &Uri) -> HeaderMap {
     headers
 }
 
-impl Relay {
-    /// Passes the messages both ways until either side closes. `id` is that of the request
-    /// that asked for the WebSocket.
-    pub async fn run(self, shared: Arc<Shared>, id: u64) {
-        let Ok(app) = self.app.await else { return };
-        let app = WebSocketStream::from_raw_socket(TokioIo::new(app), Role::Server, None).await;
-        shared.send(Event::Opened {
-            id,
-            kind: LiveKind::WebSocket,
-            host: self.host,
-            target: self.target,
-        });
-        let (to_app, from_app) = app.split();
-        let (to_server, from_server) = self.server.split();
-        let up = pass(&shared, id, Direction::ToServer, from_app, to_server);
-        let down = pass(&shared, id, Direction::ToApp, from_server, to_app);
-        tokio::pin!(up, down);
-        tokio::select! {
-            () = &mut up => drop(timeout(LINGER, down).await),
-            () = &mut down => drop(timeout(LINGER, up).await),
+/// What waits to be released, in the order it came. `seq` 0 is what is not a message, such as
+/// the goodbye of the server, which must not overtake those before it.
+struct Held<T>(VecDeque<(u64, T)>);
+
+impl<T> Held<T> {
+    fn new() -> Self {
+        Self(VecDeque::new())
+    }
+
+    fn take(&mut self, seq: u64) -> Option<T> {
+        let place = self.0.iter().position(|(held, _)| *held == seq)?;
+        self.0.remove(place).map(|(_, item)| item)
+    }
+
+    /// What is no message and now has nothing before it.
+    fn freed(&mut self) -> Option<T> {
+        if self.0.front()?.0 == 0 {
+            self.0.pop_front().map(|(_, item)| item)
+        } else {
+            None
         }
-        shared.send(Event::Closed { id });
     }
 }
 
-async fn pass(
-    shared: &Shared,
-    id: u64,
-    direction: Direction,
-    mut from: impl Stream<Item = Result<Message, tungstenite::Error>> + Unpin,
+/// Writes what is queued for one side, and says goodbye when nothing more will come.
+async fn write(
+    mut queue: mpsc::Receiver<Message>,
     mut to: impl Sink<Message, Error = tungstenite::Error> + Unpin,
 ) {
-    while let Some(Ok(message)) = from.next().await {
-        match &message {
-            Message::Text(text) => {
-                let data = Bytes::copy_from_slice(text.as_bytes());
-                shared.said(id, direction, data, true);
-            }
-            Message::Binary(data) => shared.said(id, direction, data.clone(), false),
-            _ => {}
-        }
+    while let Some(message) = queue.recv().await {
         if to.send(message).await.is_err() {
-            break;
+            return;
         }
     }
     let _ = to.close().await;
 }
 
-impl Shared {
-    /// Keeps a message that went through and tells of it. Nothing is kept while the capture
-    /// is paused.
-    fn said(&self, id: u64, direction: Direction, data: Bytes, text: bool) {
-        if self.paused() {
-            return;
+impl Relay {
+    /// Passes the messages both ways until either side closes. `id` is that of the request
+    /// that asked for the WebSocket.
+    pub async fn run(self, shared: Arc<Shared>, id: u64, device: DeviceId) {
+        let Ok(app) = self.app.await else { return };
+        let app = WebSocketStream::from_raw_socket(TokioIo::new(app), Role::Server, None).await;
+        let kind = LiveKind::WebSocket;
+        let mut joined = shared.join(id, device, kind, self.host, self.target);
+
+        let (app_sink, mut from_app) = app.split();
+        let (server_sink, mut from_server) = self.server.split();
+        let (to_app, app_queue) = mpsc::channel(QUEUE);
+        let (to_server, server_queue) = mpsc::channel(QUEUE);
+        let mut app_writer = tokio::spawn(write(app_queue, app_sink));
+        let mut server_writer = tokio::spawn(write(server_queue, server_sink));
+        let mut held = Held::new();
+        let mut server_open = true;
+
+        while server_open || !held.0.is_empty() {
+            let going = tokio::select! {
+                said = from_app.next() => match said {
+                    Some(Ok(message)) => {
+                        shared.heard(id, Direction::ToServer, &message, false);
+                        to_server.send(message).await.is_ok()
+                    }
+                    _ => false,
+                },
+                said = from_server.next(), if server_open => match said {
+                    Some(Ok(message)) => {
+                        let wait = shared.holding() || !held.0.is_empty();
+                        let kept = shared.heard(id, Direction::ToApp, &message, wait);
+                        match kept {
+                            Some(seq) if wait => {
+                                held.0.push_back((seq, message));
+                                true
+                            }
+                            None if wait && message.is_close() => {
+                                held.0.push_back((0, message));
+                                true
+                            }
+                            _ => to_app.send(message).await.is_ok(),
+                        }
+                    }
+                    _ => {
+                        server_open = false;
+                        true
+                    }
+                },
+                Some(command) = joined.commands.recv() => match command {
+                    Command::Send { direction, text } => {
+                        shared.simulated(id, direction, Bytes::from(text.clone()));
+                        let to = match direction {
+                            Direction::ToApp => &to_app,
+                            Direction::ToServer => &to_server,
+                        };
+                        to.send(Message::text(text)).await.is_ok()
+                    }
+                    Command::Release { seq, text } => match held.take(seq) {
+                        Some(message) => {
+                            let message = shared.released(id, seq, text).map_or(message, Message::text);
+                            to_app.send(message).await.is_ok()
+                        }
+                        None => true,
+                    },
+                    Command::ReleaseAll => {
+                        let mut going = true;
+                        while let Some((seq, message)) = held.0.pop_front() {
+                            if seq > 0 {
+                                shared.released(id, seq, None);
+                            }
+                            going &= to_app.send(message).await.is_ok();
+                        }
+                        going
+                    }
+                    Command::Discard { seq } => {
+                        if held.take(seq).is_some() {
+                            shared.send(Event::Discarded { id, seq });
+                        }
+                        true
+                    }
+                    Command::Drop => {
+                        app_writer.abort();
+                        server_writer.abort();
+                        return;
+                    }
+                },
+            };
+            if !going {
+                break;
+            }
+            while let Some(message) = held.freed() {
+                if to_app.send(message).await.is_err() {
+                    break;
+                }
+            }
         }
+
+        drop((to_app, to_server));
+        if timeout(LINGER, &mut app_writer).await.is_err() {
+            app_writer.abort();
+        }
+        if timeout(LINGER, &mut server_writer).await.is_err() {
+            server_writer.abort();
+        }
+    }
+}
+
+impl Shared {
+    /// Keeps a message that went by and tells of it, and says its number. Nothing is kept of
+    /// what is not a message, while the capture is paused, or of a request that was removed.
+    fn heard(&self, id: u64, direction: Direction, message: &Message, held: bool) -> Option<u64> {
+        let (data, text) = match message {
+            Message::Text(text) => (Bytes::copy_from_slice(text.as_bytes()), true),
+            Message::Binary(data) => (data.clone(), false),
+            _ => return None,
+        };
+        if self.paused() {
+            return None;
+        }
+        self.keep(id, direction, data, text, held, false)
+    }
+
+    /// Keeps a message the user made up, which is told even with the capture paused.
+    fn simulated(&self, id: u64, direction: Direction, data: Bytes) {
+        self.keep(id, direction, data, true, false, true);
+    }
+
+    fn keep(
+        &self,
+        id: u64,
+        direction: Direction,
+        data: Bytes,
+        text: bool,
+        held: bool,
+        simulated: bool,
+    ) -> Option<u64> {
         let at = SystemTime::now();
         let size = data.len() as u64;
         let preview = if text { preview(&data) } else { String::new() };
-        let mut kept = None;
-        self.captures().change(id, |record| {
-            kept = Some(record.messages.push(direction, at, data, text));
+        let message = LiveMessage {
+            seq: 0,
+            direction,
+            at,
+            text,
+            data,
+            size,
+            held,
+            simulated,
+        };
+        let mut seq = None;
+        self.captures()
+            .change(id, |record| seq = Some(record.messages.push(message)));
+        let seq = seq?;
+        self.send(Event::Message {
+            id,
+            seq,
+            direction,
+            at,
+            size,
+            text,
+            preview,
+            held,
+            simulated,
         });
-        // A request that was removed from the list is not told about any more.
-        if let Some(seq) = kept {
-            self.send(Event::Message {
+        Some(seq)
+    }
+
+    /// Notes that a held message went on, and returns the text that takes its place.
+    fn released(&self, id: u64, seq: u64, text: Option<String>) -> Option<String> {
+        let mut now = None;
+        self.captures().change(id, |record| {
+            let replaced = text.clone().map(Bytes::from);
+            now = record.messages.release(seq, replaced);
+        });
+        if let Some((data, is_text)) = now {
+            let preview = if is_text {
+                preview(&data)
+            } else {
+                String::new()
+            };
+            self.send(Event::Released {
                 id,
                 seq,
-                direction,
-                at,
-                size,
-                text,
+                size: data.len() as u64,
                 preview,
             });
         }
+        text
     }
 }
 
@@ -263,9 +549,17 @@ fn preview(data: &[u8]) -> String {
     text.chars().take(PREVIEW).collect()
 }
 
+/// A part of a stream of events, as it came on the wire.
+struct Piece {
+    raw: Bytes,
+    /// Its lines, when it is an event and not only comments.
+    event: Option<Bytes>,
+}
+
 /// Splits a stream of server-sent events into its events, as they pass.
 #[derive(Default)]
 struct Splitter {
+    raw: Vec<u8>,
     line: Vec<u8>,
     block: Vec<u8>,
     /// The block has more than comments.
@@ -275,32 +569,39 @@ struct Splitter {
 }
 
 impl Splitter {
-    /// The events that `data` completes, without the empty line that ends each one.
-    fn feed(&mut self, data: &[u8]) -> Vec<Bytes> {
-        let mut events = Vec::new();
+    /// The parts that `data` completes. Put together they are the bytes that came in.
+    fn feed(&mut self, data: &[u8]) -> Vec<Piece> {
+        let mut pieces = Vec::new();
         for &byte in data {
             let after_return = std::mem::replace(&mut self.after_return, byte == b'\r');
+            self.raw.push(byte);
             match byte {
                 // The second half of a line that ended with both.
                 b'\n' if after_return => {}
-                b'\n' | b'\r' => self.end_line(&mut events),
+                b'\n' | b'\r' => self.end_line(&mut pieces),
                 _ => self.line.push(byte),
             }
-            if self.line.len() + self.block.len() > PENDING_LIMIT {
+            if self.raw.len() > PENDING_LIMIT {
                 self.lost = true;
-                self.line = Vec::new();
+                self.line = vec![b'.'];
                 self.block = Vec::new();
+                pieces.push(Piece {
+                    raw: Bytes::from(std::mem::take(&mut self.raw)),
+                    event: None,
+                });
             }
         }
-        events
+        pieces
     }
 
-    fn end_line(&mut self, events: &mut Vec<Bytes>) {
+    fn end_line(&mut self, pieces: &mut Vec<Piece>) {
         if self.line.is_empty() {
             let block = std::mem::take(&mut self.block);
-            if std::mem::take(&mut self.says) && !std::mem::take(&mut self.lost) {
-                events.push(Bytes::from(block));
-            }
+            let says = std::mem::take(&mut self.says) && !std::mem::take(&mut self.lost);
+            pieces.push(Piece {
+                raw: Bytes::from(std::mem::take(&mut self.raw)),
+                event: says.then(|| Bytes::from(block)),
+            });
             return;
         }
         self.says |= self.line[0] != b':';
@@ -309,93 +610,161 @@ impl Splitter {
         }
         self.block.append(&mut self.line);
     }
-}
 
-/// The body of a stream of events, which says each event as it goes by.
-struct Events {
-    body: Body,
-    splitter: Splitter,
-    shared: Arc<Shared>,
-    id: u64,
-    over: bool,
-}
-
-impl Events {
-    fn over(&mut self) {
-        if !std::mem::replace(&mut self.over, true) {
-            self.shared.send(Event::Closed { id: self.id });
-        }
+    /// What came after the last event that ended.
+    fn rest(&mut self) -> Option<Bytes> {
+        (!self.raw.is_empty()).then(|| Bytes::from(std::mem::take(&mut self.raw)))
     }
 }
 
-impl HttpBody for Events {
-    type Data = Bytes;
-    type Error = Error;
+/// What the user typed as an event: as it is when written with the fields of one, or else as
+/// its data.
+fn as_event(text: &str) -> String {
+    let fields = ["data:", "event:", "id:", "retry:", ":"];
+    let lines = || text.lines().filter(|line| !line.is_empty());
+    let written = lines().all(|line| fields.iter().any(|field| line.starts_with(field)));
+    let lines: Vec<String> = lines()
+        .map(|line| {
+            if written {
+                line.to_owned()
+            } else {
+                format!("data: {line}")
+            }
+        })
+        .collect();
+    lines.join("\n")
+}
 
-    fn poll_frame(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Bytes>, Error>>> {
-        let frame = Pin::new(&mut self.body).poll_frame(cx);
-        match &frame {
-            Poll::Ready(Some(Ok(frame))) => {
-                if let Some(data) = frame.data_ref() {
-                    for event in self.splitter.feed(data) {
-                        self.shared.said(self.id, Direction::ToApp, event, true);
+type Pieces = mpsc::Sender<Result<Frame<Bytes>, Error>>;
+
+async fn hand(to_app: &Pieces, raw: Bytes) -> bool {
+    to_app.send(Ok(Frame::data(raw))).await.is_ok()
+}
+
+/// Passes a stream of events to the app, one event at a time, until either side ends.
+async fn pass_events(mut joined: Joined, mut body: Body, to_app: Pieces) {
+    let shared = joined.shared.clone();
+    let id = joined.id;
+    let mut splitter = Splitter::default();
+    let mut held = Held::new();
+    let mut server_open = true;
+
+    while server_open || !held.0.is_empty() {
+        let going = tokio::select! {
+            () = to_app.closed() => false,
+            frame = body.frame(), if server_open => match frame {
+                Some(Ok(frame)) => match frame.into_data() {
+                    Ok(data) => {
+                        let mut going = true;
+                        for piece in splitter.feed(&data) {
+                            let wait = shared.holding() || !held.0.is_empty();
+                            let seq = piece
+                                .event
+                                .filter(|_| !shared.paused())
+                                .and_then(|event| {
+                                    shared.keep(id, Direction::ToApp, event, true, wait, false)
+                                });
+                            match seq {
+                                Some(seq) if wait => held.0.push_back((seq, piece.raw)),
+                                None if !held.0.is_empty() => held.0.push_back((0, piece.raw)),
+                                _ => going &= hand(&to_app, piece.raw).await,
+                            }
+                        }
+                        going
+                    }
+                    Err(trailers) => to_app.send(Ok(trailers)).await.is_ok(),
+                },
+                Some(Err(error)) => {
+                    let _ = to_app.send(Err(error)).await;
+                    false
+                }
+                None => {
+                    server_open = false;
+                    match splitter.rest() {
+                        Some(rest) if held.0.is_empty() => hand(&to_app, rest).await,
+                        Some(rest) => {
+                            held.0.push_back((0, rest));
+                            true
+                        }
+                        None => true,
                     }
                 }
+            },
+            Some(command) = joined.commands.recv() => match command {
+                Command::Send { direction: Direction::ToApp, text } => {
+                    let event = as_event(&text);
+                    let raw = Bytes::from(format!("{event}\n\n"));
+                    shared.simulated(id, Direction::ToApp, Bytes::from(event));
+                    hand(&to_app, raw).await
+                }
+                Command::Send { .. } => true,
+                Command::Release { seq, text } => match held.take(seq) {
+                    Some(raw) => {
+                        let event = text.map(|text| as_event(&text));
+                        let raw = shared
+                            .released(id, seq, event)
+                            .map_or(raw, |event| Bytes::from(format!("{event}\n\n")));
+                        hand(&to_app, raw).await
+                    }
+                    None => true,
+                },
+                Command::ReleaseAll => {
+                    let mut going = true;
+                    while let Some((seq, raw)) = held.0.pop_front() {
+                        if seq > 0 {
+                            shared.released(id, seq, None);
+                        }
+                        going &= hand(&to_app, raw).await;
+                    }
+                    going
+                }
+                Command::Discard { seq } => {
+                    if held.take(seq).is_some() {
+                        shared.send(Event::Discarded { id, seq });
+                    }
+                    true
+                }
+                Command::Drop => {
+                    let error = std::io::Error::other("cut by Mockeca");
+                    let _ = to_app.send(Err(error.into())).await;
+                    false
+                }
+            },
+        };
+        if !going {
+            break;
+        }
+        while let Some(raw) = held.freed() {
+            if !hand(&to_app, raw).await {
+                break;
             }
-            Poll::Ready(Some(Err(_)) | None) => self.over(),
-            Poll::Pending => {}
         }
-        if self.body.is_end_stream() {
-            self.over();
-        }
-        frame
-    }
-
-    fn is_end_stream(&self) -> bool {
-        self.body.is_end_stream()
-    }
-
-    fn size_hint(&self) -> SizeHint {
-        self.body.size_hint()
     }
 }
 
-impl Drop for Events {
-    fn drop(&mut self) {
-        self.over();
-    }
-}
-
-/// The same stream of events, with each one told as the app reads it. A compressed stream
+/// The same stream of events, with each one told as it goes to the app. A compressed stream
 /// cannot be read, and goes on untold.
 pub fn listened(
     response: Response<Body>,
-    shared: Arc<Shared>,
+    shared: &Arc<Shared>,
     id: u64,
+    device: DeviceId,
     host: String,
     target: String,
 ) -> Response<Body> {
     if response.headers().contains_key(CONTENT_ENCODING) {
         return response;
     }
-    shared.send(Event::Opened {
-        id,
-        kind: LiveKind::Events,
-        host,
-        target,
+    let (mut parts, body) = response.into_parts();
+    // What the user sends or edits changes the length.
+    parts.headers.remove(CONTENT_LENGTH);
+    let joined = shared.join(id, device, LiveKind::Events, host, target);
+    let (to_app, pieces) = mpsc::channel(QUEUE);
+    tokio::spawn(pass_events(joined, body, to_app));
+    let pieces = stream::unfold(pieces, |mut pieces| async move {
+        pieces.recv().await.map(|piece| (piece, pieces))
     });
-    response.map(|body| {
-        Body::from(BoxBody::new(Events {
-            body,
-            splitter: Splitter::default(),
-            shared,
-            id,
-            over: false,
-        }))
-    })
+    Response::from_parts(parts, Body::from(StreamBody::new(pieces)))
 }
 
 #[cfg(test)]
@@ -404,11 +773,20 @@ mod tests {
 
     fn events(chunks: &[&str]) -> Vec<String> {
         let mut splitter = Splitter::default();
-        chunks
+        let mut through = Vec::new();
+        let events = chunks
             .iter()
             .flat_map(|chunk| splitter.feed(chunk.as_bytes()))
+            .filter_map(|piece| {
+                through.extend_from_slice(&piece.raw);
+                piece.event
+            })
             .map(|event| String::from_utf8(event.to_vec()).unwrap())
-            .collect()
+            .collect();
+        // Nothing is lost or changed on the way.
+        through.extend_from_slice(&splitter.rest().unwrap_or_default());
+        assert_eq!(String::from_utf8(through).unwrap(), chunks.concat());
+        events
     }
 
     #[test]
@@ -439,6 +817,15 @@ mod tests {
             events(&["data: ", &large, "\n\n", "data: 2\n\n"]),
             ["data: 2"]
         );
+    }
+
+    #[test]
+    fn what_is_typed_is_an_event_as_it_is_or_the_data_of_one() {
+        assert_eq!(
+            as_event("{\n  \"a\": 1\n}"),
+            "data: {\ndata:   \"a\": 1\ndata: }"
+        );
+        assert_eq!(as_event("event: done\ndata: 2\n\n"), "event: done\ndata: 2");
     }
 
     #[test]
