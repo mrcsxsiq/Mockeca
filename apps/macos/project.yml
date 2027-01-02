@@ -18,7 +18,19 @@ targets:
     type: application
     platform: macOS
     # Generated holds the Swift side of the engine, written by scripts/build-ffi.sh.
-    sources: [Sources, Resources, Generated]
+    sources:
+      - Sources
+      - Resources
+      - Generated
+      # The command line, written by scripts/build-ffi.sh. In Helpers: next to the app's own
+      # executable its name would be taken for it.
+      - path: ../../build/cli/mockeca
+        optional: true
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Helpers
+        attributes: [CodeSignOnCopy]
     dependencies:
       - framework: ../../build/MockecaFFI.xcframework
         embed: false

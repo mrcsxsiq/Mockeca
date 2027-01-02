@@ -475,6 +475,9 @@
     "Breakpoints, %lld" : {
 
     },
+    "Build a command" : {
+
+    },
     "call %@" : {
 
     },
@@ -557,6 +560,9 @@
 
     },
     "Columns" : {
+
+    },
+    "Command line" : {
 
     },
     "Common statuses" : {
@@ -921,6 +927,9 @@
     "Generate another certificate?" : {
 
     },
+    "Generate report" : {
+
+    },
     "Get notifications" : {
 
     },
@@ -1024,6 +1033,9 @@
     "Import…" : {
 
     },
+    "In automated tests, with GitHub Actions" : {
+
+    },
     "In sequence" : {
 
     },
@@ -1052,6 +1064,12 @@
 
     },
     "Install the certificate where the app runs and trust it there." : {
+
+    },
+    "Installed at %@" : {
+
+    },
+    "Installed by Homebrew at %@" : {
 
     },
     "Invalid JSON on line %lld" : {
@@ -1215,6 +1233,9 @@
     "Mockeca certificate active" : {
 
     },
+    "mockeca command" : {
+
+    },
     "Mockeca default" : {
 
     },
@@ -1261,6 +1282,9 @@
 
     },
     "Move Down" : {
+
+    },
+    "Move Mockeca to the Applications folder to install the command." : {
 
     },
     "Move Up" : {
@@ -1770,6 +1794,9 @@
     "Release to the App" : {
 
     },
+    "Remove" : {
+
+    },
     "Remove %@" : {
 
     },
@@ -1931,6 +1958,9 @@
 
     },
     "Runs on this Mac" : {
+
+    },
+    "Runs the mocks without opening the window, in the terminal or in CI." : {
 
     },
     "Save" : {
@@ -2097,6 +2127,9 @@
 
     },
     "Some settings could not be restored. Run these yourself:\n%@" : {
+
+    },
+    "Something else is at %@. Move it away to install the command." : {
 
     },
     "Something went wrong" : {
@@ -2361,6 +2394,9 @@
     "The proxy is set to 10.0.2.2, port %@, and the certificate is copied." : {
 
     },
+    "The report lists unmatched requests and mocks that no test used." : {
+
+    },
     "The request already passed" : {
 
     },
@@ -2551,6 +2587,15 @@
 
     },
     "Unmatched requests in %@" : {
+
+    },
+    "Unmatched: drop" : {
+
+    },
+    "Unmatched: return error" : {
+
+    },
+    "Unmatched: send to server" : {
 
     },
     "Unstable" : {

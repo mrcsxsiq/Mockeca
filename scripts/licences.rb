@@ -27,11 +27,11 @@ module Licences
     end
   end
 
-  # The third-party libraries linked into +root+: its normal dependencies, all the way down.
-  def self.shipped(metadata, root)
+  # The third-party libraries linked into +roots+: their normal dependencies, all the way down.
+  def self.shipped(metadata, *roots)
     packages = metadata['packages'].to_h { |package| [package['id'], package] }
     nodes = metadata['resolve']['nodes'].to_h { |node| [node['id'], node] }
-    first = packages.values.find { |package| package['name'] == root }.fetch('id')
+    first = roots.map { |root| packages.values.find { |package| package['name'] == root }.fetch('id') }
     # A package with no source is one of this repository.
     reachable(nodes, first).map { |id| packages[id] }
                            .select { |package| package['source'] }
@@ -42,7 +42,7 @@ module Licences
   # Build and test dependencies do not end up in the app.
   def self.reachable(nodes, first)
     seen = []
-    queue = [first]
+    queue = first.dup
     until queue.empty?
       id = queue.shift
       next if seen.include?(id)
@@ -115,5 +115,6 @@ if $PROGRAM_NAME == __FILE__
                                '--filter-platform', 'aarch64-apple-darwin')
   abort 'cargo metadata failed' unless status.success?
 
-  puts Licences.report(Licences.shipped(JSON.parse(out), 'mockeca-ffi'))
+  # The engine of the app, and the command that ships inside it.
+  puts Licences.report(Licences.shipped(JSON.parse(out), 'mockeca-ffi', 'mockeca-cli'))
 end

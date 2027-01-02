@@ -19,6 +19,13 @@ struct SettingsView: View {
             Tab("Security", systemImage: "lock.shield") {
                 SecuritySettingsView(model: capture.security, projectOpen: capture.projectFolder != nil)
             }
+            Tab("Command line", systemImage: "terminal") {
+                CommandLineSettingsView(
+                    model: capture.commandLine,
+                    project: capture.projectFolder?.lastPathComponent,
+                    scenarios: capture.summary.scenarios
+                )
+            }
         }
         .frame(width: 640)
     }

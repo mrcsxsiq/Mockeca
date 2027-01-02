@@ -23,6 +23,8 @@ xcodebuild -project apps/macos/Mockeca.xcodeproj -scheme Mockeca -configuration 
 
 suffix=-unsigned
 if [ -n "${SIGNING_IDENTITY:-}" ]; then
+    # What is inside the app is signed before the app.
+    codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$app/Contents/Helpers/mockeca"
     codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$app"
     codesign --verify --strict "$app"
     suffix=

@@ -46,6 +46,17 @@ class LicencesTest < Minitest::Test
     assert_equal %w[deeper used], Licences.shipped(metadata, 'app').map(&:name)
   end
 
+  def test_what_two_programs_share_is_named_once
+    metadata = {
+      'packages' => [package('app', source: nil), package('command', source: nil),
+                     package('shared'), package('own')],
+      'resolve' => { 'nodes' => [node('app', shared: nil), node('command', shared: nil, own: nil),
+                                 node('shared'), node('own')] }
+    }
+
+    assert_equal %w[own shared], Licences.shipped(metadata, 'app', 'command').map(&:name)
+  end
+
   def test_a_library_gives_its_own_files
     own = crate('a', { 'LICENSE-MIT' => 'mit', 'Apache-LICENSE' => 'apache', 'licenses/BSD' => 'bsd',
                        'src/license.rs' => 'code', 'README.md' => 'read me' })

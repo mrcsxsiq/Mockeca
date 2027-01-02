@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds the engine as build/MockecaFFI.xcframework and writes its Swift bindings.
+# Builds the engine as build/MockecaFFI.xcframework and writes its Swift bindings. Builds the
+# `mockeca` command too, which the app carries, as build/cli/mockeca.
 # Usage: scripts/build-ffi.sh [debug|release]
 set -eu
 
@@ -14,6 +15,11 @@ export MACOSX_DEPLOYMENT_TARGET=15.0
 # shellcheck disable=SC2086 # $release is empty or a single flag
 cargo build -p mockeca-ffi --target "$target" $release
 library=target/$target/$profile/libmockeca_ffi.a
+
+# shellcheck disable=SC2086 # $release is empty or a single flag
+cargo build -p mockeca-cli --target "$target" $release
+mkdir -p build/cli
+cp "target/$target/$profile/mockeca" build/cli/mockeca
 
 bindgen() {
     cargo run --quiet -p mockeca-ffi --features bindgen --bin uniffi-bindgen-swift -- "$@"

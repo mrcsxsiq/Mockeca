@@ -18,6 +18,7 @@ final class Capture {
     let settings = SettingsModel()
     let hosts = HostsModel()
     let security = SecurityModel()
+    let commandLine = CommandLineModel()
     private var networkWatch: NetworkWatch?
     /// The folder of the open project.
     private(set) var projectFolder: URL?
