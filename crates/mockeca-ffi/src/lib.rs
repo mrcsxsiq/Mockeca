@@ -28,6 +28,7 @@ mod endpoints;
 mod network;
 mod next;
 mod popup;
+mod profiles;
 mod recordings;
 mod rules;
 mod scenarios;
@@ -38,6 +39,7 @@ pub use details::{
 pub use network::{DeviceInfo, NetworkAddress};
 pub use next::{FailureKind, MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
 pub use popup::{HeldAnswer, RequestChanges, ResponseChanges};
+pub use profiles::{DeviceKey, DeviceNetwork, DeviceOptions};
 
 uniffi::setup_scaffolding!();
 
@@ -267,6 +269,10 @@ pub enum AnsweredBy {
     },
     /// The unmatched policy.
     NoMock,
+    /// The network profile of the device lost the request.
+    Network {
+        profile: DeviceNetwork,
+    },
 }
 
 impl From<By> for AnsweredBy {
@@ -277,6 +283,9 @@ impl From<By> for AnsweredBy {
             By::Rule(name) => Self::Rule { name },
             By::Scenario(name) => Self::Scenario { name },
             By::NoMock => Self::NoMock,
+            By::Network(profile) => Self::Network {
+                profile: profile.into(),
+            },
         }
     }
 }

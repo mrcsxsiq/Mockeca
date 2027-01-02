@@ -10,6 +10,7 @@ final class Capture {
     let traffic = TrafficModel()
     let projects = ProjectList()
     let pairing = PairingModel()
+    let roster = DevicesModel()
     private var networkWatch: NetworkWatch?
     /// The folder of the open project.
     private(set) var projectFolder: URL?
@@ -61,6 +62,7 @@ final class Capture {
         events = Task {
             for await batch in stream {
                 traffic.apply(batch)
+                roster.apply(batch)
                 ask(about: batch)
                 if savesAll, project != nil {
                     saveAll(in: batch)
@@ -68,6 +70,7 @@ final class Capture {
                 report(projectProblemsIn: batch)
                 if batch.contains(.projectChanged) {
                     refreshSummary()
+                    roster.refresh()
                     revision += 1
                 }
             }
@@ -75,9 +78,14 @@ final class Capture {
         let listener = Listener(continuation)
         Task {
             listeningPort = await perform { try engine.start(port: Self.port, listener: listener) }
+            if let listeningPort {
+                roster.listening(on: listeningPort)
+            }
+            roster.actions = deviceActions
             pairing.actions = pairingActions
             pairing.named = { [traffic] in traffic.name(address: $0, $1) }
             await pairing.load()
+            await roster.load()
             networkWatch = NetworkWatch { [pairing] in await pairing.networkChanged() }
         }
     }
@@ -114,6 +122,7 @@ final class Capture {
                 traffic.forgetName(port: listeningPort)
             }
             devices = []
+            roster.disconnected()
             connecting = false
         }
     }
@@ -215,39 +224,8 @@ final class Capture {
     /// Empties the table and forgets what was said.
     func clear() {
         traffic.clear()
+        roster.cleared()
         engine?.clearDetails()
-    }
-
-    /// The tag of a row: sets a breakpoint before the server, or removes those of either side.
-    func toggleBreakpoint(_ breakpoint: Breakpoint) {
-        let sides = [breakpoint.atResponse(false), breakpoint.atResponse(true)]
-        let set = sides.filter(traffic.breakpoints.contains)
-        if set.isEmpty {
-            setBreakpoint(breakpoint, enabled: true)
-        } else {
-            set.forEach { setBreakpoint($0, enabled: false) }
-        }
-    }
-
-    func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {
-        engine?.setBreakpoint(
-            method: breakpoint.method,
-            host: breakpoint.host,
-            path: breakpoint.path,
-            atResponse: breakpoint.atResponse,
-            on: enabled
-        )
-        traffic.setBreakpoint(breakpoint, enabled: enabled)
-    }
-
-    func resume(_ held: HeldRequest) {
-        _ = engine?.continueRequest(id: held.id)
-        traffic.release(held.id)
-    }
-
-    /// Closes the popup of a request the app gave up on.
-    func dismiss(_ held: HeldRequest) {
-        traffic.release(held.id)
     }
 
     /// Called while quitting: it returns once the devices have their settings back.
@@ -274,6 +252,7 @@ final class Capture {
                     // The simulators and this Mac share a port, and cannot be told apart.
                     let name = ownPorts ? device.name : String(localized: "iOS Simulator")
                     traffic.name(port: device.port, name, ownPort: ownPorts)
+                    roster.connected(port: device.port, name: device.name)
                 }
                 let names = connected.map(\.name)
                 devices.append(contentsOf: names.filter { !devices.contains($0) })

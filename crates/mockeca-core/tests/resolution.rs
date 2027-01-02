@@ -12,7 +12,7 @@ use mockeca_core::{
         Action, Choice, Condition, Endpoint, Failure, Field, Join, Match, Mock, MockBody, Op,
         Project, Respond, Rule, RuleSet, Scenario, Settings, Stops, Unmatched, VERSION,
     },
-    proxy::{By, Decision, Event, Origin, Side, Step},
+    proxy::{By, Decision, DeviceId, DeviceSettings, Event, Origin, Side, Step},
     session::Source,
 };
 
@@ -934,9 +934,13 @@ async fn the_active_scenario_chooses_for_every_endpoint() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_scenario_of_a_device_wins_over_the_active_one() {
     let mut bench = switched().await;
-    let device = "127.0.0.1".parse().unwrap();
+    let device = DeviceId::Local(bench.running.address().port());
+    let own = DeviceSettings {
+        scenario: Some("Late".to_owned()),
+        ..DeviceSettings::default()
+    };
     bench.running.set_scenario(Some("Everything down"));
-    assert!(bench.running.set_device_scenario(device, Some("Late")));
+    assert!(bench.running.set_device(device, own));
 
     // Its mock, and the one rule the scenario keeps.
     let orders = get(&bench, "/orders").await;
@@ -966,7 +970,7 @@ async fn the_scenario_of_a_device_wins_over_the_active_one() {
     assert!(bench.running.decide(2, Decision::Continue));
     assert_eq!(request.await.unwrap().unwrap().status(), 410);
 
-    bench.running.set_device_scenario(device, None);
+    bench.running.set_device(device, DeviceSettings::default());
     assert_eq!(get(&bench, "/orders").await.status(), 500);
 }
 

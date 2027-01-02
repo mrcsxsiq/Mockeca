@@ -380,3 +380,13 @@ final class TrafficModel {
         receiving = receiving.filter { $0.value >= first }
     }
 }
+
+extension TrafficModel {
+    /// What the rows of a device say it is.
+    func name(of device: Device) -> String {
+        switch device.key {
+        case let .network(address): addresses[address] ?? address
+        case let .local(port): names[port] ?? String(localized: "This Mac")
+        }
+    }
+}

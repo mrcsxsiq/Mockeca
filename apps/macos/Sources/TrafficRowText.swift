@@ -100,6 +100,7 @@ extension TrafficRow {
         case .popup: Self.yourJSON
         case let .mock(name), let .rule(name), let .scenario(name): name
         case .noMock: Self.noMock
+        case let .network(profile): profile.title
         case nil: ""
         }
     }

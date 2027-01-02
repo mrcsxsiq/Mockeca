@@ -9,12 +9,15 @@ mod connector;
 mod gate;
 mod handler;
 mod measured;
+mod paced;
+mod profiles;
 mod refusals;
 mod repeat;
 mod setup;
 #[cfg(test)]
 mod tests;
 
+pub use profiles::{DeviceId, DeviceSettings, NetworkProfile};
 pub use repeat::CannotRepeat;
 
 use std::{
@@ -58,6 +61,7 @@ use crate::{
 use certificates::Certificates;
 use connector::Connector;
 use handler::Handler;
+use profiles::Profiles;
 use refusals::Ending;
 
 /// How long [`RunningProxy::stop`] waits for open connections.
@@ -157,6 +161,8 @@ pub enum By {
     Scenario(String),
     /// The unmatched policy.
     NoMock,
+    /// The network profile of the device, which lost the request.
+    Network(NetworkProfile),
 }
 
 /// What the app gets from the unmatched policy "return an error".
@@ -491,7 +497,10 @@ impl RunningProxy {
         self.shared.hosts().change(|hosts| hosts.of_project.clear());
         *self.shared.folder() = None;
         *self.shared.session() = Session::default();
-        *self.shared.in_force() = Scenarios::default();
+        *self.shared.active() = None;
+        for own in self.shared.profiles().scenarios() {
+            *own = None;
+        }
     }
 
     /// The scenarios of the open project, in its order.
@@ -503,13 +512,13 @@ impl RunningProxy {
     pub fn change_scenario(&self, name: &str, changed: Scenario) -> Result<(), ChangeError> {
         let renamed = changed.name.trim().to_owned();
         self.change_project(|project| project.set_scenario(name, changed))?;
-        let mut in_force = self.shared.in_force();
-        let Scenarios { project, devices } = &mut *in_force;
-        for on in project.iter_mut().chain(devices.values_mut()) {
-            if on == name {
-                renamed.clone_into(on);
+        let rename = |on: &mut Option<String>| {
+            if on.as_deref() == Some(name) {
+                *on = Some(renamed.clone());
             }
-        }
+        };
+        rename(&mut self.shared.active());
+        self.shared.profiles().scenarios().for_each(rename);
         Ok(())
     }
 
@@ -518,22 +527,24 @@ impl RunningProxy {
     pub fn set_scenario(&self, name: Option<&str>) -> bool {
         let known = self.shared.knows(name);
         if known {
-            self.shared.in_force().project = name.map(str::to_owned);
+            *self.shared.active() = name.map(str::to_owned);
         }
         known
     }
 
-    /// Gives the device at an address a scenario of its own, which wins over the active one.
-    pub fn set_device_scenario(&self, device: IpAddr, name: Option<&str>) -> bool {
-        let known = self.shared.knows(name);
+    /// Sets what a device has of its own. `false` when the project has no scenario of that
+    /// name, and then nothing changes.
+    pub fn set_device(&self, device: DeviceId, settings: DeviceSettings) -> bool {
+        let known = self.shared.knows(settings.scenario.as_deref());
         if known {
-            let devices = &mut self.shared.in_force().devices;
-            match name {
-                Some(name) => devices.insert(device.to_canonical(), name.to_owned()),
-                None => devices.remove(&device.to_canonical()),
-            };
+            self.shared.profiles().set(device, settings);
         }
         known
+    }
+
+    /// What a device has of its own.
+    pub fn device_settings(&self, device: DeviceId) -> DeviceSettings {
+        self.shared.profiles().settings(device)
     }
 
     /// The mocks of the project that no request has been answered with.
@@ -562,7 +573,7 @@ impl RunningProxy {
 
     /// What the project in use holds, with the active scenario applied.
     pub fn summary(&self) -> Summary {
-        let active = self.shared.in_force().project.clone();
+        let active = self.shared.active().clone();
         self.shared.session().summary(active.as_deref())
     }
 
@@ -695,6 +706,11 @@ impl RunningProxy {
         self.shared.approvals().decide(address, allowed)
     }
 
+    /// Names a device of the network that the user decided about.
+    pub fn rename_device(&self, address: IpAddr, name: &str) -> std::io::Result<bool> {
+        self.shared.approvals().rename(address, name)
+    }
+
     /// Drops what was said about a device, which is asked about again.
     pub fn forget_device(&self, address: IpAddr) -> std::io::Result<bool> {
         self.shared.approvals().forget(address)
@@ -754,7 +770,8 @@ pub async fn start(
         folder: Mutex::default(),
         paused: AtomicBool::new(false),
         mocks: AtomicBool::new(true),
-        scenarios: Mutex::default(),
+        scenario: Mutex::default(),
+        profiles: Mutex::default(),
         stopping: AtomicBool::new(true),
         breakpoints: RwLock::default(),
         held: Mutex::default(),
@@ -858,7 +875,9 @@ struct Shared {
     session: Mutex<Session>,
     /// The folder of the project in use.
     folder: Mutex<Option<PathBuf>>,
-    scenarios: Mutex<Scenarios>,
+    /// The active scenario of the project, by name.
+    scenario: Mutex<Option<String>>,
+    profiles: Mutex<Profiles>,
     paused: AtomicBool,
     /// Whether the mocks are active.
     mocks: AtomicBool,
@@ -875,20 +894,22 @@ struct Shared {
     next_id: AtomicU64,
 }
 
-/// The scenarios that are on, by name.
-#[derive(Default)]
-struct Scenarios {
-    /// The active one of the project.
-    project: Option<String>,
-    /// Those of the devices that have their own, by their address.
-    devices: HashMap<IpAddr, String>,
-}
-
 impl Shared {
-    fn in_force(&self) -> MutexGuard<'_, Scenarios> {
-        self.scenarios
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+    fn active(&self) -> MutexGuard<'_, Option<String>> {
+        lock(&self.scenario)
+    }
+
+    fn profiles(&self) -> MutexGuard<'_, Profiles> {
+        lock(&self.profiles)
+    }
+
+    /// The device behind a request that came from an address to a port of this Mac.
+    fn device_id(&self, from: IpAddr, via: u16) -> DeviceId {
+        if self.is_device(from) {
+            DeviceId::Network(from.to_canonical())
+        } else {
+            DeviceId::Local(via)
+        }
     }
 
     fn knows(&self, name: Option<&str>) -> bool {

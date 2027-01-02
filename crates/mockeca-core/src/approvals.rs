@@ -119,6 +119,25 @@ impl Approvals {
         Ok(true)
     }
 
+    /// Gives a device that was decided about the name the user chose. `false` when there is no
+    /// such device, or no name.
+    pub fn rename(&mut self, address: IpAddr, name: &str) -> io::Result<bool> {
+        let name = name.trim();
+        let network = &self.network;
+        let device = self
+            .decided
+            .iter_mut()
+            .find(|device| device.address == address && device.network == *network);
+        match device {
+            Some(device) if !name.is_empty() => {
+                name.clone_into(&mut device.name);
+                self.write()?;
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
     /// Drops what was said about a device, which is asked about again.
     pub fn forget(&mut self, address: IpAddr) -> io::Result<bool> {
         let before = self.decided.len() + self.waiting.len();
@@ -319,5 +338,20 @@ mod tests {
             "Apple device"
         );
         assert_eq!(named("curl/8.7.1"), "Device");
+    }
+
+    #[test]
+    fn the_user_names_a_device() {
+        let address = "192.0.2.7".parse().unwrap();
+        let mut approvals = Approvals::default();
+        approvals.on_network("router");
+        assert!(!approvals.rename(address, "Test phone").unwrap());
+        approvals.admit(address, Some("okhttp/4.12"));
+        approvals.decide(address, true).unwrap();
+
+        assert!(approvals.rename(address, "  Test phone ").unwrap());
+        assert!(!approvals.rename(address, "  ").unwrap());
+
+        assert_eq!(approvals.devices()[0].name, "Test phone");
     }
 }
