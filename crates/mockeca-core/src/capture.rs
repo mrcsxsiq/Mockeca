@@ -2,10 +2,10 @@
 //! is written to disk, and what leaves it as text to be copied is masked.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     fmt::Write as _,
     net::IpAddr,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 use hudsucker::hyper::{
@@ -23,6 +23,79 @@ pub const BODY_LIMIT: usize = 10 * 1024 * 1024;
 const TOTAL_LIMIT: usize = 256 * 1024 * 1024;
 /// The most exchanges that are remembered, as many as the table of the app shows.
 const COUNT_LIMIT: usize = 10_000;
+/// The most messages of one connection that are kept: the oldest go first.
+pub const MESSAGE_LIMIT: usize = 1_000;
+
+/// Which way a message went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    ToServer,
+    ToApp,
+}
+
+/// What kind of connection stays open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveKind {
+    WebSocket,
+    /// Server-sent events, which only go to the app.
+    Events,
+}
+
+/// One message of a connection that stays open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveMessage {
+    /// From 1, in the order the messages went through.
+    pub seq: u64,
+    pub direction: Direction,
+    pub at: SystemTime,
+    /// False for a binary message.
+    pub text: bool,
+    /// Empty when the message is not kept.
+    pub data: Bytes,
+    pub size: u64,
+}
+
+/// The messages of one connection.
+#[derive(Debug, Clone, Default)]
+pub struct Messages {
+    kept: VecDeque<LiveMessage>,
+    said: u64,
+}
+
+impl Messages {
+    /// Keeps a message and returns its number.
+    pub fn push(&mut self, direction: Direction, at: SystemTime, data: Bytes, text: bool) -> u64 {
+        self.said += 1;
+        let size = data.len() as u64;
+        let data = if data.len() > BODY_LIMIT {
+            Bytes::new()
+        } else {
+            data
+        };
+        self.kept.push_back(LiveMessage {
+            seq: self.said,
+            direction,
+            at,
+            text,
+            data,
+            size,
+        });
+        if self.kept.len() > MESSAGE_LIMIT {
+            self.kept.pop_front();
+        }
+        self.said
+    }
+
+    pub fn get(&self, seq: u64) -> Option<&LiveMessage> {
+        let first = self.kept.front()?.seq;
+        self.kept
+            .get(usize::try_from(seq.checked_sub(first)?).ok()?)
+    }
+
+    fn weight(&self) -> usize {
+        self.kept.iter().map(|message| message.data.len()).sum()
+    }
+}
 
 /// A body as it went through.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -167,6 +240,8 @@ pub struct Record {
     pub marks: Marks,
     /// Which call of its endpoint it was, from 1. 0 when it was not counted.
     pub call: u32,
+    /// Of a WebSocket or a stream of events.
+    pub messages: Messages,
 }
 
 impl Record {
@@ -184,6 +259,7 @@ impl Record {
             protocol: None,
             server_ip: None,
             call: 0,
+            messages: Messages::default(),
             marks: Marks {
                 started: Some(started),
                 ..Marks::default()
@@ -303,11 +379,14 @@ impl Record {
         let answers = [&self.response, &self.server, &self.held];
         let answers = answers.into_iter().flatten();
         let answers: usize = answers.map(|answer| answer.message.body.bytes.len()).sum();
-        self.request.body.bytes.len() + answers
+        self.request.body.bytes.len() + answers + self.messages.weight()
     }
 
     fn let_go_of_bodies(&mut self) {
         self.request.body.bytes = Bytes::new();
+        for message in &mut self.messages.kept {
+            message.data = Bytes::new();
+        }
         let answers = [&mut self.response, &mut self.server, &mut self.held];
         for answer in answers.into_iter().flatten() {
             answer.message.body.bytes = Bytes::new();
