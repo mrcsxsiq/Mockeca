@@ -13,6 +13,9 @@ derived=build/DerivedData
 app=$derived/Build/Products/Release/Mockeca.app
 
 scripts/build-ffi.sh release
+# The notices of the libraries inside the app, which their licences ask to travel with it. Written
+# where XcodeGen takes it into the app.
+ruby scripts/licences.rb >apps/macos/Generated/ThirdPartyLicences.txt
 xcodegen generate --quiet --spec apps/macos/project.yml
 xcodebuild -project apps/macos/Mockeca.xcodeproj -scheme Mockeca -configuration Release \
     -destination 'platform=macOS,arch=arm64' -derivedDataPath "$derived" \
@@ -29,6 +32,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp -R "$app" "$stage/"
 cp LICENSE "$stage/LICENSE.txt"
+cp "$app/Contents/Resources/ThirdPartyLicences.txt" "$stage/THIRD-PARTY-LICENCES.txt"
 ln -s /Applications "$stage/Applications"
 
 mkdir -p dist
