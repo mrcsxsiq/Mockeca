@@ -20,10 +20,11 @@ pub enum SystemProxyError {
     Failed(String),
     #[error("no network service is in use")]
     NoService,
-    /// Mockeca cannot reach the internet through another proxy yet, so it does not replace one.
+    /// Replacing a proxy would cut this Mac from what only it reaches, unless Mockeca goes
+    /// through it too.
     #[error(
-        "{service} already uses a proxy ({kind}). Mockeca cannot go through it yet, so it leaves \
-         the settings as they are"
+        "{service} already uses a proxy ({kind}), so Mockeca leaves the settings as they are. A \
+         proxy that asks for no user and password can be set in Mockeca as the company proxy"
     )]
     AlreadyProxied { service: String, kind: &'static str },
 }
@@ -74,8 +75,13 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// Reads the settings of the service in use. Nothing is changed.
-    pub fn for_port(network: &impl Network, port: u16) -> Result<Self, SystemProxyError> {
+    /// Reads the settings of the service in use. Nothing is changed. `company` says that
+    /// Mockeca goes through a company proxy, so that the one in use may be replaced.
+    pub fn for_port(
+        network: &impl Network,
+        port: u16,
+        company: bool,
+    ) -> Result<Self, SystemProxyError> {
         let service = service_in_use(network)?;
         let already = |kind| SystemProxyError::AlreadyProxied {
             service: service.clone(),
@@ -94,7 +100,9 @@ impl Plan {
             let enabled = field(&settings, "Enabled") == "Yes";
             // Ours still on was left by a run that did not end well: it goes back off.
             let ours = server == HOST && its_port == port.to_string();
-            if enabled && !ours {
+            let theirs = enabled && !ours;
+            // A user and password could not be put back.
+            if theirs && (!company || field(&settings, "Authenticated Proxy Enabled") == "1") {
                 return Err(already("manual proxy"));
             }
             if !server.is_empty() {
@@ -106,7 +114,9 @@ impl Plan {
                     its_port,
                 ]));
             }
-            undo.push(command(&[&format!("-set{kind}state"), &service, "off"]));
+            if !theirs {
+                undo.push(command(&[&format!("-set{kind}state"), &service, "off"]));
+            }
         }
 
         let discovery = network.networksetup(&["-getproxyautodiscovery", &service])?;
@@ -223,7 +233,7 @@ mod tests {
     fn only_the_service_in_use_is_changed() {
         let mac = Fake::default();
 
-        let plan = Plan::for_port(&mac, 9090).unwrap();
+        let plan = Plan::for_port(&mac, 9090, false).unwrap();
         assert!(mac.changes.borrow().is_empty(), "planning changes nothing");
         plan.apply(&mac).unwrap();
 
@@ -250,7 +260,7 @@ mod tests {
             ..Fake::default()
         };
 
-        let plan = Plan::for_port(&mac, 9090).unwrap();
+        let plan = Plan::for_port(&mac, 9090, false).unwrap();
 
         assert_eq!(
             undo(&plan)[..2],
@@ -274,7 +284,44 @@ mod tests {
 
         for mac in [manual, automatic] {
             assert!(matches!(
-                Plan::for_port(&mac, 9090),
+                Plan::for_port(&mac, 9090, false),
+                Err(SystemProxyError::AlreadyProxied { .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn behind_a_company_proxy_the_one_in_use_is_replaced_and_put_back() {
+        let mac = Fake {
+            web: "Enabled: Yes\nServer: proxy.example\nPort: 3128\nAuthenticated Proxy Enabled: 0\n",
+            ..Fake::default()
+        };
+
+        let plan = Plan::for_port(&mac, 9090, true).unwrap();
+
+        assert_eq!(
+            undo(&plan),
+            [
+                "-setwebproxy Wi-Fi proxy.example 3128",
+                "-setsecurewebproxy Wi-Fi proxy.example 3128"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_proxy_with_a_password_and_one_set_by_a_file_are_never_replaced() {
+        let password = Fake {
+            web: "Enabled: Yes\nServer: proxy.example\nPort: 3128\nAuthenticated Proxy Enabled: 1\n",
+            ..Fake::default()
+        };
+        let automatic = Fake {
+            automatic: "URL: http://proxy.example/proxy.pac\nEnabled: Yes\n",
+            ..Fake::default()
+        };
+
+        for mac in [password, automatic] {
+            assert!(matches!(
+                Plan::for_port(&mac, 9090, true),
                 Err(SystemProxyError::AlreadyProxied { .. })
             ));
         }
@@ -287,7 +334,7 @@ mod tests {
             ..Fake::default()
         };
 
-        let plan = Plan::for_port(&mac, 9090).unwrap();
+        let plan = Plan::for_port(&mac, 9090, false).unwrap();
 
         assert_eq!(undo(&plan)[1], "-setwebproxystate Wi-Fi off");
     }
@@ -299,7 +346,7 @@ mod tests {
             ..Fake::default()
         };
 
-        let plan = Plan::for_port(&mac, 9090).unwrap();
+        let plan = Plan::for_port(&mac, 9090, false).unwrap();
         plan.apply(&mac).unwrap();
 
         assert_eq!(

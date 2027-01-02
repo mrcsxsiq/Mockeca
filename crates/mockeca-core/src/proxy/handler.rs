@@ -18,9 +18,14 @@ use hudsucker::{
             ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderName,
             HeaderValue, TRANSFER_ENCODING, USER_AGENT,
         },
+        upgrade,
     },
-    hyper_util::client::legacy::{self, connect::HttpInfo},
+    hyper_util::{
+        client::legacy::{self, connect::HttpInfo},
+        rt::TokioIo,
+    },
 };
+use tokio::io::copy_bidirectional;
 
 use super::{
     By, Changes, Decision, DeviceId, DeviceSettings, Event, NetworkProfile, Origin, Shared, Side,
@@ -533,6 +538,32 @@ impl Handler {
         std::future::pending().await
     }
 
+    /// Lets a request go that is not looked into. The tunnel of one would go straight to its
+    /// server, so behind a company proxy it is opened here.
+    async fn pass(&self, request: Request<Body>, host: &str) -> RequestOrResponse {
+        let company = self.shared.company.to(host);
+        let Some(company) = company.filter(|_| request.method() == Method::CONNECT) else {
+            return request.into();
+        };
+        let port = request.uri().port_u16().unwrap_or(443);
+        match company.tunnel(host, port).await {
+            Ok(mut server) => {
+                let app = upgrade::on(request);
+                tokio::spawn(async move {
+                    // Either side may hang up at any time: there is nothing to tell.
+                    if let Ok(app) = app.await {
+                        let _ = copy_bidirectional(&mut TokioIo::new(app), &mut server).await;
+                    }
+                });
+                Response::new(Body::empty()).into()
+            }
+            Err(_) => {
+                let text = "Mockeca could not reach the server through the company proxy.\n";
+                plain(StatusCode::BAD_GATEWAY, text).into()
+            }
+        }
+    }
+
     /// Opens the WebSocket here, so that the app gets the answer of the server and each
     /// message can be seen.
     async fn open_socket(&mut self, request: Request<Body>) -> RequestOrResponse {
@@ -542,7 +573,13 @@ impl Handler {
         let id = exchange.id;
         let device = exchange.device;
         self.shared.log(id, Step::Forwarded);
-        let (response, relay) = match live::open(request, self.shared.upstream.clone()).await {
+        let (response, relay) = match live::open(
+            request,
+            self.shared.upstream.clone(),
+            self.shared.company.clone(),
+        )
+        .await
+        {
             Ok(Opening::Open(response, relay)) => (response, Some(relay)),
             Ok(Opening::Refused(response)) => (response, None),
             Err(reason) => {
@@ -962,7 +999,7 @@ impl HttpHandler for Handler {
         };
         let settings = self.settings_of(ctx);
         if self.shared.paused() || !settings.captured {
-            return req.into();
+            return self.pass(req, &host).await;
         }
 
         if req.method() != Method::CONNECT {
@@ -989,9 +1026,10 @@ impl HttpHandler for Handler {
             HostAction::PassThrough => {
                 let listed = self.shared.hosts().policy.is_listed(&host);
                 if listed || !settings.only_listed_hosts {
+                    let host = host.clone();
                     self.shared.send(Event::PassedThrough { host, listed });
                 }
-                req.into()
+                self.pass(req, &host).await
             }
             // The request that opens a tunnel says nothing; those inside it come next.
             HostAction::Read if req.method() == Method::CONNECT => {

@@ -5,6 +5,7 @@
 //! was: whoever saves, copies or prints them must mask it first (SPEC section 9).
 
 mod certificates;
+mod company;
 mod connector;
 mod gate;
 mod handler;
@@ -18,6 +19,7 @@ mod setup;
 #[cfg(test)]
 mod tests;
 
+pub use company::{BadAddress, CompanyProxy};
 pub use profiles::{DeviceId, DeviceSettings, NetworkProfile};
 pub use repeat::CannotRepeat;
 
@@ -669,6 +671,12 @@ impl RunningProxy {
         self.shared.stopping.store(active, Ordering::Relaxed);
     }
 
+    /// Reaches the servers through the proxy of a company, or directly with `None`. It
+    /// applies to the connections made from now on.
+    pub fn set_company_proxy(&self, proxy: Option<CompanyProxy>) {
+        self.shared.company.set(proxy);
+    }
+
     /// While paused, traffic goes straight to the server: it is not read, reported, mocked or
     /// stopped.
     pub fn set_paused(&self, paused: bool) {
@@ -840,7 +848,8 @@ pub async fn start(
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth();
-    let connector = Connector::new(upstream.clone());
+    let company = company::Route::default();
+    let connector = Connector::new(upstream.clone(), company.clone());
     let upstream = Arc::new(upstream);
 
     refusals::listen();
@@ -867,6 +876,7 @@ pub async fn start(
         events,
         next_id: AtomicU64::new(1),
         upstream: upstream.clone(),
+        company,
         live: Mutex::default(),
         holding: AtomicBool::new(false),
     });
@@ -984,6 +994,7 @@ struct Shared {
     next_id: AtomicU64,
     /// How servers are checked, for the connections the handler opens itself.
     upstream: Arc<ClientConfig>,
+    company: company::Route,
     /// The connections that stay open, by the id of their request.
     live: Mutex<live::Connections>,
     /// Whether the messages of the servers wait to be released.
