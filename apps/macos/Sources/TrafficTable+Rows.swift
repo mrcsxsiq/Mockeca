@@ -69,6 +69,7 @@ extension TrafficTableController: NSTableViewDataSource, NSTableViewDelegate {
         case let .rule(name): String(localized: "The rule \(name)")
         case let .scenario(name): String(localized: "The scenario \(name)")
         case .noMock: String(localized: "The project has no mock for it")
+        case let .network(profile): String(localized: "Lost on the \(profile.title) network of the device")
         }
         cell.show(row.answeredByText, help: explanation)
         return cell

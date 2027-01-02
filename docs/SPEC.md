@@ -157,6 +157,9 @@ The table must stay smooth with 10,000 rows while traffic arrives.
 - **Live messages:** WebSocket and SSE, one message at a time, with direction. Hold messages from the server, edit, release or discard them. Send a new message to the app or to the server, once or every 1 s or 5 s. Drop and reopen the connection. SSE only goes to the app.
 - **Scenarios:** a table with endpoints as rows and scenarios as columns. Rename, duplicate, delete, copy the CLI command.
 - **Devices:** each one can have its own scenario and network profile (Normal, 4G, 3G, Unstable, No internet). Shows whether HTTPS can be read and, if not, why and how to fix it. New devices need approval.
+  - Network profiles, on the hosts Mockeca reads: 4G adds 60 ms and brings the answer at 9 Mbps; 3G adds 300 ms at 1.5 Mbps; Unstable adds 500 ms and loses 1 request in 5; No internet drops every connection, including those to hosts that pass through. A lost request never reaches the server. Uploads are not slowed. **(proposal)**
+  - A device of the network is known by its address and one of this Mac by the port it uses, so the iOS simulators show together as "This Mac". What is chosen for a device (scenario, network, capture) holds until Mockeca quits; its name and approval are kept. **(proposal)**
+  - "Capture from this device" off lets its traffic through unseen, as paused capture does. "Only project hosts" hides the hosts that are not listed, which pass through anyway; it is off until the user turns it on. **(proposal)**
 - **Log:** what the proxy did to each request and why, step by step with times. Filter, search, export. Some errors have a fix button, for example "pass this host through" after certificate pinning is detected.
 - **Import:** HAR, Postman 2.1, OpenAPI, cURL. Preview the items; for endpoints that exist, choose merge, replace or create another. **Export:** Mockeca folder, HAR, OpenAPI, always masked.
 - **Settings:** Proxy, Hosts, Security, Command line, Updates.

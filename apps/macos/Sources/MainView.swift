@@ -16,6 +16,7 @@ struct MainView: View {
             case .endpoints: savedEndpoints
             case .rules: rulesPage
             case .scenarios: scenariosPage
+            case .devices: devicesPage
             default: traffic
             }
         }
@@ -254,6 +255,36 @@ struct MainView: View {
             get: { !capture.pairing.showing && capture[keyPath: message] != nil },
             set: { if !$0, !capture.pairing.showing { capture[keyPath: message] = nil } }
         )
+    }
+}
+
+extension MainView {
+    private var devicesPage: some View {
+        DevicesView(
+            model: capture.roster,
+            scenarios: capture.summary.scenarios,
+            port: capture.listeningPort,
+            paused: capture.paused,
+            connect: { capture.pairing.showing = true },
+            viewTraffic: showTraffic
+        )
+        // A device that was decided about, or a project that changed, changes what is shown.
+        .task(id: "\(capture.projectFolder?.path ?? "") \(capture.revision) \(capture.pairing.decisions)") {
+            await capture.roster.load()
+        }
+        .navigationTitle("Devices")
+        .navigationSubtitle("Each device can have its own scenario and network")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                ConnectButton(capture: capture)
+            }
+        }
+    }
+
+    /// The traffic of one device: its name is what the rows of the table carry.
+    private func showTraffic(of device: Device) {
+        view.device = capture.traffic.name(of: device)
+        capture.page = .traffic
     }
 }
 

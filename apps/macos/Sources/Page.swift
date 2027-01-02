@@ -36,6 +36,9 @@ enum Page: CaseIterable, Identifiable {
 
     /// Whether it has a screen. The others show what is coming.
     var ready: Bool {
-        self == .traffic || self == .endpoints || self == .rules || self == .scenarios
+        switch self {
+        case .traffic, .endpoints, .rules, .scenarios, .devices: true
+        case .liveMessages, .log, .settings: false
+        }
     }
 }

@@ -2,6 +2,38 @@ import Foundation
 
 /// What the popup of a held request asks of the engine.
 extension Capture {
+    /// The tag of a row: sets a breakpoint before the server, or removes those of either side.
+    func toggleBreakpoint(_ breakpoint: Breakpoint) {
+        let sides = [breakpoint.atResponse(false), breakpoint.atResponse(true)]
+        let set = sides.filter(traffic.breakpoints.contains)
+        if set.isEmpty {
+            setBreakpoint(breakpoint, enabled: true)
+        } else {
+            set.forEach { setBreakpoint($0, enabled: false) }
+        }
+    }
+
+    func setBreakpoint(_ breakpoint: Breakpoint, enabled: Bool) {
+        engine?.setBreakpoint(
+            method: breakpoint.method,
+            host: breakpoint.host,
+            path: breakpoint.path,
+            atResponse: breakpoint.atResponse,
+            on: enabled
+        )
+        traffic.setBreakpoint(breakpoint, enabled: enabled)
+    }
+
+    func resume(_ held: HeldRequest) {
+        _ = engine?.continueRequest(id: held.id)
+        traffic.release(held.id)
+    }
+
+    /// Closes the popup of a request the app gave up on.
+    func dismiss(_ held: HeldRequest) {
+        traffic.release(held.id)
+    }
+
     func popupActions(for held: HeldRequest) -> PopupActions {
         PopupActions(
             details: { id in

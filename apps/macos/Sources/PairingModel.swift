@@ -36,6 +36,8 @@ final class PairingModel {
     private(set) var address: NetworkAddress?
     private(set) var asking: [AskingDevice] = []
     private(set) var allowed: [DeviceInfo] = []
+    /// Counts the answers given, which change who is known.
+    private(set) var decisions = 0
     /// Tells the table the name of a device.
     var named: (_ address: String, _ name: String) -> Void = { _, _ in }
 
@@ -73,6 +75,7 @@ final class PairingModel {
     func answer(_ device: AskingDevice, allow: Bool) async {
         asking.removeAll { $0.address == device.address }
         if await actions.decide(device.address, allow) {
+            decisions += 1
             await load()
         }
     }

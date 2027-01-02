@@ -161,6 +161,9 @@
     "<1 ms" : {
 
     },
+    "A device shows here once it is connected or sends a request." : {
+
+    },
     "A path to try" : {
 
     },
@@ -219,6 +222,9 @@
 
     },
     "An Android app also has to allow user certificates in its debug build." : {
+
+    },
+    "An app that pins its certificate still refuses it." : {
 
     },
     "and" : {
@@ -290,7 +296,16 @@
     "Capture" : {
 
     },
+    "Capture from this device" : {
+
+    },
+    "Capture paused" : {
+
+    },
     "Capture paused, traffic passes through" : {
+
+    },
+    "Certificate trusted" : {
 
     },
     "Chance" : {
@@ -354,6 +369,9 @@
 
     },
     "Connect Device…" : {
+
+    },
+    "Connection" : {
 
     },
     "contains" : {
@@ -494,6 +512,9 @@
     "Each column turns on several mocks at once" : {
 
     },
+    "Each device can have its own scenario and network" : {
+
+    },
     "Each project is a folder of JSON files. You can version it in Git and share it with your team." : {
 
     },
@@ -558,6 +579,9 @@
     "Folder" : {
 
     },
+    "Follows the project" : {
+
+    },
     "For %@ %@" : {
       "localizations" : {
         "en" : {
@@ -567,6 +591,9 @@
           }
         }
       }
+    },
+    "Forget" : {
+
     },
     "Format" : {
 
@@ -601,6 +628,9 @@
     "Hosts" : {
 
     },
+    "Hosts that the project does not list pass through without showing" : {
+
+    },
     "How long it applies" : {
 
     },
@@ -611,6 +641,9 @@
 
     },
     "How to respond" : {
+
+    },
+    "HTTPS" : {
 
     },
     "HTTPS rejected at %@" : {
@@ -641,10 +674,19 @@
     "Install the certificate" : {
 
     },
+    "Install the certificate where the app runs and trust it there." : {
+
+    },
     "Invalid JSON on line %lld" : {
 
     },
     "iOS Simulator" : {
+
+    },
+    "iOS Simulator and apps of this Mac" : {
+
+    },
+    "iOS, local network" : {
 
     },
     "iOS, URLSessionConfiguration" : {
@@ -689,6 +731,9 @@
     "Kind of device" : {
 
     },
+    "Last request: %@" : {
+
+    },
     "less than" : {
 
     },
@@ -714,7 +759,13 @@
     "Live messages" : {
 
     },
+    "Local network" : {
+
+    },
     "Log" : {
+
+    },
+    "Lost on the %@ network of the device" : {
 
     },
     "Match by" : {
@@ -793,6 +844,9 @@
     "Name the header, parameter or cookie. The rule is saved once it has a name." : {
 
     },
+    "Network" : {
+
+    },
     "Network error, no status or body." : {
 
     },
@@ -844,10 +898,19 @@
     "No delay" : {
 
     },
+    "No device yet" : {
+
+    },
     "No file" : {
 
     },
     "No headers." : {
+
+    },
+    "No HTTPS request read yet" : {
+
+    },
+    "No internet" : {
 
     },
     "No match" : {
@@ -904,6 +967,12 @@
     "No request matches" : {
 
     },
+    "No request through the proxy yet" : {
+
+    },
+    "No request yet" : {
+
+    },
     "No requests" : {
 
     },
@@ -940,10 +1009,22 @@
     "None yet." : {
 
     },
+    "Normal" : {
+
+    },
+    "Not allowed" : {
+
+    },
+    "Not allowed to use the proxy" : {
+
+    },
     "Not listening" : {
 
     },
     "Not read" : {
+
+    },
+    "Not trusted" : {
 
     },
     "Nothing reaches the server. The app gets the error." : {
@@ -958,7 +1039,16 @@
     "OK" : {
 
     },
+    "On Android, an app accepts user certificates only when its debug build allows it. Put this in network_security_config:" : {
+
+    },
+    "On the device, turn on full trust in Settings, General, About, Certificate Trust Settings." : {
+
+    },
     "Only once" : {
+
+    },
+    "Only project hosts" : {
 
     },
     "Only what you save" : {
@@ -1066,6 +1156,9 @@
     "Preview with sample values" : {
 
     },
+    "Problem" : {
+
+    },
     "Project rules" : {
 
     },
@@ -1096,6 +1189,9 @@
     "Random ID" : {
 
     },
+    "Reaches the Mac over the network" : {
+
+    },
     "Read" : {
 
     },
@@ -1103,6 +1199,9 @@
 
     },
     "Read only" : {
+
+    },
+    "Reading" : {
 
     },
     "Real server" : {
@@ -1145,6 +1244,15 @@
 
     },
     "Remove this breakpoint" : {
+
+    },
+    "Rename" : {
+
+    },
+    "Rename Device" : {
+
+    },
+    "Rename…" : {
 
     },
     "Repeat" : {
@@ -1250,6 +1358,9 @@
 
     },
     "Rules in %@" : {
+
+    },
+    "Runs on this Mac" : {
 
     },
     "Save" : {
@@ -1445,6 +1556,9 @@
     "Syntax colors" : {
 
     },
+    "Test Again" : {
+
+    },
     "Test with" : {
 
     },
@@ -1458,6 +1572,12 @@
 
     },
     "The app did not accept the Mockeca certificate. Either the device does not trust it yet, or the app only accepts the original certificate from this server (certificate pinning)." : {
+
+    },
+    "The app does not accept the certificate" : {
+
+    },
+    "The app does not trust the certificate" : {
 
     },
     "The app gave up waiting" : {
@@ -1499,6 +1619,9 @@
     "The details of this request are no longer kept." : {
 
     },
+    "The device is asked about again the next time it tries" : {
+
+    },
     "The file is copied into the project folder. Its type goes in the Content-Type header." : {
 
     },
@@ -1515,6 +1638,9 @@
 
     },
     "The next call is the first step again" : {
+
+    },
+    "The next request says whether the certificate is accepted" : {
 
     },
     "The phone needs to reach %@." : {
@@ -1658,6 +1784,9 @@
     "Unmatched requests in %@" : {
 
     },
+    "Unstable" : {
+
+    },
     "URL parameter" : {
 
     },
@@ -1676,6 +1805,9 @@
     "Use this response" : {
 
     },
+    "Using the proxy on port %@" : {
+
+    },
     "Valid JSON" : {
 
     },
@@ -1683,6 +1815,9 @@
 
     },
     "Value of %@" : {
+
+    },
+    "View in Traffic" : {
 
     },
     "Wait" : {

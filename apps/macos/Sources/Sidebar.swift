@@ -49,7 +49,7 @@ struct Sidebar: View {
         case .endpoints: count = Int(capture.summary.endpoints)
         case .rules: count = Int(capture.summary.rules)
         case .scenarios: count = capture.summary.scenarios.count
-        case .devices: count = capture.devices.count
+        case .devices: count = capture.roster.devices.count
         case .liveMessages, .log, .settings: return nil
         }
         return Text(count, format: .number)
