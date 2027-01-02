@@ -29,10 +29,18 @@ struct ImportView: View {
         )
         .fileImporter(
             isPresented: $choosing,
-            allowedContentTypes: [UTType(filenameExtension: "har") ?? .json, .json]
+            allowedContentTypes: fileTypes
         ) { result in
             guard case let .success(url) = result else { return }
             Task { await model.read(url) }
+        }
+    }
+
+    private var fileTypes: [UTType] {
+        switch model.source {
+        case .har: [UTType(filenameExtension: "har") ?? .json, .json]
+        case .openApi: [.yaml, .json]
+        case .postman, .curl: [.json]
         }
     }
 
@@ -40,6 +48,8 @@ struct ImportView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 card(.har, name: "HAR", detail: "Recorded HTTP sessions")
+                card(.postman, name: "Postman", detail: "Collection v2.1")
+                card(.openApi, name: "OpenAPI", detail: "YAML or JSON")
                 card(.curl, name: "cURL", detail: "Paste the command")
             }
             if model.source == .curl {
@@ -55,13 +65,7 @@ struct ImportView: View {
                     if let name = model.fileName {
                         Text(verbatim: name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
                         if let preview = model.preview {
-                            Text(
-                                """
-                                ^[\(Int(preview.requests)) request](inflect: true), \
-                                ^[\(preview.items.count) endpoint](inflect: true)
-                                """
-                            )
-                            .foregroundStyle(.secondary)
+                            summary(of: preview).foregroundStyle(.secondary)
                         }
                     } else {
                         Text("No file chosen").foregroundStyle(.secondary)
@@ -73,6 +77,24 @@ struct ImportView: View {
         }
     }
 
+    /// What the file holds.
+    private func summary(of preview: ImportPreview) -> Text {
+        let requests = Int(preview.requests)
+        switch model.source {
+        case .openApi:
+            return Text("^[\(requests) operation](inflect: true)")
+        case .postman:
+            return Text("^[\(requests) request](inflect: true)")
+        case .har, .curl:
+            return Text(
+                """
+                ^[\(requests) request](inflect: true), \
+                ^[\(preview.items.count) endpoint](inflect: true)
+                """
+            )
+        }
+    }
+
     private func card(_ source: ImportSource, name: String, detail: LocalizedStringKey) -> some View {
         let chosen = model.source == source
         return Button {
@@ -80,10 +102,10 @@ struct ImportView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name).fontWeight(.semibold)
-                Text(detail).font(.callout).foregroundStyle(.secondary)
+                Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(2)
             }
             .padding(10)
-            .frame(width: 180, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(chosen ? AnyShapeStyle(.tint.opacity(0.14)) : AnyShapeStyle(.clear))
             .overlay {
                 RoundedRectangle(cornerRadius: 7)
@@ -92,19 +114,25 @@ struct ImportView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    private var invitation: LocalizedStringKey {
+        switch model.source {
+        case .har: "Choose a HAR file to see its endpoints."
+        case .postman: "Choose a Postman collection to see its endpoints."
+        case .openApi: "Choose an OpenAPI file to see its endpoints."
+        case .curl: "Paste a cURL command to see the endpoint."
+        }
     }
 
     private var content: some View {
         VStack(spacing: 0) {
             if model.items.isEmpty {
-                Text(
-                    model.source == .curl
-                        ? "Paste a cURL command to see the endpoint."
-                        : "Choose a HAR file to see its endpoints."
-                )
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(invitation)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     ForEach(Array(model.items.enumerated()), id: \.offset) { index, item in
@@ -163,31 +191,70 @@ struct ImportView: View {
     }
 
     private func detail(of item: ImportItem) -> Text {
-        guard model.source == .curl else {
-            return Text("^[\(Int(item.responses)) response](inflect: true)")
+        let responses = Int(item.responses)
+        switch model.source {
+        case .har:
+            return Text("^[\(responses) response](inflect: true)")
+        case .postman:
+            return responses == 0
+                ? Text("No example")
+                : Text("^[\(responses) example](inflect: true)")
+        case .openApi:
+            return item.statuses.isEmpty
+                ? Text("No response")
+                : Text(verbatim: item.statuses.map(String.init).joined(separator: ", "))
+        case .curl:
+            let headers = Text("^[\(Int(item.headers)) header](inflect: true)")
+            return item.hasBody ? Text("\(headers), with body") : headers
         }
-        let headers = Text("^[\(Int(item.headers)) header](inflect: true)")
-        return item.hasBody ? Text("\(headers), with body") : headers
     }
 
-    /// What is hidden or left behind.
+    /// What is done with the file, what is hidden and what is left behind.
     private var note: Text? {
         guard let preview = model.preview else { return nil }
-        let secrets = preview.tokens + preview.cookies > 0
         if model.source == .curl {
-            return secrets
+            return preview.tokens + preview.cookies > 0
                 ? Text("Only the method and address are saved: the secrets are left out.")
                 : Text("Only the method and address are saved.")
         }
-        let hidden = Text(
-            """
-            ^[\(Int(preview.tokens)) secret](inflect: true) and \
-            ^[\(Int(preview.cookies)) cookie](inflect: true) will be hidden.
-            """
-        )
-        guard preview.skipped > 0 else { return secrets ? hidden : nil }
-        let skipped = Text("^[\(Int(preview.skipped)) response](inflect: true) left out: not text, or too many.")
-        return secrets ? Text("\(hidden) \(skipped)") : skipped
+        var parts: [Text] = []
+        if model.source == .postman {
+            parts.append(Text("Collection variables are filled in."))
+        } else if model.source == .openApi {
+            parts.append(Text("Bodies are the examples of the file, or made from its schemas."))
+        }
+        if let hidden = hidden(in: preview) {
+            parts.append(hidden)
+        }
+        if preview.skipped > 0 {
+            let skipped = Int(preview.skipped)
+            parts.append(Text("^[\(skipped) response](inflect: true) left out: not text, or too many."))
+        }
+        guard let first = parts.first else { return nil }
+        return parts.dropFirst().reduce(first) { joined, part in Text("\(joined) \(part)") }
+    }
+}
+
+extension ImportView {
+    /// How many secrets and cookies are hidden, if any.
+    private func hidden(in preview: ImportPreview) -> Text? {
+        let secrets = Int(preview.tokens)
+        let cookies = Int(preview.cookies)
+        switch (secrets > 0, cookies > 0) {
+        case (true, true):
+            return Text(
+                """
+                ^[\(secrets) secret](inflect: true) and \
+                ^[\(cookies) cookie](inflect: true) will be hidden.
+                """
+            )
+        case (true, false):
+            return Text("^[\(secrets) secret](inflect: true) will be hidden.")
+        case (false, true):
+            return Text("^[\(cookies) cookie](inflect: true) will be hidden.")
+        case (false, false):
+            return nil
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 //! Endpoints read from a file or a command, shown before they are added to the open project.
 
 use mockeca_core::{
-    import::{self, Found, Source, Way},
+    import::{self, Found, Item, Source, Way},
     mask::Mask,
     project::Project,
 };
@@ -12,6 +12,8 @@ use crate::{Engine, EngineError, failed, lock};
 pub enum ImportSource {
     Har,
     Curl,
+    Postman,
+    OpenApi,
 }
 
 impl From<ImportSource> for Source {
@@ -19,6 +21,8 @@ impl From<ImportSource> for Source {
         match source {
             ImportSource::Har => Self::Har,
             ImportSource::Curl => Self::Curl,
+            ImportSource::Postman => Self::Postman,
+            ImportSource::OpenApi => Self::OpenApi,
         }
     }
 }
@@ -26,9 +30,12 @@ impl From<ImportSource> for Source {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ImportItem {
     pub method: String,
+    /// Empty when the endpoint is the same on every host.
     pub host: String,
     pub path: String,
     pub responses: u32,
+    /// The status of each response, each one once.
+    pub statuses: Vec<u16>,
     /// Of the request of a command.
     pub headers: u32,
     pub has_body: bool,
@@ -75,15 +82,27 @@ fn count(number: usize) -> u32 {
     u32::try_from(number).unwrap_or(u32::MAX)
 }
 
+fn statuses(item: &Item) -> Vec<u16> {
+    let mut statuses: Vec<u16> = item
+        .responses
+        .iter()
+        .filter_map(|mock| mock.status)
+        .collect();
+    statuses.sort_unstable();
+    statuses.dedup();
+    statuses
+}
+
 fn preview(found: Found, project: &Project) -> ImportPreview {
     let items = found
         .items
         .iter()
         .map(|item| ImportItem {
             method: item.method.clone(),
-            host: item.host.clone(),
+            host: item.host.clone().unwrap_or_default(),
             path: item.path.clone(),
             responses: count(item.responses.len()),
+            statuses: statuses(item),
             headers: count(item.headers),
             has_body: item.has_body,
             exists: project.endpoint_of(item).is_some(),

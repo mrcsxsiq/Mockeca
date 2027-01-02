@@ -43,6 +43,13 @@ struct ImportViewTests {
         await model.read(har)
         try await laidOut(model)
 
+        for format in [ImportSource.postman, .openApi] {
+            await model.pick(format)
+            try await laidOut(model)
+            await model.read(har)
+            try await laidOut(model)
+        }
+
         await model.pick(.curl)
         model.command = "curl https://api.example.com/v1/orders"
         await model.refresh()

@@ -10,12 +10,12 @@ final class FakeImport {
     var found = ImportPreview(
         items: [
             ImportItem(
-                method: "GET", host: "api.example.com", path: "/v1/orders", responses: 9, headers: 0,
-                hasBody: false, exists: true
+                method: "GET", host: "api.example.com", path: "/v1/orders", responses: 9,
+                statuses: [200, 401], headers: 0, hasBody: false, exists: true
             ),
             ImportItem(
-                method: "POST", host: "api.example.com", path: "/v1/payments", responses: 1, headers: 2,
-                hasBody: true, exists: false
+                method: "POST", host: "", path: "/v1/payments", responses: 0,
+                statuses: [], headers: 2, hasBody: true, exists: false
             ),
         ],
         requests: 10, tokens: 3, cookies: 2, skipped: 1
@@ -115,6 +115,28 @@ struct ImportModelTests {
         await model.read(har)
 
         #expect(model.problem == "This is not a HAR file with HTTP requests.")
+    }
+
+    @Test func eachFormatKeepsItsOwnFileAndHasItsOwnRefusal() async throws {
+        let model = model()
+        let har = try file("{}")
+        defer { try? FileManager.default.removeItem(at: har) }
+        await model.read(har)
+
+        await model.pick(.postman)
+        #expect(model.fileName == nil)
+        #expect(model.items.isEmpty)
+        engine.refuses = true
+        await model.read(har)
+        #expect(model.problem == "This is not a Postman collection of version 2.")
+        await model.pick(.openApi)
+        await model.read(har)
+        #expect(model.problem == "This is not an OpenAPI 3 file.")
+
+        engine.refuses = false
+        await model.pick(.har)
+        #expect(model.fileName == har.lastPathComponent)
+        #expect(model.items.count == 2)
     }
 
     @Test func aFailureToAddKeepsTheSheetAndEachSourceHasItsOwnText() async throws {

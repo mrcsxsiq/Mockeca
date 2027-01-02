@@ -191,6 +191,9 @@
     "%lld s" : {
 
     },
+    "^[%lld cookie](inflect: true) will be hidden." : {
+
+    },
     "^[%lld endpoint](inflect: true), ^[%lld rule](inflect: true)" : {
       "localizations" : {
         "en" : {
@@ -202,6 +205,9 @@
       }
     },
     "^[%lld error](inflect: true)" : {
+
+    },
+    "^[%lld example](inflect: true)" : {
 
     },
     "^[%lld header](inflect: true)" : {
@@ -217,6 +223,9 @@
 
     },
     "^[%lld more request](inflect: true) waiting" : {
+
+    },
+    "^[%lld operation](inflect: true)" : {
 
     },
     "^[%lld permission](inflect: true) left" : {
@@ -253,6 +262,9 @@
           }
         }
       }
+    },
+    "^[%lld secret](inflect: true) will be hidden." : {
+
     },
     "<1 ms" : {
 
@@ -404,6 +416,9 @@
     "Binary message" : {
 
     },
+    "Bodies are the examples of the file, or made from its schemas." : {
+
+    },
     "Body" : {
 
     },
@@ -458,7 +473,13 @@
     "Choose a HAR file to see its endpoints." : {
 
     },
+    "Choose a Postman collection to see its endpoints." : {
+
+    },
     "Choose a project folder, such as Name.mockeca." : {
+
+    },
+    "Choose an OpenAPI file to see its endpoints." : {
 
     },
     "Choose columns" : {
@@ -483,6 +504,12 @@
 
     },
     "Close Project" : {
+
+    },
+    "Collection v2.1" : {
+
+    },
+    "Collection variables are filled in." : {
 
     },
     "Columns" : {
@@ -1204,6 +1231,9 @@
     "No device yet" : {
 
     },
+    "No example" : {
+
+    },
     "No file" : {
 
     },
@@ -1289,6 +1319,9 @@
 
     },
     "No requests" : {
+
+    },
+    "No response" : {
 
     },
     "No response yet." : {
@@ -2233,6 +2266,12 @@
     "This is not a HAR file with HTTP requests." : {
 
     },
+    "This is not a Postman collection of version 2." : {
+
+    },
+    "This is not an OpenAPI 3 file." : {
+
+    },
     "this Mac" : {
 
     },
@@ -2450,6 +2489,9 @@
 
     },
     "With the mocks off, everything goes to the server" : {
+
+    },
+    "YAML or JSON" : {
 
     },
     "your answer at the breakpoint" : {

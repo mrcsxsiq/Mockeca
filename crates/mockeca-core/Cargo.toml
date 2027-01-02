@@ -29,6 +29,7 @@ thiserror = "2"
 time = { version = "0.3", features = ["formatting"] }
 tokio = { version = "1", features = ["fs", "net", "rt", "sync", "time"] }
 tower-service = "0.3"
+yaml-rust2 = { version = "0.13", default-features = false }
 
 [dev-dependencies]
 futures-util = "0.3"

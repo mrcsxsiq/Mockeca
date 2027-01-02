@@ -21,16 +21,20 @@ final class ImportModel {
     var actions = ImportActions.none
     private(set) var source = ImportSource.har
     var command = ""
-    private(set) var fileName: String?
-    private var file = ""
+    /// The file chosen for each format, which is of no use to the others.
+    private var files: [ImportSource: (name: String, text: String)] = [:]
     private(set) var preview: ImportPreview?
     private(set) var problem: String?
     private(set) var adding = false
     var unchecked: Set<Int> = []
     var ways: [Int: ImportWay] = [:]
 
+    var fileName: String? {
+        files[source]?.name
+    }
+
     var text: String {
-        source == .curl ? command : file
+        source == .curl ? command : files[source]?.text ?? ""
     }
 
     var items: [ImportItem] {
@@ -50,8 +54,7 @@ final class ImportModel {
     func reset() {
         source = .har
         command = ""
-        fileName = nil
-        file = ""
+        files = [:]
         show(nil)
     }
 
@@ -77,8 +80,7 @@ final class ImportModel {
             show(nil, problem: String(localized: "The file could not be read as text."))
             return
         }
-        fileName = url.lastPathComponent
-        file = text
+        files[source] = (url.lastPathComponent, text)
         await refresh()
     }
 
@@ -125,6 +127,8 @@ final class ImportModel {
         switch source {
         case .har: String(localized: "This is not a HAR file with HTTP requests.")
         case .curl: String(localized: "No cURL command with an address was found here.")
+        case .postman: String(localized: "This is not a Postman collection of version 2.")
+        case .openApi: String(localized: "This is not an OpenAPI 3 file.")
         }
     }
 }
