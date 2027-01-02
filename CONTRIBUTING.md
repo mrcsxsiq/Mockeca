@@ -1,6 +1,6 @@
 # Contributing
 
-Outside code contributions are not accepted for now. Bug reports and ideas are welcome as issues.
+Outside code contributions are not accepted for now. Bug reports and feature requests are welcome as issues.
 
 ## Branches
 
