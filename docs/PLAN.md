@@ -63,11 +63,15 @@ WebSocket and SSE, the step-by-step log, HAR, Postman, OpenAPI, cURL.
 
 Settings, updates, notarized build, the help text.
 
-## Targets **(proposal: measure in M1 and adjust)**
+## Targets
 
-| What | Target |
-|---|---|
-| Launch to usable window | under 1 s |
-| Memory, idle | under 150 MB |
-| Time added per passed-through request | under 5 ms on the same machine |
-| Download size | under 30 MB |
+| What | Target | Measured |
+|---|---|---|
+| Launch to usable window | under 1 s | 0.5 s; 0.7 s for the first launch of a build, which makes the certificate |
+| Memory, idle | under 150 MB | 75 MB |
+| Time added per passed-through request | under 5 ms on the same machine | 0.05 ms on a kept connection, 0.3 ms with a new one; 0.07 ms for a request that is read |
+| Download size | under 30 MB | 16 MB |
+
+Measured on 2 January 2027 on an Apple M3 Max with macOS 27, with the release build of 0.1.0 plus the `mockeca` command. Memory was read 20 s after the window showed, with the first-run sheet open and no device connected. The launches were not made after a restart of the Mac. The times per request are medians of 300 requests over loopback.
+
+To measure again: `swift scripts/measure-app.swift Mockeca.app` for the app, `cargo test --release -p mockeca-core --test performance -- --ignored --nocapture` for the proxy, and the size of the disk image that `scripts/package-dmg.sh` writes.
