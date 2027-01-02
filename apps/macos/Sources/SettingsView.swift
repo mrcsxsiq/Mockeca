@@ -2,12 +2,19 @@ import SwiftUI
 
 /// The Settings window (screens 26 to 30).
 struct SettingsView: View {
-    let model: SettingsModel
+    let capture: Capture
 
     var body: some View {
         TabView {
             Tab("Proxy", systemImage: "network") {
-                ProxySettingsView(model: model)
+                ProxySettingsView(model: capture.settings)
+            }
+            Tab("Hosts", systemImage: "server.rack") {
+                HostsSettingsView(
+                    model: capture.hosts,
+                    refusal: capture.traffic.refusal,
+                    passThrough: { capture.passThrough(host: $0) }
+                )
             }
         }
         .frame(width: 640)

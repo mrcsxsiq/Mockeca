@@ -36,6 +36,17 @@ impl HostPolicy {
         Self { listed: Vec::new() }
     }
 
+    /// What is listed, in the order it was.
+    pub fn listed(&self) -> impl Iterator<Item = (&str, HostAction)> {
+        let listed = self.listed.iter();
+        listed.map(|(pattern, action)| (pattern.as_str(), *action))
+    }
+
+    pub fn remove(&mut self, pattern: &str) {
+        let pattern = normalized(pattern);
+        self.listed.retain(|(listed, _)| *listed != pattern);
+    }
+
     /// Lists `pattern`: a host, or `*.` and a domain for all of its subdomains.
     pub fn set(&mut self, pattern: &str, action: HostAction) {
         let pattern = normalized(pattern);
@@ -73,7 +84,7 @@ impl HostPolicy {
 }
 
 /// Names are compared without case, brackets of IPv6 addresses or the final dot.
-fn normalized(host: &str) -> String {
+pub(crate) fn normalized(host: &str) -> String {
     host.trim_start_matches('[')
         .trim_end_matches(']')
         .trim_end_matches('.')

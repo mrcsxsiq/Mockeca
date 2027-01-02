@@ -4,7 +4,11 @@ mod common;
 
 use common::Bench;
 use hyper::Version;
-use mockeca_core::{hosts::HostAction, proxy::Event};
+use mockeca_core::{
+    hosts::HostAction,
+    project::Project,
+    proxy::{Event, HostSource},
+};
 use tokio::net::TcpStream;
 
 #[tokio::test]
@@ -78,4 +82,80 @@ async fn only_as_many_exchanges_as_chosen_are_remembered() {
 
     assert!(bench.running.record(first).is_none());
     assert!(bench.running.record(second).is_some());
+}
+
+#[tokio::test]
+async fn each_listed_host_says_why_and_can_be_taken_off() {
+    let bench = Bench::start("*.Shop.example", HostAction::Read).await;
+    let running = &bench.running;
+
+    running.set_user_hosts(
+        vec![
+            ("ads.example.net".into(), HostAction::Block),
+            ("*.apple.com".into(), HostAction::Read),
+        ],
+        vec!["*.googleapis.com".into()],
+    );
+
+    let rules: Vec<_> = running
+        .host_rules()
+        .into_iter()
+        .map(|rule| (rule.pattern, rule.action, rule.source))
+        .collect();
+    assert_eq!(
+        rules,
+        [
+            ("*.apple.com".into(), HostAction::Read, HostSource::Default),
+            (
+                "*.shop.example".into(),
+                HostAction::Read,
+                HostSource::Default
+            ),
+            (
+                "ads.example.net".into(),
+                HostAction::Block,
+                HostSource::User
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_host_of_the_project_is_changed_in_its_file() {
+    let bench = Bench::start("localhost", HostAction::Read).await;
+    let name = format!("mockeca-settings-{}", std::process::id());
+    let folder = std::env::temp_dir().join(name);
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut project = Project::default();
+    project.set_host("api.shop.example", Some(HostAction::Read));
+    project.save(&folder).unwrap();
+    bench.running.set_project(project, folder.clone());
+
+    bench
+        .running
+        .set_project_host("API.shop.example", Some(HostAction::Block))
+        .unwrap();
+
+    let read = Project::load(&folder).unwrap();
+    assert_eq!(read.settings.hosts.len(), 1);
+    assert_eq!(read.settings.hosts[0].action, HostAction::Block);
+    let first = &bench.running.host_rules()[0];
+    assert_eq!(
+        (first.action, first.source),
+        (HostAction::Block, HostSource::Project)
+    );
+
+    bench
+        .running
+        .set_project_host("api.shop.example", None)
+        .unwrap();
+    assert!(Project::load(&folder).unwrap().settings.hosts.is_empty());
+    assert!(
+        bench
+            .running
+            .host_rules()
+            .iter()
+            .all(|rule| rule.source != HostSource::Project)
+    );
+    std::fs::remove_dir_all(folder).unwrap();
 }

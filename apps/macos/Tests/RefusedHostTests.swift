@@ -28,7 +28,10 @@ struct RefusedHostTests {
         let traffic = TrafficModel()
         traffic.apply([refusal(trusted: true)])
 
+        #expect(traffic.refusal?.host == "payments.example.com")
+
         traffic.markPassedThrough(host: "payments.example.com")
+        #expect(traffic.refusal == nil)
         #expect(traffic.rows.map(\.outcome) == [.notRead])
 
         traffic.markRead(host: "payments.example.com")
