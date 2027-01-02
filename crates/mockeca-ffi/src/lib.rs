@@ -38,6 +38,7 @@ mod profiles;
 mod recordings;
 mod rules;
 mod scenarios;
+mod security;
 mod setup;
 mod steps;
 
@@ -217,6 +218,11 @@ pub enum TrafficEvent {
     },
     /// A device of the network that the user did not decide about tried to use the proxy.
     DeviceAsks {
+        address: String,
+        name: String,
+    },
+    /// A device of the network was allowed without asking, as every one is.
+    DeviceJoined {
         address: String,
         name: String,
     },
@@ -468,6 +474,10 @@ impl TrafficEvent {
             Event::PassedThrough { host, listed } => Self::PassedThrough { host, listed },
             Event::Blocked { host } => Self::Blocked { host },
             Event::DeviceAsks { address, name } => Self::DeviceAsks {
+                address: address.to_string(),
+                name,
+            },
+            Event::DeviceJoined { address, name } => Self::DeviceJoined {
                 address: address.to_string(),
                 name,
             },

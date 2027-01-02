@@ -123,6 +123,41 @@ async fn a_device_carries_nothing_until_it_is_allowed() {
 }
 
 #[tokio::test]
+async fn without_approval_a_new_device_joins_and_is_said_once() {
+    let (running, mut events) = proxy().await;
+    let phone = IpAddr::from([192, 168, 0, 52]);
+    let shared = running.shared.clone();
+    running.set_only_approved(false);
+
+    let first = gate(
+        &shared,
+        asked(phone, Method::GET, "http://api.example.com/"),
+    )
+    .await;
+    let second = gate(
+        &shared,
+        asked(phone, Method::GET, "http://api.example.com/"),
+    )
+    .await;
+
+    assert!(first.is_none() && second.is_none());
+    let name = "iPhone, iOS 26".to_owned();
+    assert_eq!(
+        events.try_recv().unwrap(),
+        Event::DeviceJoined {
+            address: phone,
+            name
+        }
+    );
+    assert!(events.try_recv().is_err(), "joined twice");
+    assert!(running.known_devices()[0].allowed);
+    // What only this Mac can reach stays so.
+    let mine = gate(&shared, asked(phone, Method::GET, "http://127.0.0.1:3000/")).await;
+    assert_eq!(mine.unwrap().status(), StatusCode::FORBIDDEN);
+    running.stop().await;
+}
+
+#[tokio::test]
 async fn this_mac_is_never_asked_about() {
     let (running, mut events) = proxy().await;
     let here = IpAddr::from([127, 0, 0, 1]);

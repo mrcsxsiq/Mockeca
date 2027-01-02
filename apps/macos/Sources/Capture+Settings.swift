@@ -47,6 +47,8 @@ extension Capture {
         engine.setHttp2(on: settings.http2)
         hosts.actions = hostActions
         hosts.apply()
+        security.actions = securityActions
+        security.apply()
         live.enabled = settings.liveMessages
         keep(settings.kept)
         // Before the proxy of macOS, which it may then replace.

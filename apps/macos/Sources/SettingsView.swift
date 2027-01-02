@@ -16,6 +16,9 @@ struct SettingsView: View {
                     passThrough: { capture.passThrough(host: $0) }
                 )
             }
+            Tab("Security", systemImage: "lock.shield") {
+                SecuritySettingsView(model: capture.security, projectOpen: capture.projectFolder != nil)
+            }
         }
         .frame(width: 640)
     }

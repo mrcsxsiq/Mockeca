@@ -310,6 +310,11 @@ pub enum Event {
         address: IpAddr,
         name: String,
     },
+    /// A device of the network was allowed without asking, as every one is.
+    DeviceJoined {
+        address: IpAddr,
+        name: String,
+    },
     /// A WebSocket or a stream of events is open, under the id of the request that asked for
     /// it. Its messages follow.
     Opened {
@@ -864,8 +869,21 @@ impl RunningProxy {
     }
 
     /// The certificate that devices install, as PEM.
-    pub fn certificate_pem(&self) -> &str {
-        &self.shared.certificate_pem
+    pub fn certificate_pem(&self) -> String {
+        self.shared.certificate_pem()
+    }
+
+    /// Signs with another authority from now on. Devices have to trust its certificate.
+    pub fn set_authority(&self, authority: CertificateAuthority) {
+        let pem = self.shared.certificate_pem.write();
+        let mut pem = pem.unwrap_or_else(PoisonError::into_inner);
+        authority.certificate_pem().clone_into(&mut pem);
+        self.server.certificates.set_authority(authority);
+    }
+
+    /// Asks the user about each new device of the network, or allows them all.
+    pub fn set_only_approved(&self, only_approved: bool) {
+        self.shared.approvals().set_open(!only_approved);
     }
 
     /// Names a device of the network that the user decided about.
@@ -923,7 +941,7 @@ pub async fn start(
     refusals::listen();
     let listener = TcpListener::bind(config.listen).await?;
     let shared = Arc::new(Shared {
-        certificate_pem: config.authority.certificate_pem().to_owned(),
+        certificate_pem: RwLock::new(config.authority.certificate_pem().to_owned()),
         approvals: Mutex::default(),
         network: Mutex::default(),
         ports: Mutex::default(),
@@ -1085,7 +1103,7 @@ impl Hosts {
 
 struct Shared {
     /// The certificate devices install.
-    certificate_pem: String,
+    certificate_pem: RwLock<String>,
     approvals: Mutex<Approvals>,
     /// The address of this Mac on the local network, while the proxy is open to it.
     network: Mutex<Option<IpAddr>>,
@@ -1184,6 +1202,11 @@ impl Shared {
             via,
             trusted,
         });
+    }
+
+    fn certificate_pem(&self) -> String {
+        let pem = self.certificate_pem.read();
+        pem.unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn approvals(&self) -> MutexGuard<'_, Approvals> {

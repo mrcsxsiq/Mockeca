@@ -99,6 +99,11 @@ impl Devices {
 
     /// The proxy moved. Call [`Devices::disconnect`] first: what is connected points at the
     /// old port.
+    /// What devices connected from now on must trust.
+    pub fn set_certificate(&mut self, certificate_pem: String) {
+        self.certificate_pem = certificate_pem;
+    }
+
     pub fn set_port(&mut self, port: u16) {
         self.port = port;
     }

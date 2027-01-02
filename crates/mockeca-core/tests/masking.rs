@@ -124,3 +124,20 @@ fn everything_in(folder: &Path) -> String {
     }
     text
 }
+
+#[test]
+fn a_project_adds_names_to_hide_and_a_default_one_stays() {
+    let mut project = Project::default();
+
+    project.set_hidden(" X-Session ", true);
+    project.set_hidden("x-session", true);
+    project.set_hidden("Authorization", true);
+    project.set_hidden("  ", true);
+    assert_eq!(project.settings.mask, ["x-session"]);
+
+    project.set_hidden("authorization", false);
+    assert!(Mask::with(&project.settings.mask).hides("Authorization"));
+
+    project.set_hidden("X-SESSION", false);
+    assert!(project.settings.mask.is_empty());
+}

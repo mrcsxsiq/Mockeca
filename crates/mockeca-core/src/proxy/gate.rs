@@ -32,9 +32,16 @@ pub(super) async fn gate(shared: &Shared, asked: Asked) -> Option<Response<Body>
     } else {
         Verdict::Allowed
     };
-    if let Verdict::Ask(name) = &verdict {
-        let (address, name) = (device, name.clone());
-        shared.send(Event::DeviceAsks { address, name });
+    match &verdict {
+        Verdict::Ask(name) => shared.send(Event::DeviceAsks {
+            address: device,
+            name: name.clone(),
+        }),
+        Verdict::Joined(name) => shared.send(Event::DeviceJoined {
+            address: device,
+            name: name.clone(),
+        }),
+        Verdict::Allowed | Verdict::Refused => {}
     }
 
     // The certificate is for whoever asks: a device installs it before it is allowed.
@@ -43,13 +50,10 @@ pub(super) async fn gate(shared: &Shared, asked: Asked) -> Option<Response<Body>
             return Some(refusal("This is the Mockeca proxy.\n"));
         }
         let agent = agent.unwrap_or_default();
-        return Some(setup::page(
-            asked.uri.path(),
-            agent,
-            &shared.certificate_pem,
-        ));
+        let certificate = shared.certificate_pem();
+        return Some(setup::page(asked.uri.path(), agent, &certificate));
     }
-    if verdict != Verdict::Allowed {
+    if !matches!(verdict, Verdict::Allowed | Verdict::Joined(_)) {
         return Some(refusal(
             "This device waits to be allowed in Mockeca, on the Mac.\n",
         ));

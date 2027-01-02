@@ -72,6 +72,12 @@ final class PairingModel {
         }
     }
 
+    /// A device was let in without asking, as every one is.
+    func joined() async {
+        decisions += 1
+        await load()
+    }
+
     func answer(_ device: AskingDevice, allow: Bool) async {
         asking.removeAll { $0.address == device.address }
         if await actions.decide(device.address, allow) {

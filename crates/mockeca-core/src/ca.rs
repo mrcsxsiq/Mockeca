@@ -53,6 +53,12 @@ impl CertificateAuthority {
         }
     }
 
+    /// Makes a new authority and keeps it in `store`, in place of the one there. Devices that
+    /// trust the old one have to trust this one.
+    pub fn replace(store: &dyn SecretStore) -> Result<Self, CertificateError> {
+        Self::create(store)
+    }
+
     /// The certificate that devices must trust, as PEM.
     pub fn certificate_pem(&self) -> &str {
         &self.pem

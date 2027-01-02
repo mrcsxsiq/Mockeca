@@ -3,7 +3,7 @@
 use std::{
     collections::HashMap,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, PoisonError, RwLock,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -22,7 +22,7 @@ use crate::ca::CertificateAuthority;
 pub struct Certificates(Arc<Kept>);
 
 struct Kept {
-    authority: CertificateAuthority,
+    authority: RwLock<CertificateAuthority>,
     provider: Arc<CryptoProvider>,
     cache: Mutex<HashMap<String, Arc<ServerConfig>>>,
     http2: AtomicBool,
@@ -31,11 +31,23 @@ struct Kept {
 impl Certificates {
     pub fn new(authority: CertificateAuthority, provider: Arc<CryptoProvider>) -> Self {
         Self(Arc::new(Kept {
-            authority,
+            authority: RwLock::new(authority),
             provider,
             cache: Mutex::default(),
             http2: AtomicBool::new(true),
         }))
+    }
+
+    /// Signs with another authority from now on.
+    pub fn set_authority(&self, authority: CertificateAuthority) {
+        let mut cache = self
+            .0
+            .cache
+            .lock()
+            .expect("no panic while the cache is held");
+        let kept = self.0.authority.write();
+        *kept.unwrap_or_else(PoisonError::into_inner) = authority;
+        cache.clear();
     }
 
     /// Offers HTTP/2 to the apps, or not.
@@ -60,8 +72,9 @@ impl Issuer for Certificates {
             .or_insert_with_key(|host| {
                 // `hudsucker` gives no way to fail here. A host taken from a request makes a
                 // certificate, and a panic would end only this connection.
-                let leaf = kept
-                    .authority
+                let authority = kept.authority.read();
+                let leaf = authority
+                    .unwrap_or_else(PoisonError::into_inner)
                     .issue(host)
                     .expect("certificate for the host");
                 let mut config = ServerConfig::builder_with_provider(kept.provider.clone())

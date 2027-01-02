@@ -127,6 +127,7 @@ struct LogModelTests {
             .passedThrough(host: "b.example.com", listed: true),
             .deviceAsks(address: "192.0.2.7", name: "Device"),
             .deviceAsks(address: "192.0.2.7", name: "iPhone"),
+            .deviceJoined(address: "192.0.2.8", name: "iPad"),
             .blocked(host: "c.example.com"),
         ], now: start)
         model.selected = model.entries.first?.id
@@ -135,6 +136,7 @@ struct LogModelTests {
         #expect(model.entries.map(\.summary) == [
             "a.example.com passed through, not read",
             "iPhone (192.0.2.7) asks to use the proxy",
+            "iPad (192.0.2.8) uses the proxy",
             "A connection to c.example.com was blocked",
         ])
         #expect(read == ["a.example.com"])

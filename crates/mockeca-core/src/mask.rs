@@ -14,7 +14,7 @@ use crate::{
 pub const HIDDEN: &str = "(hidden)";
 
 /// Names of headers, query parameters, form fields and JSON keys that hold secrets.
-const DEFAULT_NAMES: [&str; 12] = [
+pub const DEFAULT_NAMES: [&str; 12] = [
     "authorization",
     "cookie",
     "set-cookie",

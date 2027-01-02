@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@ (%@) uses the proxy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@) uses the proxy"
+          }
+        }
+      }
+    },
     "%@ (copy)" : {
 
     },
@@ -288,7 +298,16 @@
     "A device asks to use the proxy" : {
 
     },
+    "A device joined the proxy" : {
+
+    },
     "A device shows here once it is connected or sends a request." : {
+
+    },
+    "A new device on the network asks for your approval before going through the Mac." : {
+
+    },
+    "A new device on the network goes through the Mac without asking." : {
 
     },
     "A path to try" : {
@@ -633,6 +652,9 @@
     "Create rule from this one" : {
 
     },
+    "Created only for this Mac. The private key stays in the Keychain and never goes into the project." : {
+
+    },
     "cURL command" : {
 
     },
@@ -691,6 +713,9 @@
 
     },
     "Devices" : {
+
+    },
+    "Devices are disconnected, and each one that trusts the current certificate has to be set up again." : {
 
     },
     "Devices connected to Mockeca send their traffic here." : {
@@ -814,6 +839,9 @@
     "Every 5 s" : {
 
     },
+    "Every device may use the proxy, as set in Settings, Security." : {
+
+    },
     "exists" : {
 
     },
@@ -824,6 +852,9 @@
 
     },
     "Export %@" : {
+
+    },
+    "Export certificate" : {
 
     },
     "Export…" : {
@@ -884,6 +915,12 @@
     "Gave up" : {
 
     },
+    "Generate another" : {
+
+    },
+    "Generate another certificate?" : {
+
+    },
     "Get notifications" : {
 
     },
@@ -899,6 +936,9 @@
     "HAR" : {
 
     },
+    "header or field" : {
+
+    },
     "Headers" : {
 
     },
@@ -911,10 +951,16 @@
     "Held message" : {
 
     },
+    "Hide" : {
+
+    },
     "Hide details" : {
 
     },
     "Hide tokens and cookies when saving" : {
+
+    },
+    "Hide when saving, copying and exporting" : {
 
     },
     "Hold server messages" : {
@@ -1166,6 +1212,9 @@
       "comment" : "Product name.",
       "shouldTranslate" : false
     },
+    "Mockeca certificate active" : {
+
+    },
     "Mockeca default" : {
 
     },
@@ -1221,6 +1270,9 @@
 
     },
     "Name the header, parameter or cookie. The rule is saved once it has a name." : {
+
+    },
+    "Name to hide" : {
 
     },
     "Network" : {
@@ -1475,6 +1527,9 @@
     "On the device, turn on full trust in Settings, General, About, Certificate Trust Settings." : {
 
     },
+    "Only devices I approve" : {
+
+    },
     "Only once" : {
 
     },
@@ -1491,6 +1546,9 @@
 
     },
     "Only what you save" : {
+
+    },
+    "Open a project to hide more names: they are kept in it." : {
 
     },
     "Open now" : {
@@ -1947,6 +2005,9 @@
     "Secrets are hidden" : {
 
     },
+    "Security" : {
+
+    },
     "Select a line to see why it happened." : {
 
     },
@@ -2099,6 +2160,9 @@
 
     },
     "Stop at response of %@" : {
+
+    },
+    "Stop hiding %@" : {
 
     },
     "Stopped" : {
@@ -2340,6 +2404,9 @@
 
     },
     "The unmatched policy chooses" : {
+
+    },
+    "The value becomes “(hidden)” in project files. It stays intact in memory so the request still works." : {
 
     },
     "The whole project, for your team to open or version in Git" : {
@@ -2607,6 +2674,9 @@
 
     },
     "Which response to view" : {
+
+    },
+    "Who can use the proxy" : {
 
     },
     "Will stop at response" : {
