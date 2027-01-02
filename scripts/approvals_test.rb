@@ -93,4 +93,63 @@ class ApprovalsTest < Minitest::Test
     assert_equal ['pending', 'Waiting for mockeca-review and maintainer'],
                  Approvals.status([Approvals::BOT, OWNER])
   end
+
+  OLD = '0' * 40
+  NEW = '1' * 40
+
+  def shown_for(commit, id: 1, user: Approvals::BOT)
+    { 'id' => id, 'user' => user, 'body' => Approvals.picture_comment(repo: 'someone/project', head: commit) }
+  end
+
+  def pictures(comments, *reviews, head: NEW)
+    lost, missing = Approvals.pictures(comments: comments, reviews: reviews, head: head)
+
+    [lost.map { |comment, _commit, why| [comment['id'], why] }, missing]
+  end
+
+  def test_the_comment_of_an_approval_is_only_the_picture
+    body = Approvals.picture_comment(repo: 'someone/project', head: NEW)
+    picture = 'https://raw.githubusercontent.com/someone/project/HEAD/.github/review/approved.png'
+
+    assert_match(/\A<!-- mockeca-approval #{NEW} -->\n<img src="#{picture}" [^<]*>\z/, body)
+    assert_path_exists File.expand_path("../#{Approvals::PICTURE}", __dir__)
+  end
+
+  def test_an_approval_is_shown_once
+    approval = review(Approvals::BOT, commit: NEW)
+
+    assert_equal [[], true], pictures([], approval)
+    assert_equal [[], false], pictures([shown_for(NEW)], approval)
+  end
+
+  def test_a_newer_commit_strikes_the_approval_of_the_older_one
+    old = review(Approvals::BOT, state: 'DISMISSED', commit: OLD)
+
+    assert_equal [[[1, 'a newer commit was pushed']], false], pictures([shown_for(OLD)], old)
+    # Approved again: the old comment is struck and the new approval gets its own.
+    assert_equal [[[1, 'a newer commit was pushed']], true],
+                 pictures([shown_for(OLD)], old, review(Approvals::BOT, commit: NEW))
+  end
+
+  def test_a_dismissed_approval_is_struck
+    dismissed = review(Approvals::BOT, state: 'DISMISSED', commit: NEW)
+
+    assert_equal [[[1, 'it was dismissed']], false], pictures([shown_for(NEW)], dismissed)
+  end
+
+  def test_only_the_comments_of_the_bot_that_still_show_are_touched
+    struck = { 'id' => 2, 'user' => Approvals::BOT,
+               'body' => Approvals.lost_comment(repo: 'someone/project', commit: OLD, why: 'it was dismissed') }
+    other = { 'id' => 3, 'user' => Approvals::BOT, 'body' => '## Coverage' }
+
+    assert_equal [[], false], pictures([shown_for(OLD, user: 'stranger'), struck, other])
+  end
+
+  def test_a_struck_comment_keeps_the_picture_folded_away
+    body = Approvals.lost_comment(repo: 'someone/project', commit: OLD, why: 'a newer commit was pushed')
+
+    assert_includes body, '~~PR approved · LGTM~~'
+    assert_includes body, 'The approval of 0000000 no longer counts: a newer commit was pushed.'
+    assert_match(%r{<details><summary>Show the picture</summary>\n\n<img [^<]*>\n\n</details>\z}, body)
+  end
 end

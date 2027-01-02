@@ -1,10 +1,13 @@
 name: Review
 
-# A review changes who has approved. This workflow does nothing by itself: its end starts Approvals from
-# the default branch, which can write even when the pull request comes from a fork.
+# A review changes who has approved, and a new commit ends the approvals there are. This workflow does
+# nothing by itself: its end starts Approvals from the default branch, which can write even when the pull
+# request comes from a fork.
 on:
   pull_request_review:
     types: [submitted, dismissed]
+  pull_request:
+    types: [synchronize]
 
 permissions: {}
 

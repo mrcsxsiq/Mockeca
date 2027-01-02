@@ -13,7 +13,7 @@ Outside code contributions are not accepted for now. Bug reports and ideas are w
 | `hotfix/X.Y.Z` | An urgent fix. | `main` | `main` | Merge commit |
 | `main` | Bringing a release or fix back. | | `develop` | Merge commit |
 
-`main` and `develop` only change through pull requests, with the checks green, the approvals in place and no open thread. Every other branch is deleted after it is merged.
+`main` and `develop` only change through pull requests, with the checks green, the approvals in place and no open thread. When the review bot approves, it also comments with a picture; a new commit drops the approval, and that comment is struck through. Every other branch is deleted after it is merged.
 
 ## Pull requests
 
