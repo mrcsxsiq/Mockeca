@@ -152,6 +152,9 @@
     "^[%lld more request](inflect: true) waiting" : {
 
     },
+    "^[%lld permission](inflect: true) left" : {
+
+    },
     "^[%lld request](inflect: true)" : {
 
     },
@@ -179,6 +182,9 @@
     "Abort" : {
 
     },
+    "Accept devices on the local network" : {
+
+    },
     "Active" : {
 
     },
@@ -204,6 +210,9 @@
 
     },
     "All Projects…" : {
+
+    },
+    "All set on this Mac" : {
 
     },
     "Allow" : {
@@ -419,6 +428,9 @@
     "Create project" : {
 
     },
+    "Create Project" : {
+
+    },
     "Create rule" : {
 
     },
@@ -483,6 +495,9 @@
 
     },
     "DNS" : {
+
+    },
+    "Do It Later" : {
 
     },
     "does not exist" : {
@@ -607,6 +622,9 @@
     "Gave up" : {
 
     },
+    "Get notifications" : {
+
+    },
     "Goes to the real server, unchanged." : {
 
     },
@@ -677,6 +695,9 @@
     "Inspect" : {
 
     },
+    "Install" : {
+
+    },
     "Install the certificate" : {
 
     },
@@ -744,6 +765,12 @@
 
     },
     "Let every request that waits go on" : {
+
+    },
+    "Lets Mockeca read HTTPS on this Mac and in the simulator. The key stays in the Keychain." : {
+
+    },
+    "Lets your phone reach Mockeca over Wi-Fi." : {
 
     },
     "Listening on %@" : {
@@ -1465,6 +1492,12 @@
     "Set up the proxy" : {
 
     },
+    "Set up this Mac" : {
+
+    },
+    "Set Up This Mac…" : {
+
+    },
     "Settings" : {
 
     },
@@ -1560,6 +1593,9 @@
 
     },
     "Syntax colors" : {
+
+    },
+    "Tells you when a request stops at a breakpoint while you are in another app." : {
 
     },
     "Test Again" : {
@@ -1719,6 +1755,9 @@
 
     },
     "This response still has (hidden) values." : {
+
+    },
+    "Three permissions, just once. macOS will ask for your password for the first one." : {
 
     },
     "time" : {

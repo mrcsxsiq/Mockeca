@@ -60,7 +60,7 @@ cargo run -p mockeca-cli -- run --read api.example.com
 cargo run -p mockeca-cli -- certificate > mockeca-ca.pem
 ```
 
-A device has to trust that certificate to be read. The first run creates it, with its private key in your Keychain.
+A device has to trust that certificate to be read. The first run creates it, with its private key in your Keychain. The app's setup screen can make this Mac trust it, after you type your password; to undo that, delete the certificate named "Mockeca CA" in Keychain Access.
 
 ### A project
 

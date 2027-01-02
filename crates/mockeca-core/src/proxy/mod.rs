@@ -706,6 +706,11 @@ impl RunningProxy {
         self.shared.approvals().decide(address, allowed)
     }
 
+    /// The certificate that devices install, as PEM.
+    pub fn certificate_pem(&self) -> &str {
+        &self.shared.certificate_pem
+    }
+
     /// Names a device of the network that the user decided about.
     pub fn rename_device(&self, address: IpAddr, name: &str) -> std::io::Result<bool> {
         self.shared.approvals().rename(address, name)
