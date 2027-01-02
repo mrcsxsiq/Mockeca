@@ -34,6 +34,7 @@ mod recordings;
 mod rules;
 mod scenarios;
 mod setup;
+mod steps;
 
 pub use details::{
     AnswerDetails, BodyText, ExchangeDetails, MessageDetails, NameValue, PhaseDetails, PhaseKind,
@@ -42,6 +43,7 @@ pub use network::{DeviceInfo, NetworkAddress};
 pub use next::{FailureKind, MockChoice, MockDetails, MockRef, NextAnswer, NextTime};
 pub use popup::{HeldAnswer, RequestChanges, ResponseChanges};
 pub use profiles::{DeviceKey, DeviceNetwork, DeviceOptions};
+pub use steps::{ChosenBy, LogStep};
 
 uniffi::setup_scaffolding!();
 
@@ -186,6 +188,13 @@ pub enum TrafficEvent {
     },
     Closed {
         id: u64,
+    },
+    /// A line of the log.
+    Step {
+        id: u64,
+        /// Since the request arrived.
+        after_ms: u64,
+        step: LogStep,
     },
     Failed {
         id: u64,
@@ -442,8 +451,11 @@ impl TrafficEvent {
             },
             Event::Discarded { id, seq } => Self::Discarded { id, seq },
             Event::Closed { id } => Self::Closed { id },
-            // The log screen comes later.
-            Event::Log { .. } => return None,
+            Event::Log { id, step, after } => Self::Step {
+                id,
+                after_ms: u64::try_from(after.as_millis()).unwrap_or(u64::MAX),
+                step: step.into(),
+            },
             Event::Failed { id, reason } => Self::Failed { id, reason },
             Event::PassedThrough { host, listed } => Self::PassedThrough { host, listed },
             Event::Blocked { host } => Self::Blocked { host },

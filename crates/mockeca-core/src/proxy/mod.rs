@@ -194,6 +194,21 @@ pub enum Step {
     Choice(Option<Source>),
     /// The rule that acted, by id.
     Rule(Option<String>),
+    /// It left for the server.
+    Forwarded,
+    /// The server answered, before any rule or breakpoint.
+    Received {
+        status: u16,
+    },
+    /// A mock of the project answers, by name.
+    Mocked(String),
+    /// What the rule of the step before did.
+    Changed {
+        status: Option<u16>,
+        body: bool,
+        wait_ms: u64,
+        dropped: bool,
+    },
     /// Whether it stops with the answer ready.
     ResponseBreakpoint(bool),
     Delivered {
@@ -270,6 +285,8 @@ pub enum Event {
     Log {
         id: u64,
         step: Step,
+        /// Since the request arrived.
+        after: Duration,
     },
     /// The server could not be reached. The app received a 502.
     Failed {
@@ -1080,7 +1097,12 @@ impl Shared {
     }
 
     fn log(&self, id: u64, step: Step) {
-        self.send(Event::Log { id, step });
+        let started = self
+            .captures()
+            .get(id)
+            .and_then(|record| record.marks.started);
+        let after = started.map_or(Duration::ZERO, |started| started.elapsed());
+        self.send(Event::Log { id, step, after });
     }
 
     fn held(&self) -> MutexGuard<'_, HashMap<u64, oneshot::Sender<Decision>>> {

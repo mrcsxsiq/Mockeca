@@ -51,9 +51,14 @@ struct Sidebar: View {
         case .scenarios: count = capture.summary.scenarios.count
         case .devices: count = capture.roster.devices.count
         case .liveMessages: count = capture.live.connections.count
-        case .log, .settings: return nil
+        case .log: return errors(capture.log.errors)
+        case .settings: return nil
         }
         return Text(count, format: .number)
+    }
+
+    private func errors(_ count: Int) -> Text? {
+        count > 0 ? Text("^[\(count) error](inflect: true)").foregroundStyle(.red) : nil
     }
 }
 

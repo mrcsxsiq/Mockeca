@@ -108,6 +108,7 @@ async fn a_mock_answers_byte_for_byte_and_the_server_is_not_called() {
             Step::Endpoint(Some("order".to_owned())),
             Step::RequestBreakpoint(false),
             Step::Choice(Some(Source::Endpoint)),
+            Step::Mocked("On the way".to_owned()),
             Step::Rule(None),
             Step::ResponseBreakpoint(false),
             Step::Delivered { delay_ms: 0 },
@@ -727,11 +728,22 @@ async fn a_rule_changes_one_field_of_a_compressed_answer() {
             by: By::Rule("No price".to_owned())
         }
     );
-    assert!(
-        bench
-            .steps()
-            .await
-            .contains(&Step::Rule(Some("No price".to_owned())))
+    let steps = bench.steps().await;
+    assert_eq!(
+        steps[steps.len() - 6..],
+        [
+            Step::Forwarded,
+            Step::Received { status: 201 },
+            Step::Rule(Some("No price".to_owned())),
+            Step::Changed {
+                status: None,
+                body: true,
+                wait_ms: 0,
+                dropped: false,
+            },
+            Step::ResponseBreakpoint(false),
+            Step::Delivered { delay_ms: 0 },
+        ]
     );
 }
 

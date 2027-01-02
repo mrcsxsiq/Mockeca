@@ -410,6 +410,8 @@ impl Handler {
 
     async fn mocked(&self, exchange: Exchange, mock: Mock) -> RequestOrResponse {
         let by = By::Mock(mock.name.clone());
+        self.shared
+            .log(exchange.id, Step::Mocked(mock.name.clone()));
         match mock.failure {
             Some(Failure::NoConnection) => {
                 self.close(exchange.id, exchange.wait_ms(), by).await.into()
@@ -498,6 +500,8 @@ impl Handler {
     /// Answers with the mock chosen at the popup.
     async fn chosen_at_popup(&self, mut exchange: Exchange, mock: Mock) -> RequestOrResponse {
         let (mock, by) = picked(mock);
+        self.shared
+            .log(exchange.id, Step::Mocked(mock.name.clone()));
         exchange.delay_ms = mock.delay_ms;
         match mock.failure {
             Some(Failure::NoConnection) => {
@@ -537,6 +541,7 @@ impl Handler {
         };
         let id = exchange.id;
         let device = exchange.device;
+        self.shared.log(id, Step::Forwarded);
         let (response, relay) = match live::open(request, self.shared.upstream.clone()).await {
             Ok(Opening::Open(response, relay)) => (response, Some(relay)),
             Ok(Opening::Refused(response)) => (response, None),
@@ -547,6 +552,8 @@ impl Handler {
             }
         };
         self.noted(id, &response);
+        let status = response.status().as_u16();
+        self.shared.log(id, Step::Received { status });
         let response = self.deliver(exchange, response, None).await;
         if let Some(relay) = relay {
             tokio::spawn(relay.run(self.shared.clone(), id, device));
@@ -564,6 +571,7 @@ impl Handler {
         self.shared
             .captures()
             .change(exchange.id, |record| record.marks.forwarded = Some(now));
+        self.shared.log(exchange.id, Step::Forwarded);
         self.current = Some(exchange);
         req.into()
     }
@@ -627,11 +635,20 @@ impl Handler {
         }
 
         exchange.delay_ms = exchange.delay_ms.saturating_add(outcome.wait_ms);
+        let changed = outcome.status.is_some() || outcome.body.is_some();
+        if changed || outcome.wait_ms > 0 || outcome.drop {
+            let step = Step::Changed {
+                status: outcome.status,
+                body: outcome.body.is_some(),
+                wait_ms: outcome.wait_ms,
+                dropped: outcome.drop,
+            };
+            self.shared.log(*id, step);
+        }
         if outcome.drop {
             exchange.drop_by = Some(By::Rule(rule.name));
             return Ok(response);
         }
-        let changed = outcome.status.is_some() || outcome.body.is_some();
         if let Some(status) = outcome.status
             && let Ok(status) = StatusCode::from_u16(status)
         {
@@ -697,6 +714,7 @@ impl Handler {
                 }
                 Decision::Mock(mock) => {
                     let (mock, author) = picked(*mock);
+                    self.shared.log(id, Step::Mocked(mock.name.clone()));
                     exchange.delay_ms = exchange.delay_ms.saturating_add(mock.delay_ms);
                     exchange.drop_by = None;
                     match mock.failure {
@@ -993,6 +1011,8 @@ impl HttpHandler for Handler {
         match self.current.take() {
             Some(exchange) => {
                 self.noted(exchange.id, &res);
+                let status = res.status().as_u16();
+                self.shared.log(exchange.id, Step::Received { status });
                 self.finish(exchange, res, None).await
             }
             None => res,

@@ -11,10 +11,23 @@
         }
       }
     },
+    "%@ (%@) asks to use the proxy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@) asks to use the proxy"
+          }
+        }
+      }
+    },
     "%@ (copy)" : {
 
     },
     "%@ (edited)" : {
+
+    },
+    "%@ added" : {
 
     },
     "%@ after %@ s" : {
@@ -63,6 +76,26 @@
         }
       }
     },
+    "%@ became %@ by rule %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ became %2$@ by rule %3$@"
+          }
+        }
+      }
+    },
+    "%@ from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ from %2$@"
+          }
+        }
+      }
+    },
     "%@ in %@" : {
       "localizations" : {
         "en" : {
@@ -72,6 +105,12 @@
           }
         }
       }
+    },
+    "%@ is blocked" : {
+
+    },
+    "%@ is not read" : {
+
     },
     "%@ is removed from the project." : {
 
@@ -92,7 +131,13 @@
         }
       }
     },
+    "%@ passed through, not read" : {
+
+    },
     "%@ project, saved automatically" : {
+
+    },
+    "%@ rejected the Mockeca certificate" : {
 
     },
     "%@ s" : {
@@ -143,6 +188,9 @@
         }
       }
     },
+    "^[%lld error](inflect: true)" : {
+
+    },
     "^[%lld message](inflect: true)" : {
 
     },
@@ -167,10 +215,19 @@
     "<1 ms" : {
 
     },
+    "A connection to %@ was blocked" : {
+
+    },
+    "A device asks to use the proxy" : {
+
+    },
     "A device shows here once it is connected or sends a request." : {
 
     },
     "A path to try" : {
+
+    },
+    "A rule changed the response. Nothing reached the server." : {
 
     },
     "A rule changes the answers that match it: the status, the body, the wait or the connection." : {
@@ -207,6 +264,9 @@
 
     },
     "after %lld s" : {
+
+    },
+    "All %lld" : {
 
     },
     "All devices" : {
@@ -263,7 +323,16 @@
     "Answer without calling the server" : {
 
     },
+    "Answered at the popup" : {
+
+    },
     "Answered by" : {
+
+    },
+    "Answered by a mock. Nothing reached the server." : {
+
+    },
+    "Answered by what you set at the breakpoint." : {
 
     },
     "Any" : {
@@ -294,6 +363,9 @@
 
     },
     "Body" : {
+
+    },
+    "body changed" : {
 
     },
     "Breakpoints" : {
@@ -392,10 +464,16 @@
     "Connect Device…" : {
 
     },
+    "Connected: %@" : {
+
+    },
     "Connection" : {
 
     },
     "Connection closed" : {
+
+    },
+    "connection dropped by %@" : {
 
     },
     "Connections" : {
@@ -432,6 +510,9 @@
 
     },
     "Copy of %@" : {
+
+    },
+    "could not reach the server" : {
 
     },
     "Create endpoint" : {
@@ -507,6 +588,9 @@
 
     },
     "Devices" : {
+
+    },
+    "Devices connected to Mockeca send their traffic here." : {
 
     },
     "Direction" : {
@@ -606,7 +690,13 @@
     "Endpoints that are mocked or were just called show here." : {
 
     },
+    "Error" : {
+
+    },
     "Error status" : {
+
+    },
+    "Errors %lld" : {
 
     },
     "Every 1 s" : {
@@ -616,6 +706,9 @@
 
     },
     "exists" : {
+
+    },
+    "Export .log" : {
 
     },
     "Failed" : {
@@ -679,6 +772,9 @@
     "Held" : {
 
     },
+    "held at a breakpoint" : {
+
+    },
     "Held message" : {
 
     },
@@ -692,6 +788,12 @@
 
     },
     "Host" : {
+
+    },
+    "Host is read from now on" : {
+
+    },
+    "Host passes through, not read" : {
 
     },
     "Hosts" : {
@@ -732,6 +834,12 @@
 
     },
     "In use" : {
+
+    },
+    "Info" : {
+
+    },
+    "Info %lld" : {
 
     },
     "Insert value" : {
@@ -785,7 +893,13 @@
     "It uses the Mac network, with no proxy setup on the device." : {
 
     },
+    "It uses the proxy only after you allow it." : {
+
+    },
     "Its bytes cannot be edited here. It goes on as it is." : {
+
+    },
+    "Its traffic goes to the server unseen until you read this host." : {
 
     },
     "Join the same Wi-Fi as the Mac" : {
@@ -819,6 +933,9 @@
 
     },
     "Lets your phone reach Mockeca over Wi-Fi." : {
+
+    },
+    "Level" : {
 
     },
     "Listening on %@" : {
@@ -873,6 +990,12 @@
     "Mock" : {
 
     },
+    "mock %@" : {
+
+    },
+    "Mock %@ answers" : {
+
+    },
     "Mock body" : {
 
     },
@@ -905,6 +1028,9 @@
 
     },
     "Mocks Active" : {
+
+    },
+    "Mocks are off" : {
 
     },
     "Mocks are saved in a project folder. Choose one, or make a new one." : {
@@ -985,7 +1111,19 @@
     "Next time" : {
 
     },
+    "No answer yet." : {
+
+    },
+    "no answer, on purpose, by %@" : {
+
+    },
     "No body" : {
+
+    },
+    "No breakpoint on the request" : {
+
+    },
+    "No breakpoint on the response" : {
 
     },
     "No connection" : {
@@ -1007,6 +1145,9 @@
 
     },
     "No internet" : {
+
+    },
+    "No line selected" : {
 
     },
     "No live connection" : {
@@ -1096,6 +1237,9 @@
     "No rule" : {
 
     },
+    "No rule matched" : {
+
+    },
     "No saved endpoint" : {
 
     },
@@ -1130,6 +1274,9 @@
 
     },
     "Not trusted" : {
+
+    },
+    "Nothing logged yet" : {
 
     },
     "Nothing reaches the server. The app gets the error." : {
@@ -1219,6 +1366,9 @@
     "Pass Through" : {
 
     },
+    "Passed straight through to the server." : {
+
+    },
     "Path" : {
 
     },
@@ -1273,6 +1423,12 @@
     "Protocol" : {
 
     },
+    "Proxy listening on port %@" : {
+
+    },
+    "Proxy started" : {
+
+    },
     "QR code of the certificate page" : {
 
     },
@@ -1304,6 +1460,9 @@
 
     },
     "Read only" : {
+
+    },
+    "Read This Host" : {
 
     },
     "Reading" : {
@@ -1396,6 +1555,16 @@
     "Request header" : {
 
     },
+    "Request received from %@ for %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Request received from %1$@ for %2$@"
+          }
+        }
+      }
+    },
     "Request stopped" : {
 
     },
@@ -1453,6 +1622,12 @@
     "returns %@" : {
 
     },
+    "rule %@" : {
+
+    },
+    "Rule %@ matched" : {
+
+    },
     "Rule matches" : {
 
     },
@@ -1501,6 +1676,9 @@
     "Saved" : {
 
     },
+    "Saved endpoint %@" : {
+
+    },
     "Saved endpoints" : {
 
     },
@@ -1513,6 +1691,15 @@
     "Scenario" : {
 
     },
+    "scenario %@" : {
+
+    },
+    "Scenario %@ chooses" : {
+
+    },
+    "Scenario %@ of the device chooses" : {
+
+    },
     "Scenario name" : {
 
     },
@@ -1522,6 +1709,9 @@
     "Scenarios are saved in a project." : {
 
     },
+    "Search the log" : {
+
+    },
     "Seconds" : {
 
     },
@@ -1529,6 +1719,9 @@
 
     },
     "Secrets are hidden" : {
+
+    },
+    "Select a line to see why it happened." : {
 
     },
     "Select the row to see why %@ was refused" : {
@@ -1547,6 +1740,9 @@
 
     },
     "Sent" : {
+
+    },
+    "Sent to %@" : {
 
     },
     "Sent to the server at %@" : {
@@ -1634,10 +1830,16 @@
     "status %@" : {
 
     },
+    "status set to %@" : {
+
+    },
     "Stay on the last step" : {
 
     },
     "Step %lld" : {
+
+    },
+    "Step by step" : {
 
     },
     "Stop" : {
@@ -1682,6 +1884,12 @@
     "Stopped at response" : {
 
     },
+    "Stopped at the request breakpoint" : {
+
+    },
+    "Stopped at the response breakpoint" : {
+
+    },
     "Stopped here" : {
 
     },
@@ -1724,6 +1932,9 @@
     "The app does not trust the certificate" : {
 
     },
+    "the app gave up before your response" : {
+
+    },
     "The app gave up waiting" : {
 
     },
@@ -1742,10 +1953,29 @@
     "The app only accepts the original certificate from this server (certificate pinning). Mockeca cannot read it and does not try to." : {
 
     },
+    "The app only accepts the original certificate of this server (certificate pinning). You can let this host pass through without being read." : {
+
+    },
     "The app only accepts user certificates if network_security_config allows it." : {
 
     },
+    "The app received %@" : {
+
+    },
+    "The app received %@ after a delay of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The app received %1$@ after a delay of %2$@"
+          }
+        }
+      }
+    },
     "The app receives" : {
+
+    },
+    "The app stopped waiting. Raise its timeout in the debug build to get more time." : {
 
     },
     "The body is not text or is too large to show. It goes as it is." : {
@@ -1760,6 +1990,9 @@
     "The connection is dropped. There is no status or body to edit." : {
 
     },
+    "The connection was closed with no answer" : {
+
+    },
     "The connection was closed with no answer, on purpose" : {
 
     },
@@ -1769,7 +2002,13 @@
     "The details of this request are no longer kept." : {
 
     },
+    "The device does not trust the Mockeca certificate, or the app only accepts the original one. Install the certificate, or let this host pass through without being read." : {
+
+    },
     "The device is asked about again the next time it tries" : {
+
+    },
+    "The endpoint's own mode chooses" : {
 
     },
     "The file is copied into the project folder. Its type goes in the Content-Type header." : {
@@ -1787,6 +2026,9 @@
     "The mock %@" : {
 
     },
+    "the network of the device" : {
+
+    },
     "The next call is the first step again" : {
 
     },
@@ -1797,6 +2039,12 @@
 
     },
     "The project cannot be made now." : {
+
+    },
+    "The project could not be read" : {
+
+    },
+    "The project could not be read: %@" : {
 
     },
     "The project has no mock for it" : {
@@ -1814,6 +2062,9 @@
     "The request already passed" : {
 
     },
+    "The request is kept and never answered, on purpose." : {
+
+    },
     "The response came back with no body." : {
 
     },
@@ -1823,16 +2074,46 @@
     "The rule %@" : {
 
     },
+    "The rule drops the connection" : {
+
+    },
+    "The rule: %@" : {
+
+    },
     "The scenario %@" : {
 
     },
+    "the server" : {
+
+    },
+    "The server answered %@" : {
+
+    },
+    "The server answered, and a rule changed the response." : {
+
+    },
+    "The server could not be reached: %@" : {
+
+    },
     "The server was not called" : {
+
+    },
+    "the unmatched policy" : {
+
+    },
+    "The unmatched policy chooses" : {
+
+    },
+    "Their traffic now goes through Mockeca." : {
 
     },
     "Then" : {
 
     },
     "There is a project with this name already." : {
+
+    },
+    "There is no mock for this request, so the unmatched policy answered." : {
 
     },
     "This body is no longer kept, or is too large to keep." : {
@@ -1845,6 +2126,12 @@
 
     },
     "This folder is gone or cannot be read" : {
+
+    },
+    "This host is set to be blocked." : {
+
+    },
+    "this Mac" : {
 
     },
     "This Mac" : {
@@ -1988,13 +2275,25 @@
     "Waiting" : {
 
     },
+    "waiting for the answer" : {
+
+    },
     "Waiting for the first request" : {
       "comment" : "Title of the empty traffic list."
     },
     "Waiting for the first request from the device" : {
 
     },
+    "Waiting for you at the breakpoint." : {
+
+    },
     "waits %@ s" : {
+
+    },
+    "Warn" : {
+
+    },
+    "Warnings %lld" : {
 
     },
     "WebSocket and SSE connections of the hosts you read appear here." : {
@@ -2012,6 +2311,12 @@
     "What the app received" : {
 
     },
+    "What the proxy did with each request, and why" : {
+
+    },
+    "What the proxy does with each request appears here, step by step." : {
+
+    },
     "What the server sent" : {
 
     },
@@ -2019,6 +2324,9 @@
 
     },
     "What to look at" : {
+
+    },
+    "What was read before stays in use." : {
 
     },
     "When" : {
@@ -2040,6 +2348,9 @@
 
     },
     "With the mocks off, everything goes to the server" : {
+
+    },
+    "your answer at the breakpoint" : {
 
     },
     "Your JSON" : {
