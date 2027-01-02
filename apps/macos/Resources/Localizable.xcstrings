@@ -233,10 +233,16 @@
     "Android" : {
 
     },
+    "Android emulator" : {
+
+    },
     "Android Emulator" : {
 
     },
     "Android, OkHttpClient.Builder" : {
+
+    },
+    "Android, Wi-Fi" : {
 
     },
     "Answer on the next attempt" : {
@@ -686,10 +692,10 @@
     "iOS Simulator and apps of this Mac" : {
 
     },
-    "iOS, local network" : {
+    "iOS, URLSessionConfiguration" : {
 
     },
-    "iOS, URLSessionConfiguration" : {
+    "iOS, Wi-Fi" : {
 
     },
     "iPhone" : {

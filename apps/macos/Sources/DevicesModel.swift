@@ -50,8 +50,8 @@ struct Device: Identifiable, Equatable {
     var subtitle: String {
         switch kind {
         case .iPhone: String(localized: "iOS, Wi-Fi")
-        case .android:
-            address == nil ? String(localized: "Android emulator") : String(localized: "Android, Wi-Fi")
+        case .android where address == nil: String(localized: "Android emulator")
+        case .android: String(localized: "Android, Wi-Fi")
         case .thisMac: String(localized: "iOS Simulator and apps of this Mac")
         case .other: String(localized: "Local network")
         }
